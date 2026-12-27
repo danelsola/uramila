@@ -10,6 +10,7 @@ import { HOME, type Town } from './town/frame';
 import { loadTown, type TownData } from './town/loader';
 import { createWorld, disposeTownGroup, type World } from './town/world';
 import { createCompass } from './ui/compass';
+import { createGestureHint } from './ui/gestureHint';
 import { createHud } from './ui/hud';
 import { onLangChange } from './ui/i18n';
 import { createSelector } from './ui/selector';
@@ -154,6 +155,12 @@ function start(stage: Stage, catalog: Catalog): void {
   };
 
   let loading: AbortController | null = null;
+  const gestureHint = createGestureHint(canvas);
+  /** La pista de los gestos espera a que se vea la maqueta: sin portada y ya cargada. */
+  const hintGestures = (): void => {
+    if (mounted && !loading && !titleScreen.isOpen()) gestureHint();
+  };
+  titleScreen.onToggle(hintGestures);
   /** La localidad que se ve o, si otra está en camino, esa. */
   let wanted: string | null = null;
   /** Vuelve a la localidad que sigue montada. */
@@ -186,6 +193,7 @@ function start(stage: Stage, catalog: Catalog): void {
       mount(data, controller);
       hud.setTown(town, false);
       share(town);
+      hintGestures();
     } catch (error) {
       if (controller.signal.aborted) return;
       loading = null;

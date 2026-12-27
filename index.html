@@ -126,6 +126,8 @@
           <g class="dial">
             <path d="M0-10L5 1H-5z" fill="#B8402F" />
             <path d="M0 12L5 1H-5z" fill="#A79B8B" />
+            <!-- Solo en pantallas táctiles: el sentido en que gira la maqueta al tocarla. -->
+            <path class="spin" d="M14.3 10A17.5 17.5 0 01-14.3 10M-14.8 15L-14.3 10L-9.5 11.3" />
           </g>
           <text class="north" text-anchor="middle" y="4">N</text>
         </svg>
@@ -143,6 +145,9 @@
       </div>
 
       <footer class="hud-bottom">
+        <!-- Pista de los gestos táctiles, solo en la primera visita. La enseña src/ui/gestureHint.ts. -->
+        <p id="gestures" class="gestures" data-i18n="maketa.keinuak"></p>
+
         <!-- Reto de la localidad recién abierta. No bloquea: se va en cuanto se toca algo. -->
         <aside id="town-card" class="town-card" hidden>
           <p id="town-card-name" class="town-card-name"></p>

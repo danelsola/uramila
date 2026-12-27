@@ -1173,6 +1173,33 @@ dialog .credit {
   box-shadow: 0 0 0 2.5px #a3281a;
 }
 
+/* --- Pista de los gestos táctiles: una línea que no recibe toques. Con ratón no existe --- */
+.gestures {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .gestures {
+    display: block;
+    padding: 7px 16px;
+    border-radius: 18px;
+    background: rgb(255 252 245 / 0.8);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.5s, visibility 0.5s;
+  }
+
+  .gestures.show {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
 /* --- Micro-guía --- */
 .hint {
   display: flex;
@@ -1338,6 +1365,40 @@ dialog .credit {
 
 #guided-skip.spent {
   visibility: hidden;
+}
+
+/* En escritorio, con el aviso amarillo, la tarjeta se aprieta para no tapar el borde de la maqueta. */
+@media (pointer: fine) and (min-width: 900px) and (min-height: 501px) {
+  .guided:has(#guided-blank:not([hidden])) {
+    padding: 4px 8px 8px;
+  }
+
+  .guided:has(#guided-blank:not([hidden])) .map-title {
+    padding-block: 2px 3px;
+  }
+
+  .guided:has(#guided-blank:not([hidden])) #guided-next {
+    min-height: 48px;
+  }
+
+  /* La fila baja, pero el enlace conserva sus 48 px para pulsar. */
+  .guided:has(#guided-blank:not([hidden])) #guided-skip {
+    margin-block: -9px;
+  }
+
+  .guided .map-blank {
+    margin: 2px 4px 5px;
+    padding-block: 5px 6px;
+    font-size: 0.875rem;
+  }
+}
+
+/* Con ancho de sobra, además, el aviso cabe en una línea. Los botones no se mueven de su sitio. */
+@media (pointer: fine) and (min-width: 1264px) and (min-height: 501px) {
+  .guided:has(#guided-blank:not([hidden])) {
+    grid-template: 'title title title title' auto '. steps next .' auto '. line skip .' auto 'blank blank blank blank' auto 'note note note note' auto / 1fr 530px 210px 1fr;
+    width: 1120px;
+  }
 }
 
 /* --- Barra de piezas --- */
@@ -1608,6 +1669,23 @@ dialog .credit {
   font-size: 12px;
   font-weight: 700;
   fill: var(--ink);
+}
+
+/* El arco con flecha dice que al tocarla gira; con ratón no gira 90°, solo pone el norte arriba. */
+.compass .spin {
+  display: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+
+@media (pointer: coarse) {
+  .compass .spin {
+    display: inline;
+  }
 }
 
 #app[data-phase='loading'] .compass {

@@ -26,6 +26,15 @@ test('el corte del modo móvil es el mismo en el código y en los estilos', () =
   assert.ok(read('../src/style.css').includes(`@media ${query} {`));
 });
 
+test('la pista de los gestos cabe en una línea, sin rayas ni emojis, y no recibe toques', () => {
+  const { eu, es } = JSON.parse(read('../src/i18n/UI-TEXTOS-EU-ES.json'));
+  assert.equal(eu.maketa.keinuak, '1 hatz: mugitu · 2 hatz: zoom eta biratu');
+  assert.equal(es.maketa.keinuak, '1 dedo: mover · 2 dedos: zoom y girar');
+  const [, rule] = read('../src/style.css').match(/@media \(pointer: coarse\) \{\s*\.gestures \{([^}]+)\}/);
+  assert.match(rule, /pointer-events: none/);
+  assert.match(rule, /white-space: nowrap/);
+});
+
 test('la brújula táctil tiene su texto en los dos idiomas', () => {
   const { eu, es } = JSON.parse(read('../src/i18n/UI-TEXTOS-EU-ES.json'));
   for (const { iparrorratza } of [eu, es]) assert.match(iparrorratza.biratu, /90°/);

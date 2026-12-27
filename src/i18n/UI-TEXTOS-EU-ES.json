@@ -42,6 +42,7 @@
     },
     "maketa": {
       "deskribapena": "{herria}: 3Dko maketa. Geziak: biratu. + eta -: zooma. R: hasierako ikuspegia. 1etik 4ra: pieza aukeratu; gero, geziek mira mugitzen dute, R teklak egurrezko presa edo horma biratzen du, Enter teklak pieza jartzen du, Atzera teklak desegiten du eta Escape teklak pieza uzten du. Kokapen lagundua: aukeratu pieza eta sakatu Tab piezen barran, lau guneren artean hautatzeko.",
+      "keinuak": "1 hatz: mugitu · 2 hatz: zoom eta biratu",
       "erliebeErrorea": "Ezin izan da erliebea kargatu. Egiaztatu konexioa eta saiatu berriro.",
       "osatugabea": "Kartografia-datu osatugabeak",
       "webglErrorea": "Nabigatzaile honek ezin du 3D maketa erakutsi."
@@ -543,6 +544,7 @@
     },
     "maketa": {
       "deskribapena": "{herria}: maqueta 3D. Flechas: girar. + y -: zoom. R: vista inicial. Del 1 al 4: elegir pieza; entonces las flechas mueven la mira, R gira la presa de madera o el muro, Enter coloca la pieza, Retroceso deshace y Escape suelta la pieza. Colocación asistida: elige una pieza y pulsa Tab en la barra de piezas para escoger entre cuatro zonas.",
+      "keinuak": "1 dedo: mover · 2 dedos: zoom y girar",
       "erliebeErrorea": "No se ha podido cargar el relieve. Comprueba la conexión e inténtalo de nuevo.",
       "osatugabea": "Datos cartográficos incompletos",
       "webglErrorea": "Este navegador no puede mostrar la maqueta 3D."
