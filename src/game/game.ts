@@ -560,6 +560,10 @@ export function createGame(deps: Deps): Game {
       hud.setSound(sound.isOn());
     },
     onReplay: replay,
+    onHarder: (change) => {
+      replay();
+      setScenario(change);
+    },
     onPause: () => setPaused(!paused),
     onView: showWater,
     onUra: (steps) => {
@@ -691,7 +695,12 @@ export function createGame(deps: Deps): Game {
 
     // El mapa oficial se deja preparado; si no llega, sus botones desaparecen y el juego sigue.
     here.ura.catch(() => {
-      if (stay === here) hud.setOfficialMap(false);
+      if (stay !== here) return;
+      hud.setOfficialMap(false);
+      hud.warnIncomplete();
+    });
+    void data.incomplete.then(() => {
+      if (stay === here) hud.warnIncomplete();
     });
     void data.masks.then((masks) => {
       if (stay !== here) return;

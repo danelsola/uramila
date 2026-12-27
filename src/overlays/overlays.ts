@@ -150,6 +150,8 @@ export interface Layers {
   masks: Promise<Masks>;
   /** Huella urbana a la resolución de la imagen, para encajar los edificios; puede llegar tarde. */
   footprint: Promise<Footprint | null>;
+  /** Se cumple en cuanto una capa falla o no llega a tiempo; si llegan todas, nunca. */
+  incomplete: Promise<void>;
   /** Pone cada capa en la maqueta según llega. Solo cuando la localidad ya es la que se ve. */
   show: (onReady: () => void) => void;
 }
@@ -160,13 +162,30 @@ export interface Layers {
  */
 export function loadBaseLayers(frame: Frame, n: number, coast: boolean, signal: AbortSignal): Layers {
   const urls = layerUrls(frame);
+  let lose = (): void => {};
+  const incomplete = new Promise<void>((resolve) => {
+    lose = resolve;
+  });
   const layer = (url: string, name: string): Promise<HTMLImageElement | null> =>
     loadImage(url, signal).catch(() => {
-      if (!signal.aborted) console.info(`${name}: capa no disponible; la maqueta sigue sin ella.`);
+      if (!signal.aborted) {
+        console.info(`${name}: capa no disponible; la maqueta sigue sin ella.`);
+        lose();
+      }
       return null;
     });
   const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), MASK_WAIT_MS));
-  const inTime = <T>(work: Promise<T | null>): Promise<T | null> => Promise.race([work, late]);
+  const inTime = <T>(work: Promise<T | null>): Promise<T | null> => {
+    let done = false;
+    void work.then(() => {
+      done = true;
+    });
+    // Llegue o no después, el motor ya ha empezado sin ella.
+    void late.then(() => {
+      if (!done && !signal.aborted) lose();
+    });
+    return Promise.race([work, late]);
+  };
 
   const streetsImage = layer(urls.streets, 'Calles');
   const urbanImage = layer(urls.urban, 'Huella urbana');
@@ -195,6 +214,7 @@ export function loadBaseLayers(frame: Frame, n: number, coast: boolean, signal: 
   const sea = inTime(seaImage.then((image) => image && readAlpha(image)));
 
   return {
+    incomplete,
     masks: Promise.all([urban, river, streets]).then(([cells, streams, ways]) => ({ urban: cells, river: streams, streets: ways })),
     footprint: town.then((alpha) => alpha && { pixels: toMask(alpha, alpha.w), size: alpha.w }),
     shores: Promise.all([urban, water, sea]).then(([cells, alpha, open]) => ({

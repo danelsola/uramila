@@ -94,3 +94,22 @@ test('textos: sin erratas conocidas ni rayas, y «Zigilatutako zoruak» en segun
   assert.equal(es.fitxak.estekak[1].gaia, es.jokoa.lurzorua);
   for (const { iturria } of es.fitxak.estekak) assert.match(iturria, / · en euskera$/);
 });
+
+test('textos: reglas de estilo en la interfaz, mismas claves y atribución oficial', () => {
+  const raw = readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const text of [raw, html]) assert.doesNotMatch(text, /—|\p{Extended_Pictographic}\uFE0F|\p{Emoji_Presentation}|\bUPV\b|m³|orbanik|mancha/u);
+  const { eu, es } = JSON.parse(raw);
+  const keys = (node, path = '') =>
+    Object.entries(node).flatMap(([key, value]) =>
+      key.startsWith('_') ? [] : value && typeof value === 'object' ? keys(value, `${path}${key}.`) : [path + key],
+    );
+  assert.deepEqual(keys(eu).sort(), keys(es).sort());
+  for (const { iturriak } of [eu, es]) {
+    const [ura, base] = iturriak.zerrenda;
+    assert.match(ura.nork, /WMS_URA.*Eusko Jaurlaritza \/ Gobierno Vasco/);
+    assert.match(base.nork, /WMS_KARTOGRAFIA.*Eusko Jaurlaritza \/ Gobierno Vasco/);
+    // El aviso «sin zonas inundables» enlaza a la misma ficha que los créditos.
+    assert.equal(html.split(ura.estekak[0].url).length, 3);
+  }
+});

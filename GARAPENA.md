@@ -21,7 +21,7 @@ Garapen egunkari publikoa, VI. Open Data Euskadi 2026 lehiaketaren 4.6 oinarria 
 | Kostaldeko olatuak | Baztertua; itsas mailaren igoera baino ez, itsasadarretan | Pantaila eta eredua sinplifikatzeko |
 | 1983 jokatzeko agertoki gisa | Baztertua; erreferentzia historiko gisa geratzen da | Eskuragarri zeuden datuek ez zuten tokiko errealitatea islatzen |
 | «Eskailera klimatikoa» modu bereizia (Gaur, 2050, 2100 hiru txandatan) | Baztertua; 3×3 modu libre bakarra | Fluxu bakarra, garbiagoa eta laburragoa |
-| «Azken pieza» (euria ari duela pieza bat jartzea) | Ez zen azken bertsioan sartu | Piezak prestatzean jartzen dira, eta euria hastean blokeatzen dira: planifikatu, ikusi, berregokitu |
+| «Azken pieza» (euria ari duela pieza bat jartzea) | Hasieran baztertua; azken bertsioan sartuta dago | Piezak euria hasi aurretik jartzen dira, baina sei piezetakoren bat libre geratzen bada, bakar bat jar daiteke euria ari duela: ikusitakoari erantzuteko aukera ematen du, planifikazioa ordezkatu gabe |
 | Herri bakoitzeko helburua leiho modal batean | Baztertua; txartel labur ez blokeatzailea | Modalak klik bat gehitzen zuen eta «lehenik jokatu» printzipioa hausten zuen |
 | Ondarroa herri pilotu bakarra | 2026-12-24an Euskadiko udalerri guztietara zabaldu zen | Datu ofizial berak daude udalerri guztietan |
 | Emaitzako metro kubikoak (m³) | Kentzea erabaki zen 2026-12-25eko kanpo auditoriaren ondoren | Kalibrazio fisikorik gabeko zehaztasun faltsua ematen zuten; azalpen kualitatiboa eta maketan urpean dagoen azaleraren ehunekoa geratzen dira |
@@ -38,8 +38,11 @@ Garapen egunkari publikoa, VI. Open Data Euskadi 2026 lehiaketaren 4.6 oinarria 
 - **2026-12-25eko kanpo auditoriaren ondorengo erabakiak:** metro kubikoak kentzea, «Uholde-arrisku ofiziala» ordez «URAren uholde-eremuak» erabiltzea (geruza arriskugarritasunarena da, ez arrisku ofizialarena), gaztelaniazko bertsioan euskaraz geratzen ziren testuak garbitzea, kredituak lehen pertsona singularrean jartzea, eta teklatu bidezko kokapen lagundua gehitzea, testuz deskribatutako eremuekin. Aldaketa horiek aplikazioan txertatu eta egiaztatu dira.
 - **Mutriku eta 252 udalerrien hobekuntzak (2026-12-26):** Danelen proba errealean ikusi zen Zubiaga plazako sakonunea lautu egiten zela; motorra doitu zen hiriguneko sakonuneak errespetatzeko, `L` teklaren lasterbidea zuzendu zen bilatzailean ez sartzeko, eta 252 udalerrietako ibaien izenak geoEuskadi/URA sare ofizialarekin bateratu ziren.
 - **15 udalerritako proba-txanda eta zorroztasun zientifikoa (2026-12-27):** Danelek uholde berriak izan dituzten 15 udalerritan egindako probetan (Galdakao, Güeñes, Mungia, Asparrena, Agurain, Berantevilla...) detektatu eta zuzendutako hobekuntzak: `Lurzoru iragazkorra` hiriguneko maskara ofizialera (`WMS_KARTOGRAFIA`) mugatzea (asfaltoa edo hormigoia dagoen tokira bakarrik) eta zailtasun-helburua bateratzea; barnealdeko herrietan ibai nagusiaren norabidea ertzetan modu sotilean adieraztea; ondoko herrigune batek eraikinak eta etiketa ezkutatzea saihestea (Güeñes); `Ausazko herria` botoia gehitzea; eta «Gehiago jakin» atalean zorroztasun instituzionala (URA, foru-aldundiak eta MERLIN/EHU) eta egurrezko presa iragazkorren (*leaky dams*, Erresuma Batua eta Europa erdialdea) testuingurua argitzea.
+- **Lehiaketarako kanpo auditoriaren ondorengo aldaketak (2026-12-27):** jokoaren emaitza eta URAren geruza ofiziala guztiz bereiztea (mapa ofiziala irekita dagoela, emaitzaren txartelak ez du jokoaren ehunekorik erakusten); adierazleari «Hiriguneko azalera urpean (jokoan)» izena jartzea, eta piezen eragina handituta dagoela ohartaraztea; `Eusko Jaurlaritza / Gobierno Vasco` aitortza eta `WMS_URA` fitxaren esteka gehitzea; kartografia-geruzaren bat falta denean aldi baterako oharra erakustea; eta Ondarroako ordenagailuko eta mugikorreko emaitzak berriro neurtzea (`README.md`). Ez da fisika aldatu, ezta udalerrien kalibrazioa ere.
 
 ## 4. AA tresnen erabilera gardena (4.6 oinarria)
+
+Danel Solabarrietak asmatu, zuzendu eta balioztatu du proiektua. AA tresnak laguntzaile izan dira, haren erabakien pean. Taula hau bat dator lehiaketako memoriaren 7. atalarekin.
 
 | Tresna | Lagundu zuen fasea | Egileak erabaki eta egiaztatu zuena |
 |---|---|---|
@@ -47,9 +50,9 @@ Garapen egunkari publikoa, VI. Open Data Euskadi 2026 lehiaketaren 4.6 oinarria 
 | Grok Bot (koordinatzailea eta espezialistak) | Datuen egiaztapena, udalerrien katalogoa, zehaztapenak, Claude Coderako briefak eta dokumentazioa | Lurralde eremua, jokagarritasunaren oreka, helburuak herri bakoitzeko, marka |
 | Claude Code (Opus 5.6) | Kodearen inplementazioa, proba automatizatuak eta arazketa | Aldaketa bakoitzaren onarpena, ordenagailuko eta mugikorreko proba errealak |
 | ChatGPT | Kanpo auditoria kritikoa, epaimahai zorrotz baten ikuspegitik (2026-12-25) | Kritikak iragaztea eta zein hobekuntza aplikatu erabakitzea |
-| Elia | Euskarazko testuen kontrastea | Euskarazko testuen eta toponimiaren azken zuzenketa |
+| Elia eta Latxa | Euskarazko testuen kontrastea | Euskarazko testuen eta toponimiaren azken zuzenketa |
 
-Egileak proiektua probatu, iturri ofizialekin kontrastatu eta zuzendu du. Egunkari honetako erabakiak datarekin jasota daude.
+Lehiaketako memoria ere AA laguntzarekin prestatu da. Egileak proiektua probatu, iturri ofizialekin kontrastatu eta zuzendu du. Egunkari honetako erabakiak datarekin jasota daude.
 
 ## 5. Web zerbitzu ofizialen berrerabilpen egiaztagarria
 
@@ -120,7 +123,7 @@ Emaitza `dist/` karpetan geratzen da: fitxategi estatikoak, bide erlatiboekin. T
 ### Argitalpena
 
 - **GitHub Pages** edo **Cloudflare Pages**: `dist/` karpeta ostatatze estatikoan argitaratzen da, eta `uramila.eus` domeinua lotzen zaio. Ez du zerbitzari propiorik ez datu-baserik behar.
-- **Kanpoko mendekotasunak:** Mapterhorn erliebeko teilak eta geoEuskadiren WMS zerbitzuak. Zerbitzu horietakoren bat erortzen bada, dagokion geruza ez da kargatzen; horregatik komeni da egoera hori modu ulergarrian jakinaraztea.
+- **Kanpoko mendekotasunak:** Mapterhorn erliebeko teilak eta geoEuskadiren WMS zerbitzuak. Zerbitzu horietakoren bat erortzen bada, dagokion geruza ez da kargatzen. Kartografia-geruza bat falta bada, jokoak aurrera jarraitzen du eta aldi baterako ohar bat agertzen da: «Kartografia-datu osatugabeak».
 
 ### Beste lurralde batzuetara eramatea
 

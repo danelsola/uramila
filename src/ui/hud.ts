@@ -76,6 +76,8 @@ export interface HudHandlers {
   onFast: (fast: boolean) => void;
   onSkip: () => void;
   onReplay: () => void;
+  /** Vuelve a las piezas, en la misma localidad, con otra época o lluvia. */
+  onHarder: (change: Partial<Scenario>) => void;
   onPause: () => void;
   onView: (withPieces: boolean) => void;
   /** Pide el mapa oficial hasta un escalón, de 1 a 3; 0 lo cierra. */
@@ -127,6 +129,8 @@ export interface Hud {
   showOutcome: (outcome: Outcome) => void;
   /** Escalón visible del mapa oficial, de 1 a 3; 0 si está cerrado. `blank`: en ese escalón no hay zonas inundables. */
   setUra: (state: number | 'loading', blank?: boolean) => void;
+  /** Falta alguna capa cartográfica: aviso breve, en cuanto no lo tape la portada ni una ventana. */
+  warnIncomplete: () => void;
   /** Aviso breve; null lo quita. */
   showNotice: (key: string | null) => void;
   /** Error que impide mostrar una maqueta. Con `retry` se puede reintentar; con `dismiss`, seguir en la anterior. */
@@ -229,6 +233,7 @@ export function createHud(): Hud {
     byId('last-pieces').append(button.cloneNode(true));
   }
   const pieceButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
+  const harderButtons = document.querySelectorAll<HTMLButtonElement>('[data-harder]');
   const viewButtons = document.querySelectorAll<HTMLButtonElement>('[data-view]');
   const dots = new Map(
     ALL_CELLS.map((cell) => {
@@ -386,7 +391,14 @@ export function createHud(): Hud {
     byId('challenge').classList.toggle('won', result.won);
     byId('upstream').hidden = !result.upstream || mine === null;
     line('finding', result.finding ? t(`jokoa.aurkikuntzak.${result.finding}`) : '');
-    byId('views').hidden = result.pieces === 0;
+    // Con el mapa oficial a la vista no se enseña ninguna cifra del juego: las piezas no lo cambian.
+    const official = uraSteps > 0;
+    byId('views').hidden = official || result.pieces === 0;
+    byId('scale-note').hidden = official || mine === null;
+    // Tras ganar hoy o con lluvia más suave, se propone el mismo pueblo algo más difícil.
+    const next = { e2050: scenario.epoch === 'gaur', euriJasa: scenario.rain !== 'euriJasa' };
+    for (const button of harderButtons) button.hidden = !next[button.dataset.harder as keyof typeof next];
+    byId('harder').hidden = !result.won || !(next.e2050 || next.euriJasa);
     for (const button of viewButtons) {
       press(button, (button.dataset.view === 'with') === withPieces);
       const without = button.dataset.view === 'without';
@@ -406,6 +418,7 @@ export function createHud(): Hud {
 
   const renderOutcome = (): void => {
     if (!outcome) return;
+    byId('figures').hidden = uraSteps > 0; // Antes de medir la línea de balance.
     const { percent: mine, baseline, pieces, report, verdict, hint, goal: target } = outcome;
     const headline = byId('headline');
     const other = baseline ?? null;
@@ -435,7 +448,8 @@ export function createHud(): Hud {
 
     comparison.className = 'comparison';
     byId('result').dataset.verdict = verdict ?? '';
-    byId('badge').hidden = byId('again').hidden = byId('score').hidden = verdict === null;
+    byId('badge').hidden = byId('again').hidden = verdict === null;
+    byId('score').hidden = verdict === null || uraSteps > 0;
     if (mine === null) {
       headline.textContent = t('jokoa.emaitza.amaitu');
       comparison.textContent = t('jokoa.emaitza.maskararikGabe');
@@ -443,7 +457,7 @@ export function createHud(): Hud {
     }
     // El titular dice siempre lo que se está viendo en la maqueta.
     const flooded = floodedText();
-    headline.textContent = verdict ? t(`jokoa.emaitza.epaia.${verdict}`) : flooded;
+    headline.textContent = verdict ? t(`jokoa.emaitza.epaia.${verdict}`) : uraSteps > 0 ? t('jokoa.emaitza.amaitu') : flooded;
     if (verdict && other && target !== null) {
       byId('score-from').textContent = floodText(other);
       byId('score-to').textContent = floodText(mine);
@@ -596,6 +610,27 @@ export function createHud(): Hud {
     setText(notice, null);
   };
 
+  const showNotice = (key: string | null): void => {
+    clearNotice();
+    if (key === null) return;
+    setText(notice, key);
+    announce(t(key));
+    noticeTimer = window.setTimeout(clearNotice, 4500);
+  };
+
+  /** Queda por avisar de que falta alguna capa de la localidad que se ve. */
+  let incomplete = false;
+  const warnIncomplete = (): void => {
+    if (!incomplete) return;
+    const open = covering();
+    if (open) {
+      open.addEventListener('close', warnIncomplete, { once: true });
+      return;
+    }
+    incomplete = false;
+    showNotice('maketa.osatugabea');
+  };
+
   /** Clic elige la pieza; arrastrar fuera del icono la lleva hasta la maqueta. */
   const connectPiece = (button: HTMLButtonElement, handlers: HudHandlers): void => {
     const tray = button.closest('.bar, .last')!;
@@ -669,6 +704,11 @@ export function createHud(): Hud {
       byId('skip').addEventListener('click', handlers.onSkip);
       byId('replay').addEventListener('click', handlers.onReplay);
       byId('again').addEventListener('click', handlers.onReplay);
+      for (const button of harderButtons) {
+        button.addEventListener('click', () =>
+          handlers.onHarder(button.dataset.harder === 'e2050' ? { epoch: 'e2050' } : { rain: 'euriJasa' }),
+        );
+      }
       byId('pause').addEventListener('click', handlers.onPause);
       for (const button of viewButtons) {
         button.addEventListener('click', () => {
@@ -723,6 +763,7 @@ export function createHud(): Hud {
     },
     setTown: (next, isLoading) => {
       town = next;
+      if (isLoading) incomplete = false;
       renderTown();
       app.classList.toggle('switching', isLoading);
       app.setAttribute('aria-busy', String(isLoading));
@@ -894,6 +935,7 @@ export function createHud(): Hud {
         loading ? 'kargatzen' : uraSteps > 0 ? 'uraGeruza.ezkutatu' : 'uraGeruza.erakutsi',
       );
       renderExplorer();
+      renderOutcome();
       // En el móvil el explorador ocupa el sitio del botón que lo abre.
       if (fromTop && !explorer.hidden && uraTop.offsetParent === null) stepButtons[uraSteps - 1].focus();
       if (uraSteps > 0 && before === 0 && app.dataset.phase === 'result' && smallScreen.matches) {
@@ -906,13 +948,11 @@ export function createHud(): Hud {
         setFold(true);
       }
     },
-    showNotice: (key) => {
-      clearNotice();
-      if (key === null) return;
-      setText(notice, key);
-      announce(t(key));
-      noticeTimer = window.setTimeout(clearNotice, 4500);
+    warnIncomplete: () => {
+      incomplete = true;
+      warnIncomplete();
     },
+    showNotice,
     showFatal: (key, retry, dismiss) => {
       loading.hidden = true;
       onRetry = retry;

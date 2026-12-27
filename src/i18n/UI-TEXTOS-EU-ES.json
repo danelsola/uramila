@@ -13,7 +13,7 @@
       "mezua": "Dibulgazio-minijokoa: ibaien eta maldetako euri-uraren bidea erakusten du. Simulazio orientagarria da: ez du estolderia edo olaturik modelatzen, eta ez da iragarpen ofiziala."
     },
     "hasiera": {
-      "esaldia": "Euskadiko 252 herri 3Dn: jarri piezak, ikusi euria nondik doan, eta eman lekua urari.",
+      "esaldia": "Aukeratu herria, jarri piezak eta saiatu jokoan urpean geratzen den hirigunearen azalera murrizten.",
       "jolastu": "Jolastu",
       "itzuli": "Uramila. Itzuli hasierako pantailara"
     },
@@ -43,6 +43,7 @@
     "maketa": {
       "deskribapena": "{herria}: 3Dko maketa. Geziak: biratu. + eta -: zooma. R: hasierako ikuspegia. 1etik 4ra: pieza aukeratu; gero, geziek mira mugitzen dute, R teklak egurrezko presa edo horma biratzen du, Enter teklak pieza jartzen du, Atzera teklak desegiten du eta Escape teklak pieza uzten du. Kokapen lagundua: aukeratu pieza eta sakatu Tab piezen barran, lau guneren artean hautatzeko.",
       "erliebeErrorea": "Ezin izan da erliebea kargatu. Egiaztatu konexioa eta saiatu berriro.",
+      "osatugabea": "Kartografia-datu osatugabeak",
       "webglErrorea": "Nabigatzaile honek ezin du 3D maketa erakutsi."
     },
     "uraGeruza": {
@@ -61,6 +62,7 @@
       "erakutsi": "Mapa ofizialarekin alderatu (URA)",
       "ezkutatu": "Mapa ofiziala ezkutatu (URA)",
       "eremurikEz": "URAren mapa ofizialak ez du uholde-eremurik adierazten herrigunean (ibai nagusien gainezkatzeak soilik biltzen ditu).",
+      "fitxa": "Kartografia ofizial osoa (Open Data Euskadi)",
       "oharra": "URAren kartografia ofiziala da; ez da jokoaren simulazioaren emaitza. Uholde-eremurik ez agertzeak ez du arriskurik eza bermatzen."
     },
     "iturriak": {
@@ -93,13 +95,13 @@
       "zerrenda": [
         {
           "izena": "Uholde-eremuak, ibaiak eta trantsizioko ur-masak",
-          "nork": "URA, Uraren Euskal Agentzia · geoEuskadi (WMS_URA)",
+          "nork": "URA, Uraren Euskal Agentzia · geoEuskadi (WMS_URA) · Eusko Jaurlaritza / Gobierno Vasco",
           "zertarako": "Uholde-eremuen mapa ofiziala (T=10, T=100 eta T=500), ibaien ibilguak eta itsasadarrak.",
           "geruzak": "has_rios, inundabilidad_inundabilidad_CAPV_500, has_masas_agua_transicion_CAPV",
           "estekak": [
             {
               "testua": "Open Data Euskadiko fitxa",
-              "url": "https://opendata.euskadi.eus/catalogo/-/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/"
+              "url": "https://opendata.euskadi.eus/catalogo/-/geograficos/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/"
             }
           ],
           "lizentzia": {
@@ -109,7 +111,7 @@
         },
         {
           "izena": "Oinarrizko kartografia eta hiriko eraikinak",
-          "nork": "geoEuskadi (WMS_KARTOGRAFIA)",
+          "nork": "geoEuskadi (WMS_KARTOGRAFIA) · Eusko Jaurlaritza / Gobierno Vasco",
           "zertarako": "Hirigunearen aztarna, eraikinak eta kaleak.",
           "geruzak": "EDI_FONDO_URBANO, EDI_GENERICAS, RED_TRANS_VIA_URBANA, RED_TRANS_EJES_RED_VIARIA",
           "estekak": [
@@ -174,7 +176,7 @@
         }
       ],
       "laguntza": {
-        "testua": "Udalerrien aurkibidea OpenStreetMap (ODbL) eta Wikidata (CC0) datuen laguntzaz prestatu da. 3D motorra: Three.js (MIT).",
+        "testua": "Udalerrien aurkibidea OpenStreetMap (ODbL) eta Wikidata (CC0) datuen laguntzaz prestatu da. 3D motorra: Three.js (MIT). «Uramila» izenaren letra-tipoa: Fraunces (SIL OFL).",
         "estekak": [
           {
             "testua": "OpenStreetMap",
@@ -187,6 +189,10 @@
           {
             "testua": "Three.js",
             "url": "./three-LICENSE.txt"
+          },
+          {
+            "testua": "Fraunces",
+            "url": "./fonts/fraunces-OFL.txt"
           }
         ]
       },
@@ -292,7 +298,9 @@
       },
       "emaitza": {
         "_oharra": "// Berrikusita (2026-12-24)",
-        "uretan": "Maketan urpean: {n}",
+        "uretan": "Hiriguneko azalera urpean (jokoan): {n}",
+        "eskala": "Piezen eragina handituta dago ikaskuntza errazteko; ehunekoek ez dute benetako obren eraginkortasuna kalkulatzen (≥ 15 cm-ko ur-geruza irudikatutako hirigunean).",
+        "hurrengoa": "Hurrengo erronka hemen:",
         "lehor": "Herria ia lehor",
         "amaitu": "Ekaitza amaitu da",
         "probatu": "Orain jarri piezak, urari lekua emateko eta kalteak murrizteko.",
@@ -319,8 +327,8 @@
           "klima": "Pista: jokoan, ur gehiago dagoenean, piezek hobeto erantzuten dute katean lotuta: goialdeko erreketan, ibaiertzean eta herri barruko lurzoru iragazkorrean."
         },
         "onurak": "Neurri naturalek, uholdeak arintzeaz gain, ura gordetzen dute lehorteetarako, herria freskatzen dute udan eta bizia itzultzen diote ibaiari.",
-        "okerrago": "Zure piezek uholdea okertu dute. Haiek gabe, maketan urpean: {n}.",
-        "berdin": "Zure piezek ia ez dute ezer aldatu. Haiek gabe, maketan urpean: {n}.",
+        "okerrago": "Zure piezek uholdea okertu dute. Haiek gabe, hiriguneko azalera urpean (jokoan): {n}.",
+        "berdin": "Zure piezek ia ez dute ezer aldatu. Haiek gabe, hiriguneko azalera urpean (jokoan): {n}.",
         "balantzea": {
           "_oharra": "// Berrikusita (2026-12-24)",
           "hormaHerrira": "Hormak ura herrirantz bultzatu du.",
@@ -507,7 +515,7 @@
       "mezua": "Minijuego divulgativo: muestra el recorrido de ríos y agua de lluvia en la ladera. Simulación orientativa: no modela alcantarillado ni oleaje, y no es una predicción oficial."
     },
     "hasiera": {
-      "esaldia": "Los 252 municipios de Euskadi en 3D: coloca piezas, observa por dónde corre la lluvia y dale espacio al agua.",
+      "esaldia": "Elige un pueblo, coloca piezas e intenta reducir en el juego la superficie urbana inundada.",
       "jolastu": "Jugar",
       "itzuli": "Uramila. Volver a la portada"
     },
@@ -536,6 +544,7 @@
     "maketa": {
       "deskribapena": "{herria}: maqueta 3D. Flechas: girar. + y -: zoom. R: vista inicial. Del 1 al 4: elegir pieza; entonces las flechas mueven la mira, R gira la presa de madera o el muro, Enter coloca la pieza, Retroceso deshace y Escape suelta la pieza. Colocación asistida: elige una pieza y pulsa Tab en la barra de piezas para escoger entre cuatro zonas.",
       "erliebeErrorea": "No se ha podido cargar el relieve. Comprueba la conexión e inténtalo de nuevo.",
+      "osatugabea": "Datos cartográficos incompletos",
       "webglErrorea": "Este navegador no puede mostrar la maqueta 3D."
     },
     "uraGeruza": {
@@ -554,6 +563,7 @@
       "erakutsi": "Comparar con el mapa oficial (URA)",
       "ezkutatu": "Ocultar el mapa oficial (URA)",
       "eremurikEz": "El mapa oficial de URA no señala zonas inundables en el casco urbano (solo recoge desbordamientos de ríos principales).",
+      "fitxa": "Cartografía oficial completa (Open Data Euskadi)",
       "oharra": "Cartografía oficial de URA; no es el resultado de la simulación del juego. Que no aparezcan zonas inundables no garantiza ausencia de peligro."
     },
     "iturriak": {
@@ -585,23 +595,23 @@
       "zerrenda": [
         {
           "izena": "Zonas inundables, ríos y masas de agua de transición",
-          "nork": "URA, Agencia Vasca del Agua · geoEuskadi (WMS_URA)",
+          "nork": "URA, Agencia Vasca del Agua · geoEuskadi (WMS_URA) · Eusko Jaurlaritza / Gobierno Vasco",
           "zertarako": "Mapa oficial de zonas inundables (T=10, T=100 y T=500), cauces de los ríos y rías.",
           "geruzak": "has_rios, inundabilidad_inundabilidad_CAPV_500, has_masas_agua_transicion_CAPV",
           "estekak": [
             {
               "testua": "Ficha en Open Data Euskadi",
-              "url": "https://opendata.euskadi.eus/catalogo/-/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/"
+              "url": "https://opendata.euskadi.eus/catalogo/-/geograficos/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/"
             }
           ],
           "lizentzia": {
-            "testua": "CC BY 4.0 · Gobierno Vasco",
+            "testua": "CC BY 4.0 · Eusko Jaurlaritza / Gobierno Vasco",
             "url": "https://creativecommons.org/licenses/by/4.0/"
           }
         },
         {
           "izena": "Cartografía base y edificaciones urbanas",
-          "nork": "geoEuskadi (WMS_KARTOGRAFIA)",
+          "nork": "geoEuskadi (WMS_KARTOGRAFIA) · Eusko Jaurlaritza / Gobierno Vasco",
           "zertarako": "Huella del casco, edificios y calles.",
           "geruzak": "EDI_FONDO_URBANO, EDI_GENERICAS, RED_TRANS_VIA_URBANA, RED_TRANS_EJES_RED_VIARIA",
           "estekak": [
@@ -611,7 +621,7 @@
             }
           ],
           "lizentzia": {
-            "testua": "CC BY 4.0 · Gobierno Vasco",
+            "testua": "CC BY 4.0 · Eusko Jaurlaritza / Gobierno Vasco",
             "url": "https://creativecommons.org/licenses/by/4.0/"
           }
         },
@@ -645,7 +655,7 @@
             }
           ],
           "lizentzia": {
-            "testua": "CC BY 4.0 · Gobierno Vasco",
+            "testua": "CC BY 4.0 · Eusko Jaurlaritza / Gobierno Vasco",
             "url": "https://creativecommons.org/licenses/by/4.0/"
           }
         },
@@ -666,7 +676,7 @@
         }
       ],
       "laguntza": {
-        "testua": "Índice municipal preparado con apoyo de OpenStreetMap (ODbL) y Wikidata (CC0). Motor 3D: Three.js (MIT).",
+        "testua": "Índice municipal preparado con apoyo de OpenStreetMap (ODbL) y Wikidata (CC0). Motor 3D: Three.js (MIT). Tipografía del nombre «Uramila»: Fraunces (SIL OFL).",
         "estekak": [
           {
             "testua": "OpenStreetMap",
@@ -679,6 +689,10 @@
           {
             "testua": "Three.js",
             "url": "./three-LICENSE.txt"
+          },
+          {
+            "testua": "Fraunces",
+            "url": "./fonts/fraunces-OFL.txt"
           }
         ]
       },
@@ -777,7 +791,9 @@
         "lehorra": "Por ahí no pasa el río"
       },
       "emaitza": {
-        "uretan": "Bajo el agua en la maqueta: {n}",
+        "uretan": "Superficie urbana inundada (en el juego): {n}",
+        "eskala": "Los efectos de las piezas están amplificados para facilitar el aprendizaje; los porcentajes no estiman la eficacia de obras reales (calado ≥ 15 cm en el tramo urbano representado).",
+        "hurrengoa": "Siguiente reto aquí:",
         "lehor": "El pueblo, casi seco",
         "amaitu": "La tormenta ha terminado",
         "probatu": "Ahora coloca piezas para dar espacio al agua y reducir los daños.",
@@ -803,8 +819,8 @@
           "klima": "Pista: en el juego, cuando hay más agua, las piezas rinden mejor conectadas en cadena: en las regatas altas, en la ribera y con suelo permeable en el casco."
         },
         "onurak": "Además de amortiguar crecidas, las medidas naturales guardan agua para las sequías, refrescan el pueblo en verano y devuelven vida al río.",
-        "okerrago": "Tus piezas han empeorado la inundación. Sin ellas, bajo el agua en la maqueta: {n}.",
-        "berdin": "Tus piezas apenas han cambiado nada. Sin ellas, bajo el agua en la maqueta: {n}.",
+        "okerrago": "Tus piezas han empeorado la inundación. Sin ellas, superficie urbana inundada (en el juego): {n}.",
+        "berdin": "Tus piezas apenas han cambiado nada. Sin ellas, superficie urbana inundada (en el juego): {n}.",
         "balantzea": {
           "hormaHerrira": "El muro empujó el agua hacia el pueblo.",
           "hormaHerrirak": "Los muros empujaron el agua hacia el pueblo.",

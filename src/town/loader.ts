@@ -12,6 +12,8 @@ export interface TownData {
   relief: Relief;
   masks: Promise<Masks>;
   footprint: Promise<Footprint | null>;
+  /** Se cumple si se pierde alguna capa. */
+  incomplete: Layers['incomplete'];
   /** Pone las capas en la maqueta. */
   showLayers: Layers['show'];
   /** Se activa al dejar la localidad: lo que siga descargándose ya no interesa. */
@@ -72,7 +74,7 @@ export async function loadTown(town: Town, located: boolean, signal: AbortSignal
   const frame = frameOf(town);
   const key = `${town.id}${located ? '@' : ''}`;
   const layers = loadBaseLayers(frame, n, town.isCoastal || located, signal);
-  const base = { town, frame, signal, showLayers: layers.show };
+  const base = { town, frame, signal, incomplete: layers.incomplete, showLayers: layers.show };
   const known = recall(key);
   if (known) {
     return {

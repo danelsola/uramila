@@ -11,6 +11,20 @@
   color: var(--ink);
 }
 
+/* Solo para la marca: el archivo trae únicamente las letras de «Uramila», en negrita (véase el README). */
+@font-face {
+  font-family: 'Fraunces';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-uramila.woff2') format('woff2');
+}
+
+#title-name,
+.title h1 {
+  font-family: 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 80, 'WONK' 1;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -134,7 +148,7 @@ button {
   font-size: clamp(1.125rem, 0.9rem + 1vw, 1.625rem);
   font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
 }
 
 .title p {
@@ -229,6 +243,11 @@ button {
   font-weight: 600;
   line-height: 1.4;
   text-wrap: pretty;
+}
+
+.map-blank a {
+  color: var(--accent);
+  font-size: 0.8125rem;
 }
 
 .ura-top[aria-pressed='true'] {
@@ -1875,6 +1894,11 @@ dialog .credit {
   color: inherit;
 }
 
+/* Plegada no hay franja de color: el título, el tirador y la flecha van en el color del texto. */
+.result.folded .result-head {
+  color: var(--ink);
+}
+
 .badge {
   display: grid;
   flex: none;
@@ -1985,6 +2009,46 @@ dialog .credit {
 .finding {
   padding-left: 10px;
   border-left: 2px solid #c08a2b;
+}
+
+/* Tras ganar: una línea con uno o dos enlaces, bajos a la vista y con 44 px para el dedo. */
+.harder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin: 4px 8px -4px 0;
+  font-size: 0.875rem;
+}
+
+.harder button {
+  position: relative;
+  min-width: 44px;
+  min-height: 32px;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.harder button::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+/* Qué miden los porcentajes: letra pequeña, al pie de la tarjeta. */
+.scale-note {
+  padding: 2px 8px 4px 0;
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.result.folded .scale-note {
+  display: none;
 }
 
 .views {
@@ -2585,7 +2649,7 @@ dialog .credit {
   font-size: clamp(3.25rem, 2rem + 6vw, 6rem);
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
 }
 
 .title-sub {
@@ -3124,6 +3188,11 @@ dialog .credit {
 
   #home {
     margin: 0 -8px;
+  }
+
+  /* El panel del mapa oficial se abre encima de la marca. */
+  #app.exploring .brand {
+    visibility: hidden;
   }
 
   #town-pill,

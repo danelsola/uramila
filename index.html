@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#F4EDE0" />
-    <title>Uramila</title>
+    <title>Uramila · Uraren bidea</title>
     <meta name="description" content="Uramila · Uraren bidea. Ibaien portaera eta klima-aldaketa ulertzeko jolas dibulgatiboa, Euskadiko udalerri guztietan. Juego divulgativo sobre los ríos y el cambio climático en los municipios de Euskadi." />
     <meta property="og:title" content="Uramila · Uraren bidea" />
     <meta property="og:description" content="Euskadiko 252 herri 3Dn: jarri piezak, ikusi euria nondik doan, eta eman lekua urari. Los 252 municipios de Euskadi en 3D: coloca piezas, observa por dónde corre la lluvia y dale espacio al agua." />
@@ -22,6 +22,7 @@
     <meta name="twitter:title" content="Uramila · Uraren bidea" />
     <meta name="twitter:description" content="Euskadiko 252 herri 3Dn: jarri piezak, ikusi euria nondik doan, eta eman lekua urari. Los 252 municipios de Euskadi en 3D: coloca piezas, observa por dónde corre la lluvia y dale espacio al agua." />
     <meta name="twitter:image" content="https://uramila.eus/og-uramila.png" />
+    <link rel="preload" href="/fonts/fraunces-uramila.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23EFE4CF'/%3E%3Cpath d='M4 22c6-8 10 4 24-10' fill='none' stroke='%232F8FBF' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E" />
   </head>
   <body>
@@ -87,7 +88,7 @@
               <button type="button" data-ura="500" aria-pressed="false"><span class="dot t500"></span><span data-i18n="uraGeruza.t500"></span></button>
             </div>
             <p id="explorer-line" role="status"></p>
-            <p id="explorer-blank" class="map-blank" data-i18n="uraGeruza.eremurikEz" hidden></p>
+            <p id="explorer-blank" class="map-blank" hidden><span data-i18n="uraGeruza.eremurikEz"></span> <a class="official-sheet" href="https://opendata.euskadi.eus/catalogo/-/geograficos/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/" target="_blank" rel="noopener noreferrer"><span data-i18n="uraGeruza.fitxa"></span><span class="sr-only"> (<span data-i18n="iturriak.leihoBerria"></span>)</span></a></p>
             <p class="map-note" data-i18n="uraGeruza.oharra"></p>
             <button type="button" id="explorer-close" class="link-button"></button>
           </div>
@@ -174,7 +175,7 @@
             <button type="button" data-ura="500" aria-pressed="false"><span class="dot t500"></span><span data-i18n="uraGeruza.t500"></span></button>
           </div>
           <p id="guided-line" role="status"></p>
-          <p id="guided-blank" class="map-blank" data-i18n="uraGeruza.eremurikEz" hidden></p>
+          <p id="guided-blank" class="map-blank" hidden><span data-i18n="uraGeruza.eremurikEz"></span> <a class="official-sheet" href="https://opendata.euskadi.eus/catalogo/-/geograficos/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/" target="_blank" rel="noopener noreferrer"><span data-i18n="uraGeruza.fitxa"></span><span class="sr-only"> (<span data-i18n="iturriak.leihoBerria"></span>)</span></a></p>
           <p class="map-note" data-i18n="uraGeruza.oharra"></p>
           <button type="button" id="guided-skip" class="link-button" data-to-pieces data-i18n="jokoa.sarrera.saltatu"></button>
           <button type="button" id="guided-next" class="main-button"></button>
@@ -259,6 +260,12 @@
               <p id="upstream" class="upstream" data-i18n="jokoa.emaitza.ibaiHandia" hidden></p>
               <p id="challenge" class="challenge" hidden></p>
               <p id="finding" class="finding" hidden></p>
+              <!-- Tras ganar: el mismo pueblo, más difícil. -->
+              <div id="harder" class="harder" role="group" aria-labelledby="harder-title" hidden>
+                <span id="harder-title" data-i18n="jokoa.emaitza.hurrengoa"></span>
+                <button type="button" data-harder="e2050" data-i18n="jokoa.e2050"></button>
+                <button type="button" data-harder="euriJasa" data-i18n="jokoa.euriJasa"></button>
+              </div>
             </div>
           </div>
           <div id="views" class="views" role="group" data-i18n-aria="jokoa.emaitza.ikuspegia" hidden>
@@ -274,6 +281,8 @@
               <span id="share-text" data-i18n="jokoa.partekatu.botoia"></span>
             </button>
           </div>
+          <!-- Al final, para no empujar los botones: qué miden y qué no los porcentajes. -->
+          <p id="scale-note" class="scale-note" data-i18n="jokoa.emaitza.eskala" hidden></p>
         </section>
       </footer>
 
