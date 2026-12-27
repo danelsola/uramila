@@ -2908,11 +2908,15 @@ dialog .credit {
   .hud-top .lang button[aria-pressed='true'],
   #app[data-step='place'][data-phase='prep'] .brand,
   #app[data-step='risk'][data-phase='prep'] .brand,
-  #app[data-step='frame'][data-phase='prep'] .ura-top,
+  /* Con las piezas y con la lluvia, la maqueta despejada: el mapa oficial está antes y después. */
+  #app[data-phase='prep']:not([data-step='risk']) .ura-top,
+  #app[data-phase='rain'] .ura-top,
   #app.exploring .ura-top,
   #app:not([data-step='frame']) .town-card,
   /* Con la tarjeta final abierta, el mapa oficial se pide desde ella. */
   #app[data-phase='result']:not(:has(.result.folded)) .ura-top,
+  /* Lo dice el botón de arriba y lo repite el aviso oficial; sigue dando nombre al grupo. */
+  .guided .map-title,
   .guide.read {
     display: none;
   }
@@ -2958,8 +2962,16 @@ dialog .credit {
     text-overflow: ellipsis;
   }
 
+  /* El escenario se cambia aquí: borde y fondo azules, distintos de los de la pastilla del pueblo. */
+  .scenario .pill {
+    position: relative;
+    background: #e6f0f7;
+    box-shadow: inset 0 0 0 1.5px rgb(31 78 121 / 0.65), var(--shadow);
+  }
+
   .scenario .pill > svg {
     flex: none;
+    color: var(--accent);
   }
 
   .scenario {
@@ -3021,27 +3033,48 @@ dialog .credit {
     column-gap: 4px;
     width: 100%;
     max-width: 440px;
-    padding: 6px;
-    border-radius: 28px;
+    padding: 4px;
+    border-radius: 24px;
   }
 
-  .guided .map-title {
-    padding: 3px 10px 5px;
+  /* Botones más bajos a la vista, pero con 44 px para el dedo. */
+  .guided button {
+    position: relative;
+    min-height: 40px;
+  }
+
+  .guided .steps button {
+    min-height: 36px;
+  }
+
+  .guided button::after {
+    content: '';
+    position: absolute;
+    inset: -2px 0;
+  }
+
+  .guided .steps button::after {
+    inset: -4px 0;
   }
 
   #guided-line {
-    padding: 6px 4px 2px;
+    padding: 4px 4px 1px;
     font-size: 0.8125rem;
+    line-height: 1.25;
   }
 
   .guided .map-note {
-    margin-bottom: 6px;
+    margin-bottom: 4px;
+    padding: 0;
+    font-size: 0.6875rem;
+    line-height: 1.25;
   }
 
   .guided .link-button {
     max-width: none;
     padding: 0 6px;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+    line-height: 1.2;
     text-wrap: balance;
   }
 
@@ -3097,6 +3130,17 @@ dialog .credit {
   .scenario .pill {
     padding: 0 10px 0 11px;
     gap: 5px;
+  }
+
+  /* La flecha, arriba, junto a la época: así no le quita sitio a la lluvia. */
+  .scenario .pill {
+    min-width: 74px;
+  }
+
+  .scenario .pill > svg {
+    position: absolute;
+    top: 12px;
+    right: 11px;
   }
 
   /* Época y lluvia, una encima de otra: así cabe junto al nombre del pueblo. */
@@ -3228,7 +3272,7 @@ dialog .credit {
   }
 }
 
-/* Los más estrechos: 44 px por botón y sin flechas, para que el nombre del pueblo respire. */
+/* Los más estrechos: 44 px por botón y el pueblo sin flecha, para que su nombre respire. */
 @media (max-width: 379px) and (orientation: portrait) {
   .hud-top {
     gap: 4px;
@@ -3247,12 +3291,17 @@ dialog .credit {
     padding: 0;
   }
 
-  .hud-top .pill > svg {
+  #town-pill > svg {
     display: none;
   }
 
   #scenario-name {
     font-size: 0.75rem;
+  }
+
+  /* El aviso oficial, entero y en dos líneas. */
+  .guided .map-note {
+    font-size: 0.65625rem;
   }
 
   #undo {
