@@ -3,6 +3,8 @@ import { ALL_CELLS, cellKey, type Finding } from '../game/progress';
 import { isWorse, pointsBetween, tenth, type Challenge, type Verdict } from '../game/challenge';
 import type { Hint } from '../game/hint';
 import type { Whereabouts, Zone, ZoneSpots } from '../game/zones';
+import { touchScreen } from '../config/app';
+import { dropPoint } from '../game/touch';
 import type { Epoch, PieceType, Rain, Scenario } from '../sim/config';
 import type { Town } from '../town/frame';
 import { createDialog, learnContent, sourcesContent } from './dialog';
@@ -64,7 +66,8 @@ export interface HudHandlers {
   onTool: (type: PieceType) => void;
   /** Empieza a arrastrar una pieza desde la barra. */
   onDragStart: (type: PieceType) => void;
-  onDragMove: (x: number, y: number) => void;
+  /** `finger`: con el dedo, la pieza va por encima de él; de vuelta en la barra, soltarla no la pone. */
+  onDragMove: (x: number, y: number, finger?: 'aim' | 'cancel') => void;
   onDragEnd: (x: number, y: number, dropped: boolean) => void;
   onUndo: () => void;
   onClear: () => void;
@@ -219,7 +222,7 @@ export function createHud(): Hud {
   const guidedNext = byId<HTMLButtonElement>('guided-next');
   const seeRisk = byId<HTMLButtonElement>('see-risk');
   /** En pantallas pequeñas la tarjeta final estorbaría al explorar el mapa: se pliega. */
-  const smallScreen = matchMedia('(max-width: 899px), (max-height: 480px)');
+  const smallScreen = matchMedia('(max-width: 899px), (max-height: 500px)');
   const fold = byId<HTMLButtonElement>('fold');
   // Durante la lluvia se ofrecen los mismos iconos, para la última pieza.
   for (const button of document.querySelectorAll('[data-piece]')) {
@@ -238,6 +241,9 @@ export function createHud(): Hud {
   const rainButtons = document.querySelectorAll<HTMLButtonElement>('[data-rain]');
   const assist = byId('assist');
   const zoneButtons = [...assist.querySelectorAll<HTMLButtonElement>('[data-zone]')];
+  /** En el móvil la frase de la pieza se aparta al tocar la maqueta y vuelve al elegir otra. */
+  const guide = byId('guide');
+  byId('maketa').addEventListener('pointerdown', () => guide.classList.add('read'));
   const langButtons = document.querySelectorAll<HTMLButtonElement>('[data-lang]');
 
   const dialogs = [
@@ -323,14 +329,20 @@ export function createHud(): Hud {
     const resting = app.dataset.phase === 'prep' && byId('remove').hidden;
     let key = heldPiece && `jokoa.gida.${heldPiece}`;
     if (!key && resting && !learnt) key = 'jokoa.gida.hasiera';
-    setText(byId('guide'), key);
+    if ((guide.dataset.i18n ?? null) === key) return;
+    guide.classList.remove('read');
+    setText(guide, key);
   };
 
   /** Nombre y río en la pastilla, y qué maqueta es para quien usa lector de pantalla. */
   const renderTown = (): void => {
     if (!town) return;
     const shown = [townName(town), riverName(town)].filter(Boolean).join(' · ');
-    byId('town-name').textContent = shown;
+    // El río va aparte: en el móvil la pastilla enseña solo el nombre.
+    const river = document.createElement('span');
+    river.className = 'river';
+    river.textContent = shown.slice(townName(town).length);
+    byId('town-name').replaceChildren(townName(town), river);
     byId('town-pill').setAttribute('aria-label', fill('herria.aldatu', { herria: shown }));
     byId('maketa').setAttribute('aria-label', fill('maketa.deskribapena', { herria: townName(town) }));
     loading.textContent = fill('herria.kargatzen', { herria: townName(town) });
@@ -340,7 +352,8 @@ export function createHud(): Hud {
     const { epoch } = scenario;
     byId('climate').hidden = epoch === 'gaur';
     byId('climate-change').textContent = epoch === 'gaur' ? '' : t(`jokoa.klima.${coastal ? 'kostaldea' : 'barnealdea'}.${epoch}`);
-    byId('scenario-name').textContent = `${t(`jokoa.${scenario.epoch}`)} · ${t(`jokoa.${scenario.rain}`)}`;
+    byId('scenario-epoch').textContent = t(`jokoa.${scenario.epoch}`);
+    byId('scenario-rain').textContent = t(`jokoa.${scenario.rain}`);
     for (const [key, dot] of dots) {
       dot.className = [won.has(key) ? 'won' : '', key === cellKey(scenario) ? 'here' : ''].join(' ').trim();
     }
@@ -464,6 +477,10 @@ export function createHud(): Hud {
   for (const button of langButtons) {
     button.addEventListener('click', () => {
       setLang(button.dataset.lang as Lang);
+      // En el móvil solo se ve el botón del otro idioma: el foco pasa a él.
+      if (button.offsetParent === null) {
+        button.parentElement!.querySelector<HTMLButtonElement>("[aria-pressed='false']")?.focus({ preventScroll: true });
+      }
     });
   }
   renderGuide();
@@ -581,6 +598,15 @@ export function createHud(): Hud {
 
   /** Clic elige la pieza; arrastrar fuera del icono la lleva hasta la maqueta. */
   const connectPiece = (button: HTMLButtonElement, handlers: HudHandlers): void => {
+    const tray = button.closest('.bar, .last')!;
+    /** Dónde caería la pieza: con el dedo, por encima de él y nunca con el dedo aún sobre la barra. */
+    const drop = ({ clientX, clientY, pointerType }: PointerEvent): { x: number; y: number; over: boolean } => {
+      const finger = pointerType === 'touch' && touchScreen.matches;
+      const at = dropPoint({ x: clientX, y: clientY }, finger);
+      const { left, right, top, bottom } = tray.getBoundingClientRect();
+      const back = finger && clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
+      return { ...at, over: !back && document.elementFromPoint(at.x, at.y)?.id === 'maketa' };
+    };
     const type = button.dataset.piece as PieceType;
     let from: { x: number; y: number } | null = null;
     let dragging = false;
@@ -596,12 +622,15 @@ export function createHud(): Hud {
         dragging = true;
         handlers.onDragStart(type);
       }
-      if (dragging) handlers.onDragMove(event.clientX, event.clientY);
+      if (!dragging) return;
+      const { x, y, over } = drop(event);
+      const finger = event.pointerType === 'touch' && touchScreen.matches;
+      handlers.onDragMove(x, y, finger ? (over ? 'aim' : 'cancel') : undefined);
     });
     const end = (event: PointerEvent): void => {
       if (dragging) {
-        const over = document.elementFromPoint(event.clientX, event.clientY);
-        handlers.onDragEnd(event.clientX, event.clientY, event.type === 'pointerup' && over?.id === 'maketa');
+        const { x, y, over } = drop(event);
+        handlers.onDragEnd(x, y, event.type === 'pointerup' && over);
       }
       from = null;
     };
@@ -858,12 +887,15 @@ export function createHud(): Hud {
       uraButton.setAttribute('aria-busy', String(loading));
       seeRisk.setAttribute('aria-busy', String(loading));
       const before = uraSteps;
+      const fromTop = document.activeElement === uraTop;
       uraSteps = loading ? 0 : state;
       setText(
         uraButton,
         loading ? 'kargatzen' : uraSteps > 0 ? 'uraGeruza.ezkutatu' : 'uraGeruza.erakutsi',
       );
       renderExplorer();
+      // En el móvil el explorador ocupa el sitio del botón que lo abre.
+      if (fromTop && !explorer.hidden && uraTop.offsetParent === null) stepButtons[uraSteps - 1].focus();
       if (uraSteps > 0 && before === 0 && app.dataset.phase === 'result' && smallScreen.matches) {
         const fromCard = document.activeElement === uraButton;
         foldedForUra = !byId('result-body').hidden;

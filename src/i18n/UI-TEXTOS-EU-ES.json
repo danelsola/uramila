@@ -491,7 +491,8 @@
     },
     "iparrorratza": {
       "_oharra": "// Berrikusita (2026-12-24)",
-      "iparralderantz": "Iparrorratza: jarri iparraldea goian"
+      "iparralderantz": "Iparrorratza: jarri iparraldea goian",
+      "biratu": "Iparrorratza: biratu maketa 90°. Eduki sakatuta iparraldea goian jartzeko"
     }
   },
   "es": {
@@ -968,7 +969,8 @@
       }
     },
     "iparrorratza": {
-      "iparralderantz": "Brújula: poner el norte arriba"
+      "iparralderantz": "Brújula: poner el norte arriba",
+      "biratu": "Brújula: girar la maqueta 90°. Mantén pulsado para poner el norte arriba"
     }
   }
 }

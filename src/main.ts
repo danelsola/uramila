@@ -31,7 +31,7 @@ const trailer = document.querySelector<HTMLDialogElement>('#trailer')!;
 function start(stage: Stage, catalog: Catalog): void {
   const { renderer, scene, camera } = stage;
   const rig = createCameraRig(camera, canvas, hud.isDialogOpen);
-  const compass = createCompass(rig.faceNorth);
+  const compass = createCompass(rig);
   const rain = createRain();
   scene.add(rain.mesh);
 
@@ -124,9 +124,11 @@ function start(stage: Stage, catalog: Catalog): void {
     if (card.classList.contains('dragging')) return;
     if (card.offsetHeight === 0) return stage.setCover(null);
     // El sitio al que va, sin esperar a que acabe de deslizarse.
-    const moved = parseFloat(card.style.translate.split(' ')[1]) || 0;
-    const top = card.parentElement!.getBoundingClientRect().top + card.offsetTop + moved;
-    stage.setCover({ top, bottom: top + card.offsetHeight });
+    const [aside = 0, moved = 0] = card.style.translate.split(' ').map((value) => parseFloat(value) || 0);
+    const area = card.parentElement!.getBoundingClientRect();
+    const top = area.top + card.offsetTop + moved;
+    const left = area.left + card.offsetLeft + aside;
+    stage.setCover({ top, bottom: top + card.offsetHeight, left, right: left + card.offsetWidth });
   };
   new ResizeObserver(cover).observe(card);
   card.addEventListener('cardmove', cover);

@@ -16,14 +16,16 @@ import {
   WebGLRenderer,
   type Object3D,
 } from 'three';
-import { BASE_Y, COLORS, MODEL_SIZE, QUALITY, isDesktopView, reducedMotion } from '../config/app';
+import { BASE_Y, COLORS, MODEL_SIZE, QUALITY, isDesktopView, isLowView, reducedMotion } from '../config/app';
 import { HOME_AZIMUTH } from '../town/scale';
 
 /** La vista sube unos píxeles para dejar sitio al botón inferior. */
 export const VIEW_SHIFT_PX = 28;
+/** En el móvil apaisado la barra va a un lado y casi no hace falta subirla. */
+export const LOW_SHIFT_PX = 8;
 /** Por debajo de este ancho la tarjeta final va centrada al pie, salvo en pantallas muy bajas. */
 const NARROW_PX = 900;
-const LOW_PX = 480;
+const LOW_PX = 500;
 /** Alto del título, que tampoco se tapa. */
 const HEADER_PX = 90;
 
@@ -57,6 +59,13 @@ function contactShadow(): Mesh {
   return mesh;
 }
 
+interface Cover {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
 export interface Stage {
   renderer: WebGLRenderer;
   scene: Scene;
@@ -64,8 +73,11 @@ export interface Stage {
   resize: () => void;
   /** Gira las luces con el punto de vista: así todas las maquetas tienen la luz de Ondarroa. */
   lightFrom: (azimuth: number) => void;
-  /** Sitio de la tarjeta final en px, o null: en vertical la maqueta sube o baja para no quedar tapada. */
-  setCover: (card: { top: number; bottom: number } | null) => void;
+  /**
+   * Sitio de la tarjeta final en px, o null: la maqueta se aparta para no quedar tapada, arriba o abajo en
+   * vertical y hacia un lado en el móvil apaisado.
+   */
+  setCover: (card: Cover | null) => void;
   update: (dt: number) => boolean;
   /** Recibe la duración de cada fotograma en movimiento y baja la resolución si no va fluido. */
   reportFrame: (ms: number) => void;
@@ -113,8 +125,9 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const camera = new PerspectiveCamera(30, 1, 0.5, 160);
 
   let maxRatio: number = QUALITY.maxPixelRatio;
-  let cover: { top: number; bottom: number } | null = null;
+  let cover: Cover | null = null;
   let lift = 0;
+  let slide = 0;
   const liftGoal = (): number => {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (cover === null || w >= NARROW_PX || h <= LOW_PX) return 0;
@@ -122,16 +135,25 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     if (cover.top - HEADER_PX >= h - cover.bottom) return Math.max(0, middle - (HEADER_PX + cover.top) / 2);
     return Math.min(0, middle - (cover.bottom + h) / 2);
   };
+  /** Móvil apaisado: la maqueta se centra en el lado que deja libre la tarjeta; plegada, no estorba. */
+  const slideGoal = (): number => {
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (cover === null || !isLowView(w, h) || cover.bottom - cover.top < h / 2) return 0;
+    return w - cover.right >= cover.left ? -cover.right / 2 : (w - cover.left) / 2;
+  };
   // En escritorio la vista va más cerca: sube algo más para que el bloque quede en pantalla.
-  const viewShift = (): number =>
-    VIEW_SHIFT_PX + (isDesktopView(canvas.clientWidth) ? canvas.clientHeight * 0.042 : 0);
+  const viewShift = (): number => {
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (isLowView(w, h)) return LOW_SHIFT_PX;
+    return VIEW_SHIFT_PX + (isDesktopView(w) ? h * 0.042 : 0);
+  };
   const resize = (): void => {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (w === 0 || h === 0) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio, maxRatio));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.setViewOffset(w, h, 0, viewShift() + lift, w, h);
+    camera.setViewOffset(w, h, slide, viewShift() + lift, w, h);
   };
   resize();
 
@@ -179,11 +201,15 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
       cover = card;
     },
     update: (dt) => {
-      const gap = liftGoal() - lift;
-      if (gap === 0) return false;
-      lift = reducedMotion.matches || Math.abs(gap) < 0.5 ? lift + gap : lift + gap * Math.min(1, dt * 7);
+      const up = liftGoal() - lift;
+      const aside = slideGoal() - slide;
+      if (up === 0 && aside === 0) return false;
+      const step = (gap: number): number =>
+        reducedMotion.matches || Math.abs(gap) < 0.5 ? gap : gap * Math.min(1, dt * 7);
+      lift += step(up);
+      slide += step(aside);
       const { view } = camera;
-      if (view) camera.setViewOffset(view.fullWidth, view.fullHeight, 0, viewShift() + lift, view.width, view.height);
+      if (view) camera.setViewOffset(view.fullWidth, view.fullHeight, slide, viewShift() + lift, view.width, view.height);
       return true;
     },
     reportFrame,

@@ -28,7 +28,7 @@ export function makeMovable(card: HTMLElement, head: HTMLElement, grip: HTMLButt
   const area = card.parentElement!;
   const header = document.querySelector<HTMLElement>('.hud-top')!;
   /** Móvil en vertical: la tarjeta ocupa el ancho, así que el salto es de abajo arriba. */
-  const upright = matchMedia('(max-width: 899px) and (min-height: 481px)');
+  const upright = matchMedia('(max-width: 899px) and (min-height: 501px)');
   let x = 0;
   let y = 0;
   /** En el lado derecho cambia de sitio con su ancho, que no es el mismo plegada. */

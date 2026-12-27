@@ -21,6 +21,7 @@ import type { MapPoint } from '../terrain/ground';
 import { createBuildings, type Buildings } from '../terrain/buildings';
 import type { TownData } from '../town/loader';
 import type { Waterways, World } from '../town/world';
+import { createAim } from '../ui/aim';
 import type { Hud, Outcome, PrepStep } from '../ui/hud';
 import { keyIsTaken } from '../ui/keys';
 import { covers, PieceView, type PlacedPiece } from './pieceView';
@@ -97,6 +98,7 @@ interface Stay {
 export function createGame(deps: Deps): Game {
   const { camera, canvas, rig, rain, hud, invalidate, refreshShadows } = deps;
   const sound = createSound();
+  const aim = createAim();
 
   let stay: Stay | null = null;
   /** Cargando otra localidad: la maqueta sigue a la vista, pero no se juega. */
@@ -195,12 +197,19 @@ export function createGame(deps: Deps): Game {
     canvas.classList.toggle('blocked', off);
     hud.showNotice(off ? OFF_TOWN : null);
   };
-  const showGhost = (point: MapPoint | null, type: PieceType | null = tool): void => {
+  /** Con el dedo (`aiming`), además de la pieza se marca el punto exacto en el que va a caer. */
+  const showGhost = (point: MapPoint | null, type: PieceType | null = tool, aiming = false): void => {
     const on = board();
     ghost = point && type && on && canPlace() ? shape(on, type, point, -1e9) : null;
+    if (!ghost || !aiming) aim.hide();
     if (ghost && on) {
       const problem = whyInvalid(on, ghost, pieces);
       stay?.ghostView.setValid(problem === null, problem === OFF_TOWN);
+      if (aiming && stay) {
+        const { left, top, width, height } = canvas.getBoundingClientRect();
+        const spot = stay.world.ground.place(ghost).project(camera);
+        aim.show(left + ((spot.x + 1) / 2) * width, top + ((1 - spot.y) / 2) * height, problem === null);
+      }
       warnOffTown(problem === OFF_TOWN);
     } else {
       // El aviso se queda a leer, pero el cursor vuelve a ser el de siempre.
@@ -296,9 +305,9 @@ export function createGame(deps: Deps): Game {
     isPlacing: () => canPlace() && tool !== null,
     canTurn,
     onTurn: rotate,
-    onHover: (point) => {
+    onHover: (point, aiming) => {
       if (point) placement.sight = point;
-      showGhost(point);
+      showGhost(point, tool, aiming);
     },
     onTap: (point) => {
       if (!canPlace()) return;
@@ -508,7 +517,8 @@ export function createGame(deps: Deps): Game {
       draggedType = type;
       syncTurning();
     },
-    onDragMove: (x, y) => showGhost(placement.pointAt(x, y), draggedType),
+    onDragMove: (x, y, finger) =>
+      showGhost(finger === 'cancel' ? null : placement.pointAt(x, y), draggedType, finger === 'aim'),
     onDragEnd: (x, y, dropped) => {
       const point = dropped ? placement.pointAt(x, y) : null;
       if (point && draggedType) place(draggedType, point);

@@ -41,7 +41,7 @@
         </div>
         <div id="scenario" class="scenario only-prep" role="group" data-i18n-aria="jokoa.aukeratu">
           <button type="button" id="scenario-pill" class="pill" aria-expanded="false" aria-controls="scenario-panel">
-            <span class="pill-lines"><span id="scenario-name"></span><small id="goal-short"></small></span>
+            <span class="pill-lines"><span id="scenario-name"><span id="scenario-epoch"></span><span class="between"> · </span><span id="scenario-rain"></span></span><small id="goal-short"></small></span>
             <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
           <div id="scenario-panel" class="scenario-panel">
@@ -130,6 +130,9 @@
         </svg>
       </button>
 
+      <!-- Punto en el que caerá la pieza mientras se apunta con el dedo. -->
+      <div id="aim" class="aim" aria-hidden="true" hidden></div>
+
       <p id="loading" class="loading"></p>
 
       <div id="fatal" class="fatal" role="alert" hidden>
@@ -208,6 +211,7 @@
           <p class="counter"><span class="sr-only" data-i18n="jokoa.jarrita"></span> <strong id="counter">0/6</strong></p>
           <button type="button" id="undo" class="plain" data-i18n-aria="jokoa.desegin" disabled>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span class="undo-text" data-i18n="jokoa.desegin"></span>
           </button>
           <button type="button" id="clear" class="plain" data-i18n="jokoa.garbitu" disabled></button>
           <button type="button" id="start" class="main-button" data-i18n="jokoa.hasi" disabled></button>

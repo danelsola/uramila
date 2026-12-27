@@ -60,7 +60,10 @@ El paso (`frame`, `risk`, `place`) lo lleva `src/game/game.ts` y se refleja en `
 ## Controles
 
 - Ratón: arrastrar gira, rueda hace zoom, botón derecho desplaza. Con una pieza elegida, el clic la coloca; también se puede arrastrar desde la barra.
-- Táctil: un dedo gira y dos dedos hacen zoom y desplazan. Con una pieza elegida, un dedo la coloca y dos siguen moviendo la cámara.
+- Táctil (`pointer: coarse`): un dedo desplaza la maqueta y dos dedos hacen zoom y giran, también con una pieza elegida. El terreno sigue al dedo y ni el ángulo ni la distancia cambian (`clampPan` en `src/scene/controls.ts`).
+- Colocar con el dedo (`src/game/placement.ts` y `src/game/touch.ts`): un toque corto, de hasta 12 px, pone la pieza donde se toca; si el dedo se mueve más, es cámara y no pone nada. Con el dedo quieto 180 ms, o al arrastrar desde la bandeja, la pieza va 52 px por encima del dedo, con una diana en el punto exacto de caída (con aspa si ahí no se puede). Volver a la bandeja antes de soltar lo cancela.
+- Al girar el móvil, la cámara se vuelve a encuadrar siempre y conserva el ángulo, el centro y el zoom que hubiera elegido el jugador (`refit`).
+- **Modo móvil** (`compactView` en `src/config/app.ts` y el final de `src/style.css`, con el mismo corte): una sola barra arriba, con el botón del otro idioma. En vertical, bandeja compacta abajo; en apaisado, columna de piezas a la derecha y la maqueta más cerca. La frase de cada pieza se aparta al tocar la maqueta y vuelve al elegir otra.
 - **Presa de madera** (`presa` en el código): es una presa permeable de troncos en regatas de cabecera (leaky dam), no un azud. En `src/game/pieceView.ts`, tres troncos cruzados sobre el cauce, con hueco debajo, y matas que siguen el terreno de cada orilla. El cambio de 26/12/2026 es de aspecto y de textos: el motor no se ha tocado y la trata como antes (obra de 3,5 m de alto, con remanso), y se puede poner también en el río principal.
 - **Suelo permeable** (`src/game/paving.ts`): una rejilla verde con el borde oscuro, pintada sobre la malla del relieve, sin grosor. Las casas la atraviesan y nunca quedan tapadas. El borde mide 13 m y, de lejos, nunca menos de 2,4 píxeles, para contar las piezas de un vistazo en cascos densos; donde dos se pisan, se ven los dos bordes. La rejilla va fija al mapa y se funde cuando sus barras bajan de un píxel. **Solo se puede poner en el casco**: la huella urbana más 60 m, sin el cauce (`asphalted` en `src/overlays/masks.ts`). Fuera, la pieza se ve en gris, no se coloca y sale una vez el aviso `jokoa.oharra.hirigunea`. Dentro se admite una pendiente de 25° en vez de 15°, porque con 15° los cascos en ladera, como Soraluze, se quedaban casi sin sitio. Si no hay huella urbana, no se bloquea nada.
 - La presa se pone sola perpendicular al cauce y el muro, paralelo. `R`, `Mayús` + rueda o el botón `↻` giran 30° la pieza de la mano, la última puesta o la seleccionada.
@@ -68,7 +71,7 @@ El paso (`frame`, `risk`, `place`) lo lleva `src/game/game.ts` y se refleja en `
 - El botón del altavoz silencia el sonido en cualquier momento, también durante la lluvia; el navegador lo recuerda.
 - Teclado: flechas giran, `+` y `-` hacen zoom, `R` vuelve a la vista inicial (salvo con una presa o un muro elegidos, que los gira). `1` a `4` eligen pieza; entonces las flechas mueven la mira, `Enter` coloca, `Retroceso` deshace y `Escape` suelta la pieza.
 
-- La brújula señala el norte según gira la cámara; al pulsarla, la maqueta gira hasta dejarlo arriba (`src/ui/compass.ts` y `faceNorth` en `src/scene/controls.ts`). `R` vuelve a la vista inicial.
+- La brújula señala el norte según gira la cámara; al pulsarla, la maqueta gira hasta dejarlo arriba (`src/ui/compass.ts` y `faceNorth` en `src/scene/controls.ts`). En pantallas táctiles, un toque gira 90° y mantenerla pulsada pone el norte arriba. `R` vuelve a la vista inicial.
 - La tarjeta final se pliega con la flecha, o sola al pulsar «con / sin piezas»: queda una barra al pie con los dos porcentajes y la maqueta entera a la vista. La flecha la despliega y el círculo `↻` reinicia la partida, igual que «Volver a intentarlo».
 - También se puede apartar (`src/ui/movable.ts`): se arrastra por la cabecera; un toque en el tirador la lleva al otro lado (en móvil vertical, arriba o abajo) y, con el foco en él, las flechas la mueven. En móvil la maqueta se centra en el hueco que deja.
 - «Compartir este pueblo» (`src/ui/share.ts`) abre el menú de compartir del móvil o copia el enlace `?herria=<id>` en PC.
@@ -94,7 +97,7 @@ Todo está en `src/game/challenge.ts` y `src/game/progress.ts` y sale de compara
 ## Accesibilidad (WCAG 2.1 AA)
 
 - **Colocación asistida** (`#assist`, `src/game/zones.ts`): con una pieza elegida, `Tab` llega a cuatro zonas del municipio: curso alto, llanura junto al río, casco o su entrada, y ladera. Se calculan con su relieve, su río y su casco, y cada una dice el rumbo y la distancia al centro. Al enfocarla se ve la pieza en su sitio; al pulsarla, se coloca y `#live` lee qué pieza es, dónde está y cuántas van. Si la pieza no cabe en una zona, el botón lo dice. No se ve hasta que recibe el foco; el lector de pantalla la encuentra siempre, también para la última pieza durante la lluvia.
-- En móvil vertical, las cuatro piezas llevan su nombre y la pastilla del escenario enseña el objetivo.
+- En móvil vertical, las cuatro piezas llevan su nombre y el objetivo está en el panel del escenario; en apaisado, también en la pastilla.
 - Foco visible en todos los controles. Las ventanas se cierran con `Escape` y devuelven el foco a quien las abrió (`returnFocus` en `src/ui/dialog.ts`).
 - Una sola región `aria-live="polite"` (`#live`, `src/ui/live.ts`) anuncia el cambio de localidad, los avisos durante la lluvia y el resultado.
 - Contraste de texto de 4,5:1 o más, también en las cabeceras verde, ámbar y coral de la tarjeta final.

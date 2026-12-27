@@ -1,9 +1,9 @@
 import { MathUtils, PerspectiveCamera, Spherical, TOUCH, Vector3 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { BASE_Y, MODEL_SIZE, isDesktopView, reducedMotion } from '../config/app';
+import { BASE_Y, MODEL_SIZE, compactView, isDesktopView, isLowView, reducedMotion, touchScreen } from '../config/app';
 import { HOME_AZIMUTH } from '../town/scale';
 import { keyIsTaken } from '../ui/keys';
-import { VIEW_SHIFT_PX } from './stage';
+import { LOW_SHIFT_PX, VIEW_SHIFT_PX } from './stage';
 
 const TARGET = new Vector3(0, -0.1, 0);
 /** Altura de la cámara sobre el horizonte. */
@@ -12,10 +12,20 @@ export const VIEW_TILT = MathUtils.degToRad(42);
 const REFRAME_SECONDS = 0.25;
 /** Duración del giro hacia el norte. */
 const NORTH_SECONDS = 0.7;
-/** Franja inferior que ocupa la barra. */
-const BUTTON_ZONE_PX = 100;
+/** Cuarto de vuelta con la brújula, en pantallas táctiles. */
+const QUARTER_SECONDS = 0.45;
+/** Aire sobre la maqueta y franja inferior que ocupa la barra. */
+const MARGINS = { top: 20, bottom: 100 };
+/** En el móvil apaisado la barra va a un lado: basta con no pegarse a los bordes. */
+const LOW_MARGINS = { top: 14, bottom: 30 };
 /** En escritorio la vista inicial se acerca un 19 % respecto al encuadre completo. */
 const DESKTOP_CLOSER = 0.81;
+/** El mismo acercamiento en el móvil apaisado. */
+const LOW_CLOSER = 0.82;
+/** En vertical manda el ancho: la maqueta llega casi de borde a borde. */
+const TALL_CLOSER = 0.93;
+/** Con la vista casi a ras de suelo, el desplazamiento con un dedo no se dispara. */
+const MIN_SLOPE = 0.3;
 /** Portada: giro lento alrededor de la maqueta, en radianes por segundo. */
 const DRIFT_SPEED = MathUtils.degToRad(2.2);
 /** En la portada la maqueta va más cerca; en vertical se sale por los lados, para que llene la pantalla. */
@@ -43,7 +53,7 @@ export interface View {
 export interface CameraRig {
   /** Avanza teclado y amortiguación. Devuelve true si la cámara se ha movido. */
   update: (dt: number) => boolean;
-  /** Reajusta los límites tras cambiar el tamaño de la ventana. */
+  /** Reajusta los límites tras cambiar el tamaño de la ventana, y el encuadre al girar el móvil. */
   refit: () => void;
   /** Lleva la cámara al punto de vista de una localidad, con un movimiento breve si se pide. */
   frameTown: (view: View, glide: boolean) => void;
@@ -51,9 +61,11 @@ export interface CameraRig {
   bearing: () => number;
   /** Gira la cámara hasta dejar el norte arriba, sin cambiar ni la altura ni la distancia. */
   faceNorth: () => void;
+  /** Gira la cámara un cuarto de vuelta, sin cambiar ni la altura ni la distancia. */
+  quarterTurn: () => void;
   /**
-   * Con una pieza en la mano, un dedo y las flechas mueven la pieza; dos dedos, la rueda y el
-   * ratón siguen moviendo la cámara.
+   * Con una pieza en la mano, las flechas mueven la pieza; los dedos, la rueda y el ratón siguen
+   * moviendo la cámara.
    */
   setPlacing: (placing: boolean) => void;
   /** Portada: la cámara rodea despacio la maqueta y, al acabar, vuelve a donde estaba. */
@@ -70,10 +82,20 @@ export function createCameraRig(
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.screenSpacePanning = false;
   controls.rotateSpeed = 0.7;
   controls.minPolarAngle = MathUtils.degToRad(8);
   controls.maxPolarAngle = MathUtils.degToRad(80);
+
+  let placing = false;
+  /** En pantallas táctiles, un dedo desplaza y dos giran y acercan, también con una pieza en la mano. */
+  const setGestures = (): void => {
+    const touch = touchScreen.matches;
+    controls.screenSpacePanning = touch;
+    controls.touches.ONE = touch ? TOUCH.PAN : placing ? null : TOUCH.ROTATE;
+    controls.touches.TWO = touch ? TOUCH.DOLLY_ROTATE : TOUCH.DOLLY_PAN;
+  };
+  setGestures();
+  touchScreen.addEventListener('change', setGestures);
 
   let view: View = { azimuth: HOME_AZIMUTH, rim: 0.8 };
   let direction = directionFrom(view.azimuth);
@@ -97,8 +119,11 @@ export function createCameraRig(
     const limitX = tanY * camera.aspect * 0.96;
     // Hueco entre el borde superior y el botón, contando con el desplazamiento de la vista.
     const halfHeight = canvas.clientHeight / 2;
-    const limitTop = tanY * Math.max(0.4, 1 - (VIEW_SHIFT_PX + 20) / halfHeight);
-    const limitBottom = tanY * Math.max(0.4, 1 - (BUTTON_ZONE_PX - VIEW_SHIFT_PX) / halfHeight);
+    const low = isLowView(canvas.clientWidth, canvas.clientHeight);
+    const margins = low ? LOW_MARGINS : MARGINS;
+    const shift = low ? LOW_SHIFT_PX : VIEW_SHIFT_PX;
+    const limitTop = tanY * Math.max(0.4, 1 - (shift + margins.top) / halfHeight);
+    const limitBottom = tanY * Math.max(0.4, 1 - (margins.bottom - shift) / halfHeight);
     const forward = direction.clone().negate();
     const right = new Vector3().crossVectors(forward, camera.up).normalize();
     const up = new Vector3().crossVectors(right, forward);
@@ -121,18 +146,44 @@ export function createCameraRig(
     return distance;
   };
 
+  /** Distancia de la vista inicial en la pantalla actual. */
+  const homeDistance = (): number => {
+    const { clientWidth, clientHeight } = canvas;
+    if (compactView.matches) return fitDistance() * (isLowView(clientWidth, clientHeight) ? LOW_CLOSER : TALL_CLOSER);
+    return fitDistance() * (isDesktopView(clientWidth) ? DESKTOP_CLOSER : 1);
+  };
+  /** La distancia inicial de la pantalla en la que se encuadró por última vez: mide el zoom del jugador. */
+  let home = 1;
+  let upright = camera.aspect < 1;
+
   const reset = (): void => {
-    const distance = fitDistance() * (isDesktopView(canvas.clientWidth) ? DESKTOP_CLOSER : 1);
+    home = homeDistance();
     controls.target.copy(TARGET);
-    camera.position.copy(TARGET).addScaledVector(direction, distance);
+    camera.position.copy(TARGET).addScaledVector(direction, home);
     touched = false;
   };
 
   const refit = (): void => {
-    const distance = fitDistance();
+    const turned = touchScreen.matches && camera.aspect < 1 !== upright;
+    upright = camera.aspect < 1;
+    const keeps = turned && (drifting ? left !== null : touched);
+    if (keeps) {
+      // Antes de cambiar los límites: con los nuevos, la distancia anterior se recortaría.
+      if (glide) stepGlide(Infinity);
+      stopInertia();
+    }
     controls.minDistance = 6.5;
-    controls.maxDistance = distance * 1.25;
+    controls.maxDistance = fitDistance() * 1.25;
     if (!touched && !drifting) reset();
+    if (!keeps) return;
+    // Al girar el móvil se conservan el ángulo, el centro y el zoom que había elegido el jugador.
+    const moved = left?.offset ?? camera.position.clone().sub(controls.target);
+    const next = homeDistance();
+    moved.setLength(
+      MathUtils.clamp((moved.length() * next) / home, controls.minDistance, controls.maxDistance),
+    );
+    home = next;
+    if (!left) camera.position.copy(controls.target).add(moved);
   };
 
   /** Vacía la inercia pendiente antes de recolocar la cámara. */
@@ -143,7 +194,6 @@ export function createCameraRig(
     velocity.theta = velocity.phi = velocity.zoom = 0;
   };
 
-  let placing = false;
   let turning = false;
   const held = new Set<string>();
   const isMoveKey = (key: string): boolean =>
@@ -203,6 +253,15 @@ export function createCameraRig(
   /** Mantiene el centro de giro sobre la maqueta para no perderla de vista. */
   const clampPan = (): void => {
     const { target } = controls;
+    if (target.y !== TARGET.y) {
+      // Al desplazar en el plano de la pantalla se vuelve a la altura de la maqueta por la línea de visión:
+      // el terreno sigue al dedo y ni el ángulo ni la distancia cambian.
+      const drop = TARGET.y - target.y;
+      const sight = offset.subVectors(target, camera.position).normalize();
+      sight.multiplyScalar(drop / Math.min(sight.y, -MIN_SLOPE)).setY(drop);
+      target.add(sight);
+      camera.position.add(sight);
+    }
     const x = MathUtils.clamp(target.x, -PAN_LIMIT, PAN_LIMIT);
     const z = MathUtils.clamp(target.z, -PAN_LIMIT, PAN_LIMIT);
     camera.position.x += x - target.x;
@@ -284,6 +343,20 @@ export function createCameraRig(
       glide = { from, to: camera.position.clone().sub(TARGET), target, goal: TARGET, seconds: REFRAME_SECONDS, time: 0 };
       stepGlide(0);
     },
+    quarterTurn: () => {
+      const from = camera.position.clone().sub(controls.target);
+      const target = controls.target.clone();
+      // Un segundo toque se suma al giro en marcha, hasta media vuelta: más allá giraría al revés.
+      const to = new Spherical().setFromVector3(glide?.to ?? from);
+      const goal = glide?.goal ?? target;
+      to.theta += Math.PI / 2;
+      const now = Math.atan2(from.x, from.z);
+      if (MathUtils.euclideanModulo(to.theta - now, 2 * Math.PI) > Math.PI) return;
+      stopInertia();
+      touched = true;
+      const seconds = reducedMotion.matches ? 1e-3 : QUARTER_SECONDS;
+      glide = { from, to: new Vector3().setFromSpherical(to), target, goal, seconds, time: 0 };
+    },
     bearing: () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z),
     faceNorth: () => {
       stopInertia();
@@ -298,7 +371,7 @@ export function createCameraRig(
     setPlacing: (value) => {
       placing = value;
       held.clear();
-      controls.touches.ONE = value ? null : TOUCH.ROTATE;
+      setGestures();
     },
     setTurning: (value) => {
       turning = value;
@@ -317,7 +390,7 @@ export function createCameraRig(
         moved = true;
       }
       moved = controls.update() || moved;
-      if (moved) clampPan();
+      if (moved || controls.target.y !== TARGET.y) clampPan();
       return moved;
     },
   };

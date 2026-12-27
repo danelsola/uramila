@@ -56,6 +56,15 @@ export const QUALITY = isMobile
   ? { segments: GRID.mobile.size, dtSim: GRID.mobile.dtSim, maxPixelRatio: 1.5, shadowMap: 1024, raindrops: 600 }
   : { segments: GRID.desktop.size, dtSim: GRID.desktop.dtSim, maxPixelRatio: 2, shadowMap: 2048, raindrops: 1500 };
 
+/** Pantalla táctil: cambia los gestos de la cámara, la colocación con el dedo y la brújula. */
+export const touchScreen = matchMedia('(pointer: coarse)');
+/** Modo móvil de la interfaz: el mismo corte que en `style.css`. */
+export const compactView = matchMedia(
+  '(pointer: coarse) and (max-width: 932px), (max-width: 639px), (max-height: 500px)',
+);
+/** Móvil apaisado: poca altura, con las piezas en una columna a la derecha. */
+export const isLowView = (width: number, height: number): boolean => compactView.matches && width > height;
+
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** Zoom de teselas: el ligero en móvil, con ahorro de datos o con red lenta. */
