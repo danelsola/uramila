@@ -1,0 +1,282 @@
+# Uramila · Uraren bidea
+
+El juego se llamaba antes Ibaiari. La carpeta, el nombre del paquete npm y las claves de `localStorage` (`ibaiari-…`) conservan ese nombre a propósito: así no se pierden las marcas ni los ajustes ya guardados.
+
+Minijuego 3D de los ríos de Euskadi: se elige cualquiera de los 252 municipios, se colocan hasta seis piezas, llueve durante medio minuto y se ve cuánto pueblo ha tocado el agua. Se abre con la portada, sobre la maqueta de Ondarroa; `?herria=<id>` se la salta y entra directamente en esa localidad (`?herria=tolosa`). La línea legal del pie de la portada (`oharra.mezua`) aclara qué simula y qué no: ríos y agua de lluvia en la ladera, sin alcantarillado ni oleaje.
+Vite + TypeScript + three.js, sin más dependencias. Necesita Node.js 22 o posterior y conexión a internet (los datos se piden en vivo).
+
+```
+npm install
+npm run dev              # solo este PC
+npm run dev -- --host    # también desde el móvil, en la misma Wi-Fi
+npm run build            # comprueba tipos y genera dist/
+npm test                 # objetivos, pistas, zona del suelo, sentido del río y textos (tests/)
+npm run audit            # revisa los 252 municipios (usa el Chrome instalado y el dist/ ya generado)
+```
+
+## Antes de publicar
+
+Todo está en `src/config.ts`; después hay que volver a compilar.
+
+- **Enlace al código**: `REPO_URL` apunta a <https://github.com/danelsola/uramila>, y los créditos enseñan el enlace. Si el repositorio cambia de sitio, hay que cambiarla ahí; si se deja vacía, el enlace no sale.
+- **Vídeo corto**: hay uno por idioma, `public/media/tutorial-eu.mp4` y `tutorial-es.mp4` (1280 × 720, 30 fps, H.264, 26 s, sin audio, unos 3,7 MB). Se hacen en el proyecto `../uramila-video/`. Para cambiarlos, basta con sustituir esos archivos; si cambia la duración, hay que corregirla también en `trailerra.botoia`. `vite.config.js` mira al compilar si están los dos: si falta alguno, el botón de la portada sale desactivado con «Bideo laburra laster prest / Vídeo corto disponible pronto» y no se pide nada al servidor.
+
+- **Tarjeta para compartir** (WhatsApp, Telegram): `public/og-uramila.png` (1200 × 630, unos 130 kB), hecha con la maqueta de Ondarroa. Las etiquetas `og:` y `twitter:` están en `index.html` con la dirección completa `https://uramila.eus/`; si la web se publica en otra, hay que cambiarla ahí.
+
+## Portada
+
+- **Velo** (`#title-screen`, `src/ui/titleScreen.ts`): se abre al entrar sin `?herria=` y al pulsar la marca «Uramila». Mientras está abierta, el juego queda debajo, oculto y sin foco. En su pie, en pequeño, está el aviso sobre la simulación, que antes era una ventana en la primera visita.
+- **Tono de los textos**: el agua no es el enemigo y el juego no promete evitar inundaciones. Se habla de dar espacio al agua (urari lekua eman) y de reducir el impacto o los daños (kalteak murriztu); en castellano, las piezas «ralentizan» el agua, no la «frenan», salvo en la pista del bosque de ribera (`jokoa.emaitza.pista.basoa`), donde se eligió «frenar».
+- **Giro lento** (`setDrift` en `src/scene/controls.ts`): una vuelta en algo menos de tres minutos. Al jugar, la cámara vuelve a donde la dejó el jugador o a la vista de la localidad. Con `prefers-reduced-motion` no gira. Los topónimos no se dibujan para no mezclarse con el texto.
+- **Vídeo corto** (`src/ui/trailer.ts`): es un tutorial con una partida real en Oiartzun («Gaur · Euri-jasa», una presa de madera en una regata de cabecera, dos bosques y dos suelos permeables: de 7,0 a 5,9 %), con la lluvia acelerada. Se pide al abrir la ventana, en el idioma activo. Es mudo, así que no hay botón de sonido. Los rótulos van dentro del vídeo, así que se puede ver a pantalla completa. Para lectores de pantalla hay un resumen en `trailerra.deskribapena`.
+- **Gehiago jakin / Saber más** (`learnContent` en `src/ui/dialog.ts`): primero, una ficha propia que distingue los azudes de piedra u hormigón en desuso, que en Euskadi retiran URA, las diputaciones forales y proyectos como MERLIN con la EHU, de las barreras permeables de madera, habituales en Reino Unido y Centroeuropa (`fitxak.bereizketa`); después, ocho enlaces de Elhuyar y, debajo, «Zer egin dezaket nik? / ¿Qué puedo hacer yo?», con un atajo al principio. Los dos primeros apartados de esta última parte resumen las recomendaciones de 112 SOS Deiak (Gobierno Vasco), enlazadas al pie; el tercero, a largo plazo, es propio.
+- **Créditos y datos abiertos**: los abren la portada y el botón «i». Textos en `iturriak.kredituak` de `src/i18n/UI-TEXTOS-EU-ES.json`. El correo de contacto está en `CONTACT_EMAIL` (`src/config.ts`) y entra donde el texto pone `{posta}`.
+
+## Localidades
+
+- **Selector**: la pastilla de arriba a la izquierda o la tecla `L`. Buscador local, «Nire kokapena», siete localidades de ejemplo (`FEATURED` en `src/town/catalog.ts`): Ondarroa, Bilbo, Gasteiz, Oiartzun, Tolosa y dos municipios rurales pequeños, Orozko y Okondo (`src/ui/selector.ts`), y el botón «Ausazko herria / Pueblo aleatorio», que abre uno de los 252 al azar, nunca el que ya está abierto (`random`). La ubicación se compara en el propio navegador y no se envía a ningún sitio.
+- **Índice**: `public/data/municipios-euskadi.json`. Si no llega, queda Ondarroa.
+- **Nombres** (`townName` en `src/ui/i18n.ts`): en euskera se enseña solo `name`; en castellano, siempre `nameEs`, la denominación oficial del INE (2026): las bilingües, con el euskera delante («Donostia / San Sebastián»), y las que solo tienen un nombre oficial, con ese (Bilbao, Laguardia). Las grafías antiguas de `alt`, como «Oyarzun» o «Fuenterrabía», solo sirven para buscar. Los ríos van igual (`riverName`): `river` y, si en castellano se llaman de otra forma, `riverEs` (Nervión, Cadagua).
+- **Río principal** (`river`): 245 de los 252 municipios tienen uno, con el nombre oficial de la red hidrográfica de URA. Lo elige `tools/ibaiak.mjs`: el río más largo y céntrico de los que tocan el casco o pasan muy cerca; si solo hay regatas cortas, el río grande más próximo. Los tramos «sin nombre» y los embalses no cuentan. Guardia, Elantxobe, Ereño, Ispaster, Abaltzisketa, Gaintza y Getaria se quedan sin río: en su encuadre solo hay regatas menores apartadas del casco.
+- **Rótulos** (`src/scene/labels.ts`): el pueblo y, si lo tiene, su río; nada más. El del río va en un punto de su cauce (`src/data/ibai-bideak.json`) separado del nombre del pueblo, lejos del borde de la maqueta y, si se puede, fuera del mar abierto. El del pueblo va en su propio casco, a menos de 350 m del centro real (`townCentre` en `src/game/zones.ts`): antes iba al núcleo más grande del encuadre, y en Güeñes caía sobre Aranguren, a 1,7 km. Si el encuadre está desplazado, el centro real va en `core` (Hondarribia y Oiartzun, en el índice; Ondarroa, en `HOME_FRAME`).
+- **Sentido del río** (`src/scene/flowMarks.ts`): en el interior, dos trazos en ángulo junto al borde, por donde entra y por donde sale el río del rótulo; nunca en los afluentes ni donde hay mar o ría. El sentido sale del relieve, del extremo más alto al más bajo (`riverCrossings` en `src/sim/course.ts`), y si no es seguro no se pinta. Se desvanecen en 0,9 s al empezar la lluvia. Comprobado el 27/12/2026 en los 197 municipios de interior: 144 con entrada y salida, 39 con una sola (el río nace, acaba o no se puede seguir hasta el borde) y 14 sin marca; las 280 que se pueden contrastar con la red hidrográfica coinciden.
+- **Idioma**: siempre se empieza en euskera, sin mirar el navegador ni recordar la visita anterior. Solo cambia con el botón `ES`.
+- **Encuadre**: 3,8 km de lado, 4,5 en Gasteiz y Donostia (`src/town/frame.ts`). Ondarroa conserva el recorte exacto del Paso 3. Hondarribia no se centra en el casco, sino 1,3 km al suroeste, para que entren el casco, Jaizubia, Amute y Mendelu; por el sur asoma parte de Irun, que también cuenta en el porcentaje. Oiartzun se centra 1,3 km al sureste del casco: antes, dos tercios del casco inundado eran una balsa de lluvia junto a Lezo, fuera de su valle, y el río entraba contado dos veces por donde sale. `tools/mugak.mjs` comprueba que los 252 centros caen en su municipio según los límites administrativos oficiales (solo el de Pasaia queda fuera, en el agua del puerto).
+- **Costa o interior**: manda `isCoastal`. En el interior las cotas se cuentan desde el fondo del valle, no hay plano de mar, el agua sale por donde sale el río y los textos no hablan del mar.
+- **Relieve**: la exageración vertical (de 1,1 a 3) se ajusta para que un llano y un valle cerrado tengan un relieve parecido (`src/town/scale.ts`). De ahí sale también el punto de vista de cada maqueta.
+- **Color del terreno**: sale de `precipitacionAnualMm`, la lluvia media anual del municipio (1971-2000, rejilla de 1 km, de 428 a 2162 mm; ver «Fuentes»). `src/terrain/palette.ts` mezcla siete paradas, de la piedra caliza y el trigo de Rioja Alavesa al musgo de los valles más lluviosos: valle, cima, ladera y cuánto cubre la ladera. Es un solo tono por maqueta, no un mapa de vegetación. Si falta el dato, se usan 1300 mm.
+- **Casco**: la huella oficial (`EDI_FONDO_URBANO`) solo dibuja los cascos mayores; en 156 municipios no cubre el centro del pueblo. No basta con que haya casco en el encuadre: tiene que haberlo a menos de 400 m del centro real (`coversTown`), porque si no la huella de un pueblo vecino valía por la propia (Güeñes, con Aranguren). Ahí las manzanas se deducen de la capa oficial de edificios (`EDI_GENERICAS`, del mismo servicio), sin contar los caseríos sueltos (`townFromBuildings` en `src/overlays/masks.ts`).
+- **Cambio de localidad**: un solo renderer, un solo lienzo y un solo worker. Lo de cada localidad cuelga de un grupo que se libera entero (`disposeTownGroup` en `src/town/world.ts`) antes de montar la siguiente. Quedan en memoria los datos de CPU de las tres últimas.
+- **Si algo falla**: sin URA se pasa del paso 1 a las piezas y sus botones desaparecen; sin huella urbana no hay porcentaje; una tesela de relieve que falta en el mar se rellena a -5 m (`fillVoids` en `src/terrain/shore.ts`) y, si falta en tierra, se prueba el detalle ligero; sin relieve sale un aviso con «Saiatu berriro» y se puede seguir en la localidad anterior.
+
+## Entrada a la partida
+
+1. **Encuadre y escenario:** la maqueta limpia, el selector de época y lluvia y dos salidas: ver las zonas inundables o ir directo a las piezas.
+2. **Zonas inundables de URA:** probabilidad anual del 10 %, 1 % y 0,2 % (T=10, T=100 y T=500), clic a clic, en la barra de abajo. El selector se oculta. `Escape` o el botón «Zonas inundables» vuelven al paso 1.
+3. **Piezas y lluvia:** la barra habitual. «Volver a intentarlo» vuelve aquí; al recargar la página se empieza por el paso 1.
+
+El paso (`frame`, `risk`, `place`) lo lleva `src/game/game.ts` y se refleja en `data-step` de `#app`; el CSS enseña solo la barra que toca.
+
+## Controles
+
+- Ratón: arrastrar gira, rueda hace zoom, botón derecho desplaza. Con una pieza elegida, el clic la coloca; también se puede arrastrar desde la barra.
+- Táctil: un dedo gira y dos dedos hacen zoom y desplazan. Con una pieza elegida, un dedo la coloca y dos siguen moviendo la cámara.
+- **Presa de madera** (`presa` en el código): es una presa permeable de troncos en regatas de cabecera (leaky dam), no un azud. En `src/game/pieceView.ts`, tres troncos cruzados sobre el cauce, con hueco debajo, y matas que siguen el terreno de cada orilla. El cambio de 26/12/2026 es de aspecto y de textos: el motor no se ha tocado y la trata como antes (obra de 3,5 m de alto, con remanso), y se puede poner también en el río principal.
+- **Suelo permeable** (`src/game/paving.ts`): una rejilla verde con el borde oscuro, pintada sobre la malla del relieve, sin grosor. Las casas la atraviesan y nunca quedan tapadas. El borde mide 13 m y, de lejos, nunca menos de 2,4 píxeles, para contar las piezas de un vistazo en cascos densos; donde dos se pisan, se ven los dos bordes. La rejilla va fija al mapa y se funde cuando sus barras bajan de un píxel. **Solo se puede poner en el casco**: la huella urbana más 60 m, sin el cauce (`asphalted` en `src/overlays/masks.ts`). Fuera, la pieza se ve en gris, no se coloca y sale una vez el aviso `jokoa.oharra.hirigunea`. Dentro se admite una pendiente de 25° en vez de 15°, porque con 15° los cascos en ladera, como Soraluze, se quedaban casi sin sitio. Si no hay huella urbana, no se bloquea nada.
+- La presa se pone sola perpendicular al cauce y el muro, paralelo. `R`, `Mayús` + rueda o el botón `↻` giran 30° la pieza de la mano, la última puesta o la seleccionada.
+- Tocar una pieza colocada la selecciona para girarla o quitarla.
+- El botón del altavoz silencia el sonido en cualquier momento, también durante la lluvia; el navegador lo recuerda.
+- Teclado: flechas giran, `+` y `-` hacen zoom, `R` vuelve a la vista inicial (salvo con una presa o un muro elegidos, que los gira). `1` a `4` eligen pieza; entonces las flechas mueven la mira, `Enter` coloca, `Retroceso` deshace y `Escape` suelta la pieza.
+
+- La brújula señala el norte según gira la cámara; al pulsarla, la maqueta gira hasta dejarlo arriba (`src/ui/compass.ts` y `faceNorth` en `src/scene/controls.ts`). `R` vuelve a la vista inicial.
+- La tarjeta final se pliega con la flecha, o sola al pulsar «con / sin piezas»: queda una barra al pie con los dos porcentajes y la maqueta entera a la vista. La flecha la despliega y el círculo `↻` reinicia la partida, igual que «Volver a intentarlo».
+- También se puede apartar (`src/ui/movable.ts`): se arrastra por la cabecera; un toque en el tirador la lleva al otro lado (en móvil vertical, arriba o abajo) y, con el foco en él, las flechas la mueven. En móvil la maqueta se centra en el hueco que deja.
+- «Compartir este pueblo» (`src/ui/share.ts`) abre el menú de compartir del móvil o copia el enlace `?herria=<id>` en PC.
+- El botón «Uholde-eremuak / Zonas inundables», arriba a la derecha (`ura-top`), abre el explorador del mapa oficial: 10 %, 1 % y 0,2 % de probabilidad anual, cada escalón sumado al anterior. La capa es de peligrosidad, así que la interfaz nunca la llama «riesgo». Debajo va siempre el aviso `uraGeruza.oharra`: es cartografía oficial, no el resultado del juego, y que no aparezcan zonas inundables no garantiza ausencia de peligro. Se cierra con su enlace, con el mismo botón o con `Escape`, y se apaga solo al empezar la lluvia y al llegar el resultado. Desde la tarjeta final se abre en 500.
+- Durante la lluvia: pausa, `2x` y salto al final. Si quedaba alguna pieza libre, se puede poner una sola en marcha.
+
+## Retos, marcas y hallazgos
+
+Todo está en `src/game/challenge.ts` y `src/game/progress.ts` y sale de comparar la partida con la misma tormenta sin piezas, así que sirve para cualquier localidad.
+
+- **Objetivo de cada casilla** (`goalFor`): reducir la inundación un 15 %, igual en 251 municipios y en las tres épocas (`CUT`); la dificultad crece porque en 2050 y 2100 llega más agua. Ondarroa conserva los suyos: 15 % hoy, 22 % en 2050 y 30 % en 2100 (`HOME_CUTS`). Hasta el 27/12/2026 los demás pedían del 15 al 30 % según la época y el tamaño del río, y Asparrena podía pedir el doble que Agurain. Si sin piezas se inunda menos del 5 %, nunca se pide más del 20 %: hoy solo afecta a Ondarroa. Todo se calcula sobre el valor real y se decide a la décima de punto, la misma precisión que se lee en pantalla.
+- **Cifras**: siempre con un decimal y coma. El porcentaje es la parte del casco urbano que queda bajo 15 cm de agua o más en la maqueta. El cambio se da en puntos porcentuales, restando las dos cifras que se leen (`pointsBetween`), para que la cuenta cuadre: de 6,1 a 4,3 %, -1,8 puntos. No se enseña ningún volumen: la línea de balance dice con palabras si las piezas han retenido poca agua, una parte o mucha, según la parte del agua que entró en el encuadre (`held` en `src/sim/chronicle.ts`; umbrales `SOME_HELD` y `MUCH_HELD` en `src/ui/hud.ts`).
+- **2050 y 2100**: el selector avisa de que son escenarios divulgativos simplificados, igual en la costa y en el interior.
+- **Pistas**: describen lo que pasa en el juego («Jokoan… / En el juego…»), no recomendaciones para ríos reales. Hay dos excepciones: la descripción de la presa de madera (`jokoa.gida.presa`), que explica qué es, y la pista del bosque de ribera (`jokoa.emaitza.pista.basoa`), que es una solución real en Euskadi.
+- **Veredicto** (`verdictOf`): verde, conseguido; ámbar («Gertu zaude!»), si no llega pero baja al menos un 10 % de la inundación o 0,3 puntos; coral, si no hay mejora apreciable o empeora. Sin piezas, o si no había nada inundado, no hay veredicto.
+- **Pista** (`src/game/hint.ts`): en ámbar y coral, una sola frase. Van por delante el bosque de ribera y el suelo permeable, las soluciones naturales de Euskadi, y la presa de madera queda como apoyo. Sale la primera que se cumpla: un muro ha mojado casco a menos de 200 m (`horma`); ha rebosado una presa de madera (`gainezka`: en el cauce principal se desborda y rinde mejor en regatas laterales pequeñas); no hay ningún bosque de ribera (`gehiago` si quedan piezas, `basoa` si no); menos de una décima parte de lo inundado está junto al río (`hondonada`: el agua es lluvia que se queda en las hondonadas del casco, y ahí va el suelo permeable); la mitad o más de los bosques y suelos solo recogió la lluvia que les caía encima (`lekua`); hay bosque y suelo, pero quedan piezas (`gehiago`); hay bosque y suelo, están puestas las seis piezas, ninguna es una presa de madera y el veredicto es ámbar (`presa`); y, si nada de eso se cumple, conectar las piezas en cadena en 2050 y 2100 (`klima`, la idea del «paisaje esponja conectado»: cabecera, ribera y casco) o la colocación hoy (`lekua`).
+- **Otros beneficios** (`jokoa.emaitza.onurak`): si la inundación baja (veredicto verde o ámbar) y hay bosque, suelo o presa de madera, la línea de balance recuerda en una frase que las medidas naturales también guardan agua, refrescan el pueblo y devuelven vida al río. Con pista, ocupa el sitio del balance para que la tarjeta no crezca. En móviles bajos solo sale al ganar; en apaisado, no sale.
+- **Tarjetita de la localidad**: al abrir cada municipio, y nunca encima de la portada, enseña su nombre, su objetivo y una frase con el motivo (`reasonFor`: solo lluvia, ciudad grande, ciudad llana, desembocadura, valle de cuenca grande, valle interior o llano). No recibe gestos: se va al tocar la maqueta, un control, una tecla o la «×».
+- **Euri-jasa con río grande** (cuenca de 80 km² o más; `src/sim/reach.ts`): la tarjeta final añade una línea que recuerda que las piezas del casco no detienen el agua que llega de aguas arriba, pero solo si ese río inunda más de la mitad del casco afectado. Si el agua viene de la ría, del mar o de una regata, no sale (Hondarribia, Irun, Zumaia, Orio). Una partida sin piezas nunca cuenta como superada.
+- **Marcas**: la mejor de cada casilla se guarda en el navegador (`localStorage`), separada por localidad. Si se cambia un encuadre, hay que añadirlo a `REFRAMED` (`src/game/progress.ts`) para no comparar con marcas del anterior.
+- **Hallazgos**: cinco fenómenos. Cada uno se enseña solo la primera vez que ocurre y como mucho uno por partida.
+
+## Accesibilidad (WCAG 2.1 AA)
+
+- **Colocación asistida** (`#assist`, `src/game/zones.ts`): con una pieza elegida, `Tab` llega a cuatro zonas del municipio: curso alto, llanura junto al río, casco o su entrada, y ladera. Se calculan con su relieve, su río y su casco, y cada una dice el rumbo y la distancia al centro. Al enfocarla se ve la pieza en su sitio; al pulsarla, se coloca y `#live` lee qué pieza es, dónde está y cuántas van. Si la pieza no cabe en una zona, el botón lo dice. No se ve hasta que recibe el foco; el lector de pantalla la encuentra siempre, también para la última pieza durante la lluvia.
+- En móvil vertical, las cuatro piezas llevan su nombre y la pastilla del escenario enseña el objetivo.
+- Foco visible en todos los controles. Las ventanas se cierran con `Escape` y devuelven el foco a quien las abrió (`returnFocus` en `src/ui/dialog.ts`).
+- Una sola región `aria-live="polite"` (`#live`, `src/ui/live.ts`) anuncia el cambio de localidad, los avisos durante la lluvia y el resultado.
+- Contraste de texto de 4,5:1 o más, también en las cabeceras verde, ámbar y coral de la tarjeta final.
+- Con `prefers-reduced-motion` no hay transiciones, gotas de lluvia ni oleaje.
+- Ni los botones ni las tarjetas seleccionan texto al arrastrar o mantener pulsado; el buscador y las ventanas de lectura sí lo permiten.
+
+## Mar, puerto, ría e imán
+
+- **El relieve no sabe dónde acaba el mar.** Donde no hubo vuelo LiDAR, Mapterhorn da 0,00 m exactos, al ras del plano del mar (parpadeo azul y blanco); donde lo hubo, mide las olas, a veces a más de 1 m (bloque beige). Pasa en casi toda la costa.
+- **Lámina oficial**: `src/sim/harbour.ts` rebaja a -0,50 m las celdas que no son urbanas y no pasan de 3,5 m donde URA dibuja ría (`has_masas_agua_transicion_CAPV`, basta con que la toque) o mar y puertos de costa (`eema_costeras`, al menos media celda, para no borrar espigones). `eema_costeras` tiene las mismas masas que `has_masas_agua_costeras_CAPV`, pero en color liso; esta otra las pinta con una trama de puntos que no sirve de máscara.
+- **Agua unida al mar** (`connectedWater` en `src/terrain/shore.ts`): desde el borde y desde la lámina oficial se añade lo que está a 0 m o menos. Si la capa del mar no llega en 10 s, se acepta hasta 1,5 m. Nunca entra en el casco.
+- **Malla y motor**: la malla se hunde a -1 m en la orilla y hasta -5 m mar adentro (`sinkWater`), y la tierra se dibuja a 0,15 m o más, así que nada queda al ras del agua. El motor no usa esas cotas: conserva su fondo de -0,50 m.
+- Al soltar una presa o un bosque, `src/sim/snap.ts` los acerca al cauce: el oficial o, donde no hay, la vaguada que recoge al menos 0,15 km².
+
+## Estructura
+
+- `src/config.ts`: lo que se cambia al publicar. `src/config/app.ts`: colores, calidad y zoom.
+- `src/town/`: índice, encuadre, carga y montaje de cada localidad.
+- `tools/cuencas.mjs`: calcula por dónde entra cada río y con cuánta cuenca. No forma parte de la web. En Hondarribia descarta el Bidasoa (`ESTUARY_KM2`): ahí es ría, no un río que entre en el encuadre.
+- `scripts/audit-municipios.mjs` (`npm run audit`): comprueba el relieve de los 252 municipios y el mar de los costeros, provoca fallos de descarga, saca capturas de control y cuenta en cuántos municipios señala URA zonas inundables en el casco. Deja el resultado en `auditoria/`. Tampoco forma parte de la web.
+- `tools/mugak.mjs`: contrasta las coordenadas con los límites municipales. Tampoco forma parte de la web.
+- `tools/ibaiak.mjs`: asigna a cada municipio su río principal y los puntos del cauce para el rótulo, a partir de los ficheros oficiales de URA (la cabecera dice cuáles y cómo usarlo). Tampoco forma parte de la web.
+- `src/sim/`: motor de agua (tuberías virtuales, Mei et al. 2007) en un Web Worker. Todo lo recalibrable está en `config.ts`.
+- `src/game/`: fases, reglas de colocación y piezas 3D. `src/game/challenge.ts`: objetivos.
+- `tests/`: `npm test`, en Node y sin navegador.
+- `src/audio/`: sonido procedural con Web Audio, sin archivos.
+- `src/water/`: mar, agua simulada y cascada. `src/terrain/`: relieve, corte de madera y edificios.
+- `src/overlays/`: capas WMS. `src/scene/`: luces, cámara, lluvia y topónimos.
+- `src/ui/` y `src/i18n/`: interfaz, diálogos y textos. Los textos en euskera se revisaron el 24/12/2026.
+
+## Ritmo y cálculo
+
+La tormenta sigue durando 60 s en el motor, pero se ve en unos 27 s (14 s con `2x`): `playbackRate` en `src/sim/config.ts` la reproduce a cuatro segundos por segundo al principio y a dos después. Cambiarlo no altera los resultados.
+Para llegar a esa velocidad, el núcleo del motor usa WebAssembly SIMD (`src/sim/kernel.ts`), generado al arrancar. Da los mismos porcentajes que la versión en JavaScript, que queda como reserva para navegadores sin SIMD.
+
+## Gehiago jakin
+
+El enlace de la tarjeta final abre ocho enlaces divulgativos (artículos, vídeos y un podcast), de más reciente a más antiguo, salvo el segundo: «Zigilatutako zoruak» (2012) es el que explica el suelo permeable y lleva delante el nombre de la pieza (`gaia`). Están en `fitxak.estekak` de `src/i18n/UI-TEXTOS-EU-ES.json`: título, qué cuenta, dirección y referencia. En los dos idiomas llevan el título original y van a la página en euskera; en castellano, la referencia lo indica (`GEHIAGO-JAKIN-ES.md`).
+
+## Mapa oficial de URA
+
+La maqueta arranca limpia. La imagen de URA se pide una sola vez, cuando la maqueta ya está lista, para que el botón responda al momento.
+`src/overlays/levels.ts` separa sus píxeles por el tono (T=10 `#FF5500`, T=100 `#FFAA00`, T=500 `#0070FF`, en `URA_LEVELS`). Los contornos y cauces dibujados encima toman el nivel de la zona que tapan; los arroyos de fuera no son de ninguno.
+**Escalón sin zonas inundables**: al separar los niveles se mide lo que ocupan dentro del casco (`areasOf`). Si el escalón activo, con los anteriores sumados, no llega a 1400 m² (`VISIBLE_M2`, unos 10 x 10 píxeles), la tarjeta enseña en una caja ámbar (`.map-blank`, contraste 11,5:1) el aviso `uraGeruza.eremurikEz`: el mapa no señala zonas inundables en el casco porque solo recoge desbordamientos de ríos principales. El descargo sigue siempre debajo. Ninguno de los dos textos dice «mancha» ni «orbanik». El casco (`townArea` en `src/overlays/masks.ts`) sale de la huella urbana: el núcleo mayor y más céntrico, entero, más lo edificado a menos de 1 km del centro, con 30 m alrededor. Así, en Mutriku sale en los tres escalones aunque en la esquina se vea la vega del Deba, y no sale donde un barrio próximo al centro toca el río (Zizurkil).
+Cada escalón entra o sale con un fundido de 0,5 s (`stepOverlays` en `src/overlays/overlays.ts`). Mientras se explora, los edificios se hunden para no tapar los colores y, en pantallas pequeñas, la tarjeta final se pliega y vuelve al cerrar.
+
+## Edificios y crónica de la tormenta
+
+Los edificios son esquemáticos: `src/terrain/blocks.ts` encaja prismas en la huella urbana oficial (`EDI_FONDO_URBANO`, la misma imagen que ya se descarga), y `buildings.ts` los dibuja con una sola malla. No influyen en el agua. Se ponen de color carmesí cuando se inundan, y al final los que ha salvado el jugador se iluminan 1,4 s en verde y dorado. Se apartan bajo el bosque, la presa y el muro, y mientras se ve el mapa de URA. El suelo permeable no los aparta: es una rejilla sin grosor, pintada sobre la malla del relieve (`src/game/paving.ts`), que se ve entre las casas.
+Un edificio cuenta como inundado (`src/terrain/flooded.ts`) si se cumple todo esto: calado medio de al menos 25 cm entre su centro y sus cuatro esquinas (`FLOODED_DEPTH`), al menos tres de esos cinco puntos con 25 cm, y agua que llega de celda en celda desde el cauce, la ría o el mar. Durante la lluvia tiene que mantenerse un tercio de segundo. Los charcos de ladera se ven, pero no pintan edificios. El porcentaje del titular va aparte: cuenta celdas urbanas con 15 cm o más (`AFFECTED_DEPTH`).
+
+`src/sim/chronicle.ts` lee el motor ocho veces por segundo simulado y avisa de lo que les pasa a las piezas: como mucho cuatro avisos por tormenta, uno por clase y separados al menos 4 s. Cada aviso sale arriba, con el icono de su pieza, y dura 6 s o hasta el siguiente. Los umbrales están al principio del archivo. De ahí sale también la línea de balance de la tarjeta final.
+
+## Calibración del motor: Ondarroa
+
+Valores finales: `GLOBAL_FORCING_SCALE = 0.95` y `PIPE_AREA_FACTOR = 12` (el brief proponía 1,0 y 0,35).
+Con 0,35 la crecida del Artibai no llegaba al casco en los 60 s de tormenta; con 12 llega hacia el segundo 25-30 del motor.
+
+Zona urbana afectada sin piezas, en % (PC / móvil; entre paréntesis, el rango del brief):
+
+| | Zirimiri luzea | Zaparrada | Euri-jasa |
+|---|---|---|---|
+| Gaur | 6 / 7 (4-8) | 12,1 / 5,7 (8-14) | 28,1 / 21,6 (22-28) |
+| 2050 | 14 / 14 | 19,0 / 14,2 (12-18) | 32,7 / 28,6 (26-33) |
+| 2100 | 20 / 18 | 25,0 / 20,4 (18-25) | 34,7 / 32,1 (32-42) |
+
+### Zirimiri luzea (lluvia persistente)
+
+Representa varios días de zirimiri seguidos, comprimidos en los mismos 60 s. Llueve parejo y menos fuerte que en Zaparrada, y el río crece despacio hasta el segundo 42 y ya no baja.
+El suelo natural empieza absorbiendo 45 mm/h y pierde capacidad según lo que ha llovido, hasta quedarse en 1 mm/h cuando han caído 80 mm, hacia la mitad de la tormenta (`SOAK` en `src/sim/config.ts`). El bosque y el suelo permeable conservan su infiltración y su depósito.
+El mar pesa de verdad: en la rejilla móvil, la tormenta de 2100 inunda el 13,8 % con el mar de hoy y el 18,9 % con el de 2100.
+
+Al abrir el puerto y la ría el agua desagua mejor, y las crecidas medias se quedaban cortas: Zaparrada lleva un 25 % más de lluvia y caudal que en el brief.
+Las piezas también son más eficaces (presa de 7 celdas y 3,5 m, con remanso que retiene agua; bosque de 110 m de radio; suelo de 100 m y mucha más capacidad): con los valores anteriores la mejor jugada solo quitaba un 12 % en Euri-jasa y ningún reto de esa columna se podía superar. El más difícil es 2100 con Euri-jasa, donde hay que afinar.
+
+Ajustes del motor respecto al brief, necesarios para que el río funcione con celdas de 15-20 m:
+
+- El lecho del Artibai se rebaja donde el relieve dejaba escalones cuesta arriba (`riverbed.ts`).
+- El fondo del valle del borde oeste está cerrado: si no, cerca del 80 % del caudal salía por donde entraba.
+- La lluvia y el caudal usan el mismo paso (0,35 s) en PC y móvil, para que ambos reciban el mismo volumen.
+- El bosque y el suelo permeable no actúan dentro del lecho, solo en las orillas. La presa sí: retiene agua en las dos celdas de cada lado.
+
+## Calibración del motor: los demás municipios
+
+Las tormentas son las mismas que en Ondarroa. Lo que cambia se deduce solo:
+
+- **Entradas**: hasta tres ríos por encuadre, de `src/data/ibai-sarrerak.json`. No se pueden sacar del propio encuadre, porque la cuenca queda fuera. 20 municipios no tienen río entrante y solo reciben lluvia. En 16, el río sale del encuadre y vuelve a entrar más abajo, y el caudal se repartía entre los dos pasos. En Basauri y Legorreta se cuenta una sola vez (`COUNT_ONCE` en `tools/cuencas.mjs`), para que las presas se noten. En los otros 14 no mejoraba la partida y siguen como estaban; en Baliarrain, además, la Zirimiri luzea pasaba a inundar más que la Euri-jasa.
+- **Caudal**: el de Ondarroa por la raíz de (cuenca / 93 km²), con tope `MAX_FLOW_SCALE = 0.5`. Es el único coeficiente ajustado. Con 1, la Zirimiri luzea ya mojaba una quinta parte de Tolosa, Balmaseda y Gernika-Lumo; con 0,5, «Gaur · Euri-jasa» queda cerca del mapa oficial de 100 años.
+- **Zirimiri luzea**: fuera de Ondarroa llueve menos dentro del encuadre (× 0,45) y el río trae más (× 2) (`PERSISTENT` en `src/sim/config.ts`). Un temporal de días llega sobre todo por el río; con el reparto de antes, Gasteiz y Gernika-Lumo se encharcaban mucho más que en el mapa oficial.
+- **Paso de cálculo**: 0,35 s también en móvil. Con 0,45 s los ríos rápidos desaguaban de más y Tolosa inundaba un tercio menos que en PC. Las cuentas por tormenta son las mismas.
+- **Piezas**: fuera de Ondarroa alcanzan más (`WIDE_PIECES`): suelo permeable de 200 m de radio que absorbe mucho más y no frena el agua del casco, bosque de 180 m que apenas frena, presa con un remanso de unos 40 m a cada lado que retiene más y muro tan largo como se dibuja. Con las piezas de Ondarroa, seis apenas cambiaban la inundación. Es una licencia de juego: esa retención es propia de un parque inundable o de una balsa de laminación, no de un simple pavimento ni de una presa de troncos.
+- **Refuerzo del 24/12/2026**: el suelo permeable absorbe un 40 % más por metro cuadrado. Al bosque y a la presa hubo que darles más, porque aguas arriba su efecto medido era casi nulo y un 40 % más de casi nada no se habría notado. El muro no se ha tocado.
+- **Alcance del 24/12/2026**: bosque de 130 a 155 m y suelo de 170 a 200 m. Con 175 y 230 m, 2100 se ganaba siempre en Tolosa. El rozamiento del bosque baja de 0,7 a 0,12, porque en la orilla baja hacía de tapón y podía subir la inundación. El remanso de la presa mide lo mismo en metros en PC y en móvil (`POOL_M` en `src/sim/pieces.ts`); en PC se quedaba corto.
+- **Bosque del 27/12/2026**: de 155 a 180 m, absorbe y guarda algo más del doble, y su rozamiento baja de 0,12 a 0,05. Con los valores anteriores, seis bosques aguas arriba bajaban la inundación solo un 4 o 5 % en 2100 y en Güeñes y Aramaio la subían; ahora, un 10 %. Solos no ganan: la jugada es bosque arriba y suelo permeable en el casco.
+- **Lecho**: el río se rebaja siguiendo el cauce oficial y se rellenan los hoyos del relieve, menos las hondonadas del casco (`src/sim/hydrology.ts`).
+
+### Agua de lluvia en el casco
+
+Hasta el 26/12/2026 se rellenaban todos los hoyos del relieve, también las plazas hundidas. En Zubiaga plaza (Mutriku), un hoyo real de 89 cm, el agua no pasaba de 5 cm. Ahora, con los valores de `PAVED` y `HOLLOW` (`src/sim/config.ts`), iguales para los 251 municipios automáticos:
+
+- **Hondonadas**: se respetan las que tocan suelo pavimentado y no pasan de 2 m de hondo ni de 1,5 ha. Las mayores suelen ser pasos inferiores o valles cortados por un terraplén, que en realidad desaguan por debajo, y se siguen rellenando.
+- **Suelo pavimentado**: la huella urbana más las calles (`RED_TRANS_VIA_URBANA`). En Zaparrada y Euri-jasa no absorbe nada (antes, 2 mm/h). Por sí solo cambia poco, unos 3,5 mm de una lluvia de unos 250; lo que se nota son las hondonadas y el freno.
+- **Freno de las manzanas**: en cascos en ladera (pendiente media del 18 % o más en 100 m a la redonda) el agua baja más despacio por las calles. No se aplica en el llano, ni a menos de 200 m de un río que entra en el encuadre o de un arroyo que recoge 1 km² o más (`streamKm2`): allí llegaba a doblar la inundación (Aramaio pasaba del 19 al 39 %).
+
+Con eso, la plaza llega a 34 cm (Gaur, Zaparrada), 46 (Gaur, Euri-jasa) y 53 (2100, Euri-jasa), y un suelo permeable encima la deja seca.
+
+**El texto final no contradice al marcador.** Las piezas pueden retener mucha agua lejos del pueblo (en Mutriku, junto al Deba) sin que el casco lo note. Por eso `keptLine` (`src/ui/hud.ts`) solo dice que han retenido mucha agua si se ha ganado y, cuando no baja la inundación, dice que casi nada era de la que llega al casco (`balantzea.atxikiBestean`).
+
+Zona urbana afectada sin piezas, en % (PC), y zona urbana dentro del mapa oficial de URA:
+
+| | Gaur Z / Za / E | 2050 Z / Za / E | 2100 Z / Za / E | URA 10 / 100 / 500 |
+|---|---|---|---|---|
+| Gernika-Lumo | 14,3 / 25,5 / 30,9 | 14,9 / 27,4 / 32,6 | 15,6 / 29,2 / 35,2 | 7,4 / 30,3 / 42,3 |
+| Bilbo | 7,0 / 7,9 / 10,1 | 7,5 / 8,7 / 10,9 | 8,0 / 9,5 / 11,7 | 0 / 5,0 / 6,6 |
+| Balmaseda | 16,3 / 20,6 / 30,0 | 17,3 / 22,4 / 35,5 | 17,7 / 24,6 / 39,8 | 18,4 / 34,8 / 51,9 |
+| Laudio | 6,9 / 15,5 / 20,7 | 7,6 / 16,9 / 22,7 | 8,1 / 18,4 / 24,8 | 1,4 / 9,9 / 36,2 |
+| Gasteiz | 7,2 / 10,8 / 13,4 | 7,5 / 11,4 / 14,6 | 7,7 / 12,1 / 16,0 | 0 / 0,2 / 12,9 |
+| Tolosa | 6,7 / 18,9 / 32,8 | 8,9 / 22,9 / 39,2 | 10,4 / 26,3 / 44,5 | 0,5 / 32,4 / 54,7 |
+| Donostia | 4,6 / 7,9 / 10,3 | 4,8 / 8,6 / 12,1 | 5,2 / 9,7 / 13,8 | 1,3 / 3,1 / 5,4 |
+| Hondarribia | 5,8 / 9,4 / 10,6 | 6,2 / 9,9 / 11,3 | 6,8 / 10,6 / 12,2 | 0,2 / 6,9 / 13,9 |
+
+Z: Zirimiri luzea. Za: Zaparrada. E: Euri-jasa. Medido el 26/12/2026, con las hondonadas del casco. En los 252 municipios (rejilla móvil, Gaur, Euri-jasa) la mediana pasa del 9,2 al 10,2 %; solo Orio (0,9 → 8,0) y Astigarraga (8,3 → 12,2) suben más de 3 puntos, y los dos se superan con suelo permeable.
+
+**Ondarroa sigue con su calibración manual.** El método automático no la reproduce: con el caudal entero da 2,6 / 26,1 en Zirimiri y Euri-jasa, frente a 6,0 / 28,1.
+
+**Mutriku, Getaria y Eibar** (26/12/2026, 2100 con Euri-jasa, en el navegador y colocando con clics): en Mutriku, un suelo sobre la plaza baja del 3,3 al 2,4 % y uno en la ladera de encima, al 0,8 % (se pedía 2,7). En Getaria, tres suelos en el casco bajan del 3,4 al 0,6 % (2,8). En Eibar, dos presas en el Ego, una en cada uno de dos afluentes y dos suelos bajan del 30,7 al 18,6 % (21,5).
+
+**Retos comprobados con las reglas actuales** (27/12/2026, en Node con el mismo motor, Euri-jasa, rejilla de PC). La jugada natural son dos bosques aguas arriba y cuatro suelos donde se inunda el casco; la otra cambia un bosque por una presa de madera. Inundación sin piezas → con la jugada natural / con presa (lo que se pide):
+
+| | Gaur | 2050 | 2100 |
+|---|---|---|---|
+| Bilbo | 10,1 → 6,5 / 5,3 (8,6) | 10,9 → 7,6 / 6,3 (9,3) | 11,7 → 8,8 / 7,4 (9,9) |
+| Galdakao | 11,5 → 7,1 / 7,0 (9,8) | 16,4 → 8,2 / 7,7 (13,9) | 19,4 → 11,3 / 10,3 (16,5) |
+| Güeñes | 17,7 → 5,8 / 4,4 (15,0) | 20,1 → 9,9 / 8,2 (17,1) | 22,3 → 13,6 / 11,2 (19,0) |
+| Mungia | 14,2 → 9,6 / 7,6 (12,0) | 15,5 → 11,0 / 8,9 (13,2) | 16,4 → 12,7 / 10,9 (14,0) |
+| Asparrena | 10,8 → 8,7 / 8,8 (9,2) | 11,3 → 9,4 / 9,5 (9,6) | 12,2 → 10,1 / 10,6 (10,4) |
+| Agurain | 22,0 → 7,4 / 11,2 (18,7) | 23,2 → 15,3 / 14,3 (19,7) | 24,1 → 16,7 / 16,1 (20,5) |
+| Berantevilla | 5,2 → 1,9 / 1,3 (4,4) | 6,0 → 2,5 / 1,4 (5,1) | 6,4 → 2,6 / 2,3 (5,5) |
+
+- **Ondarroa** pide más estrategia, como antes: hoy se supera con dos presas y cuatro suelos (28,1 → 23,8; se pide 23,9) y, en 2050, con dos presas y cuatro bosques (32,7 → 24,7; 25,5). En 2100, tres bosques y dos presas aguas arriba y un suelo en el casco bajan del 34,7 al 21,7 % (24,3).
+- **23 pueblos pequeños** (rejilla móvil): 20 se inundan. La jugada natural o la de la presa superan 18 hoy y 16 en 2100. Aramaio, Mallabia, Munitibar y Larraul tienen jugada ganadora en 2100, pero hay que buscarla: en Mallabia, seis suelos; en Larraul, dos presas y cuatro suelos; en Aramaio, cuatro bosques en las laderas y dos suelos.
+
+**Retos comprobados antes, con otros objetivos** (24/12/2026, antes de respetar las hondonadas del casco, banco en Node con el mismo motor y jugadas de sentido común, sin buscar la mejor: una presa y un bosque aguas arriba y el resto suelo permeable donde se inunda el casco). Euri-jasa, rejilla móvil, bajada de la inundación con seis piezas:
+
+| | Oiartzun | Usurbil | Ondarroa | Hondarribia | Bilbo | Gasteiz | Donostia | Tolosa | Laudio |
+|---|---|---|---|---|---|---|---|---|---|
+| Gaur (se pide 15 %) | 21 | 40 | 19 | 51 | 52 | 37 | 43 | 56 | 33 |
+| 2050 (22 %) | 15 | 36 | 17 | 28 | 43 | 38 | 42 | 50 | 23 |
+| 2100 (30 %) | 12 | 23 | 7 | 27 | 33 | 35 | 42 | 43 | 20 |
+
+- **Jugador intuitivo**: esa jugada sabe dónde se inunda. Aparte se probaron jugadas al azar pero sensatas, sin saberlo: 1 o 2 presas aguas arriba, 1 a 3 bosques en laderas y 2 o 3 suelos junto al casco y el río, con 40 m de imprecisión. Con dos piezas de cada, en Euri-jasa, hoy ganan todas en Bilbo, Usurbil, Tolosa y Ondarroa, y al menos nueve de cada diez en Oiartzun. En 2100 no gana ninguna en Bilbo ni en Ondarroa y sí cuatro de cada diez en Tolosa. En Oiartzun, 2100 se supera con tres o cuatro presas repartidas por las dos cabeceras.
+- **Hoy** (antes del último ajuste de alcance): de 29 municipios probados (los destacados y 18 al azar), 28 se inundan y 25 se superan así en Euri-jasa. Casi siempre bastan cuatro piezas.
+- **2050 y 2100** (también antes de ese ajuste): en la muestra de 18, esa misma jugada supera 9 de los 17 que se inundan en 2050 y 3 en 2100. Para los demás hay que afinar. En Ondarroa, 2100 con Euri-jasa se supera en PC con dos presas y cuatro bosques aguas arriba (34,7 → 21,2).
+- **La trampa del muro sigue ahí**: tres muros junto al cauce no mejoran casi nada y en Oiartzun, Hondarribia o Tolosa empeoran la inundación.
+
+Los porcentajes que se piden en esta tabla, las piezas y los suelos fuera del casco son los de entonces.
+
+**Límites conocidos**:
+
+- Ibarra, Errigoiti e Itsasondo casi nunca se ganan a ojo: buena parte del agua se estanca lejos del río.
+- Muskiz, Arratzu y Galdames no se superan hoy en Euri-jasa con esas jugadas. No se ha buscado otra.
+- Laudio en 2100 con Euri-jasa: la mejor jugada encontrada en una búsqueda corta baja un 24 %. No llegaba al 30 % que se pedía antes; ahora se pide un 15 %. En 2050 se supera con dos presas y cuatro suelos (21,5 → 15,6).
+- Usurbil sigue siendo fácil en 2050 y 2100: su inundación es pequeña y viene sobre todo de lluvia que se queda en el llano, y el suelo permeable la absorbe.
+- Las marcas guardadas antes de este cambio se conservan, aunque se lograran con otras piezas y otros objetivos.
+
+La simulación es una aproximación didáctica y no sustituye al mapa oficial de URA.
+
+## Licencia
+
+Código abierto con licencia MIT (`LICENSE`). Los datos conservan sus propias licencias, que se detallan en «Fuentes». La estética de la maqueta se inspira en Cloudburst Map, sin usar su código ni sus materiales.
+
+## Fuentes
+
+Las mismas que enseña el botón «i», con sus enlaces (`iturriak` en `src/i18n/UI-TEXTOS-EU-ES.json`).
+
+- **Inundabilidad, ríos y masas de agua de transición**: URA, Agencia Vasca del Agua, WMS_URA (geoEuskadi). CC BY 4.0. https://opendata.euskadi.eus/catalogo/-/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/
+- **Nombres de los ríos**: URA, red hidrográfica y masas de agua de la CAPV, ficheros publicados por geoEuskadi. https://www.geo.euskadi.eus/cartografia/DatosDescarga/Aguas_Interiores/HIDROGRAFIA/
+- **Cartografía base y edificaciones**: geoEuskadi, WMS_KARTOGRAFIA. CC BY 4.0. https://opendata.euskadi.eus/catalogo/-/sevicio-de-visualizacion-de-cartografia-base-y-cartografia-derivada-de-la-comunidad-autonoma-del-pais-vasco/
+- **Precipitación media anual**: Escenarios proyectados de cambio climático en el País Vasco (Open Data Euskadi, Gobierno Vasco y Neiker-Tecnalia, CC BY 4.0, rejilla 1 km prcptot 1971-2000). https://opendata.euskadi.eus/catalogo/-/escenarios-proyectados-de-cambio-climatico-en-el-pais-vasco/. Conjunto relacionado: Atlas Climático del País Vasco, https://opendata.euskadi.eus/catalogo/-/informes-estudios/atlas-climatico-del-pais-vasco/
+- **Municipios y límites administrativos**: Límites administrativos del País Vasco (Open Data Euskadi), CC BY 4.0, https://opendata.euskadi.eus/catalogo/-/limites-administrativos-del-pais-vasco/, y relación de 252 municipios del INE (2026). Índice preparado con apoyo de OpenStreetMap (ODbL) y Wikidata (CC0).
+- **Relieve 3D**: © Mapterhorn, https://mapterhorn.com/attribution/. CC BY 4.0.
+- **Información climática**: Ihobe y AZTI.
+- **Motor 3D**: Three.js, licencia MIT.
+
+Los datos de Open Data Euskadi encajan en tres categorías de datos de alto valor de la UE (observación de la Tierra y medio ambiente, geoespacial y meteorología): Directiva (UE) 2019/1024 y Reglamento de Ejecución (UE) 2023/138.

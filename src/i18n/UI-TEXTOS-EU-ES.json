@@ -1,0 +1,974 @@
+{
+  "eu": {
+    "_oharra": "// Berrikusita (2026-12-24)",
+    "titulo": "Uramila",
+    "azpititulua": "Uraren bidea",
+    "kargatzen": "Mapa kargatzen…",
+    "itxi": "Itxi",
+    "hizkuntza": "Hizkuntza",
+    "soinua": "Soinua",
+    "berriroSaiatu": "Saiatu berriro",
+    "oharra": {
+      "_oharra": "// Berrikusita (2026-12-24)",
+      "mezua": "Dibulgazio-minijokoa: ibaien eta maldetako euri-uraren bidea erakusten du. Simulazio orientagarria da: ez du estolderia edo olaturik modelatzen, eta ez da iragarpen ofiziala."
+    },
+    "hasiera": {
+      "esaldia": "Euskadiko 252 herri 3Dn: jarri piezak, ikusi euria nondik doan, eta eman lekua urari.",
+      "jolastu": "Jolastu",
+      "itzuli": "Uramila. Itzuli hasierako pantailara"
+    },
+    "trailerra": {
+      "botoia": "Ikusi bideo laburra (26 s)",
+      "laster": "Bideo laburra laster prest",
+      "titulua": "Bideo laburra",
+      "errorea": "Ezin izan da bideoa kargatu.",
+      "deskribapena": "Aukeratu Euskadiko 252 udalerrietako edozein. Jarri piezak, urari lekua emateko. Hasi euria, eta biratu eta hurbildu maketa 3Dn. Alderatu emaitza eta ikusi URAren uholde-eremu ofizialak."
+    },
+    "herria": {
+      "_oharra": "// Berrikusita (2026-12-24)",
+      "titulua": "Aukeratu herria",
+      "aldatu": "{herria}: Herria aldatu (L)",
+      "bilatu": "Herria bilatu",
+      "emaitzak": "Aurkitutako herriak: {n}",
+      "emaitzarik": "Ez dago izen horretako herririk Euskadin.",
+      "kokapena": "Nire kokapena",
+      "bilatzen": "Zure kokapena bilatzen…",
+      "kanpo": "Kokapena ez dago erabilgarri edo Euskaditik kanpo zaude; aukeratu herri bat.",
+      "ukatua": "Ezin izan da kokapena jakin; bilatu zure herria izenez.",
+      "adibideak": "Adibideak",
+      "ausazkoa": "Ausazko herria",
+      "kargatzen": "{herria} kargatzen…",
+      "prest": "{herria}: maketa prest dago"
+    },
+    "maketa": {
+      "deskribapena": "{herria}: 3Dko maketa. Geziak: biratu. + eta -: zooma. R: hasierako ikuspegia. 1etik 4ra: pieza aukeratu; gero, geziek mira mugitzen dute, R teklak egurrezko presa edo horma biratzen du, Enter teklak pieza jartzen du, Atzera teklak desegiten du eta Escape teklak pieza uzten du. Kokapen lagundua: aukeratu pieza eta sakatu Tab piezen barran, lau guneren artean hautatzeko.",
+      "erliebeErrorea": "Ezin izan da erliebea kargatu. Egiaztatu konexioa eta saiatu berriro.",
+      "webglErrorea": "Nabigatzaile honek ezin du 3D maketa erakutsi."
+    },
+    "uraGeruza": {
+      "t10": "% 10",
+      "t100": "% 1",
+      "t500": "% 0,2",
+      "azalpena": {
+        "t10": "Urte bakoitzean gainditzeko probabilitatea: % 10 (T=10)",
+        "t100": "Urte bakoitzean gainditzeko probabilitatea: % 1 (T=100)",
+        "t500": "Urte bakoitzean gainditzeko probabilitatea: % 0,2 (T=500)"
+      },
+      "piezakJarri": "Piezak jarri",
+      "botoia": "Uholde-eremuak",
+      "botoiaIzena": "Uholde-eremuak: URAren kartografia ofiziala",
+      "iturria": "URAren uholde-eremuak",
+      "erakutsi": "Mapa ofizialarekin alderatu (URA)",
+      "ezkutatu": "Mapa ofiziala ezkutatu (URA)",
+      "eremurikEz": "URAren mapa ofizialak ez du uholde-eremurik adierazten herrigunean (ibai nagusien gainezkatzeak soilik biltzen ditu).",
+      "oharra": "URAren kartografia ofiziala da; ez da jokoaren simulazioaren emaitza. Uholde-eremurik ez agertzeak ez du arriskurik eza bermatzen."
+    },
+    "iturriak": {
+      "_oharra": "// Berrikusita (2026-12-24)",
+      "titulua": "Kredituak eta datu irekiak",
+      "kredituak": [
+        {
+          "titulua": "Egilea",
+          "testua": "Danel Solabarrieta · {posta} · 2026"
+        },
+        {
+          "titulua": "Lizentzia eta kode irekia",
+          "testua": "Kode irekiko proiektua (MIT lizentzia): edozein udalek, ikastetxek, unibertsitatek, erakundek edo pertsonak libreki berrerabili, egokitu eta jarrai dezake.",
+          "kodea": "Deskargatu kodea GitHubetik"
+        },
+        {
+          "titulua": "Eredu dibulgatiboa",
+          "testua": "Simulazioaren eskala dibulgatiboa da: piezen eragina argi eta azkar ikusteko diseinatuta dago, kausa fisikoak 60 segundotan ulertzeko. Ehunekoak adierazten du hirigunearen zer zati geratzen den urpean maketan (15 cm edo gehiago). Kartografia ofiziala ikusteko, erabili URAren uholde-eremuen geruza."
+        },
+        {
+          "titulua": "Inspirazio bisuala",
+          "testua": "Maketaren itxurak Cloudburst Map du inspirazio-iturri. Ez dut haren koderik edo materialik erabili."
+        }
+      ],
+      "datuak": "Datu irekiak eta iturriak",
+      "sarrera": "Uramilak datu irekiak erabiltzen ditu. Hona hemen erabiltzen dituen iturri guztiak.",
+      "geruzak": "Geruzak",
+      "lizentzia": "Lizentzia",
+      "leihoBerria": "leiho berrian irekitzen da",
+      "zerrenda": [
+        {
+          "izena": "Uholde-eremuak, ibaiak eta trantsizioko ur-masak",
+          "nork": "URA, Uraren Euskal Agentzia · geoEuskadi (WMS_URA)",
+          "zertarako": "Uholde-eremuen mapa ofiziala (T=10, T=100 eta T=500), ibaien ibilguak eta itsasadarrak.",
+          "geruzak": "has_rios, inundabilidad_inundabilidad_CAPV_500, has_masas_agua_transicion_CAPV",
+          "estekak": [
+            {
+              "testua": "Open Data Euskadiko fitxa",
+              "url": "https://opendata.euskadi.eus/catalogo/-/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0 · Eusko Jaurlaritza / Gobierno Vasco",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        },
+        {
+          "izena": "Oinarrizko kartografia eta hiriko eraikinak",
+          "nork": "geoEuskadi (WMS_KARTOGRAFIA)",
+          "zertarako": "Hirigunearen aztarna, eraikinak eta kaleak.",
+          "geruzak": "EDI_FONDO_URBANO, EDI_GENERICAS, RED_TRANS_VIA_URBANA, RED_TRANS_EJES_RED_VIARIA",
+          "estekak": [
+            {
+              "testua": "Open Data Euskadiko fitxa",
+              "url": "https://opendata.euskadi.eus/catalogo/-/sevicio-de-visualizacion-de-cartografia-base-y-cartografia-derivada-de-la-comunidad-autonoma-del-pais-vasco/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0 · Eusko Jaurlaritza / Gobierno Vasco",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        },
+        {
+          "izena": "Urteko batez besteko prezipitazioa (1971-2000, 1 km-ko sareta)",
+          "nork": "Klima-aldaketaren agertoki proiektatuak Euskadin · Eusko Jaurlaritza eta Neiker-Tecnalia",
+          "zertarako": "Maketako lurraren kolorea.",
+          "estekak": [
+            {
+              "testua": "Open Data Euskadiko fitxa",
+              "url": "https://opendata.euskadi.eus/catalogo/-/escenarios-proyectados-de-cambio-climatico-en-el-pais-vasco/"
+            },
+            {
+              "testua": "Lotutako datu-multzoa: Euskadiko Atlas Klimatikoa",
+              "url": "https://opendata.euskadi.eus/catalogo/-/informes-estudios/atlas-climatico-del-pais-vasco/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        },
+        {
+          "izena": "Udalerriak eta muga administratiboak",
+          "nork": "Euskadiko muga administratiboak (Open Data Euskadi) eta 252 udalerrien zerrenda ofiziala (INE, 2026; Usansolo barne)",
+          "zertarako": "Herrien aurkibidea eta maketa bakoitzaren kokapena egiaztatzea.",
+          "estekak": [
+            {
+              "testua": "Open Data Euskadiko fitxa",
+              "url": "https://opendata.euskadi.eus/catalogo/-/limites-administrativos-del-pais-vasco/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0 · Eusko Jaurlaritza / Gobierno Vasco",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        },
+        {
+          "izena": "3D erliebea",
+          "nork": "© Mapterhorn, lurraren eredu digital irekietan oinarrituta (CNIG/IGN LiDAR)",
+          "zertarako": "Mendien eta haranen forma, eta uraren bidea.",
+          "estekak": [
+            {
+              "testua": "Mapterhorn-en aitortzak",
+              "url": "https://mapterhorn.com/attribution/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        }
+      ],
+      "laguntza": {
+        "testua": "Udalerrien aurkibidea OpenStreetMap (ODbL) eta Wikidata (CC0) datuen laguntzaz prestatu da. 3D motorra: Three.js (MIT).",
+        "estekak": [
+          {
+            "testua": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/copyright"
+          },
+          {
+            "testua": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Wikidata:Licensing"
+          },
+          {
+            "testua": "Three.js",
+            "url": "./three-LICENSE.txt"
+          }
+        ]
+      },
+      "balioHandia": {
+        "titulua": "Balio handiko datuak",
+        "testua": "Erabilitako Open Data Euskadiko datuak Europar Batasuneko balio handiko datuen hiru kategoriatan kokatzen dira: Lurraren behaketa eta ingurumena, geoespaziala eta meteorologia. Lege-esparrua: (EB) 2019/1024 Zuzentaraua eta (EB) 2023/138 Betearazpen Erregelamendua."
+      },
+      "simulazioa": "Uramila hezkuntzarako simulazio bat da. Ez da uholdeen iragarpen ofiziala, eta ez du URAren mapa ofiziala ordezkatzen.",
+      "oharra": "Eraikinen bolumenak irudikapen eskematikoak dira: geoEuskadiren hirigune-aztarnaren edo eraikin ofizialen gainean jarri ditut, jokoa errazteko.",
+      "klima": "2050eko eta 2100eko klima-informazioa: Ihobe eta AZTI."
+    },
+    "jokoa": {
+      "sarrera": {
+        "arriskua": "Uholde-eremuak ikusi (URA)",
+        "zuzenean": "Zuzenean piezak jarri",
+        "hurrengoa": "Hurrengoa: {n}",
+        "saltatu": "Saltatu → Piezak jarri"
+      },
+      "aukeratu": "Aukeratu garaia eta euria",
+      "garaia": "Garaia",
+      "euria": "Euria",
+      "gaur": "Gaur",
+      "e2050": "2050",
+      "e2100": "2100",
+      "zirimiriLuzea": "Zirimiri luzea",
+      "zaparrada": "Zaparrada",
+      "euriJasa": "Euri-jasa",
+      "piezak": "Piezak",
+      "basoa": "Ibaiertzeko basoa",
+      "presa": "Egurrezko presa",
+      "lurzorua": "Lurzoru iragazkorra",
+      "horma": "Hormigoizko horma",
+      "jarrita": "Jarritako piezak",
+      "desegin": "Desegin",
+      "garbitu": "Garbitu",
+      "kendu": "Kendu pieza",
+      "biratu": "Biratu pieza 30° (R)",
+      "azkena": "Azken pieza",
+      "hasi": "Euria hasi",
+      "aurrerapena": "Ekaitzaren aurrerapena",
+      "bizkor": "2x: abiadura bikoitza",
+      "pausatu": "Pausatu",
+      "jarraitu": "Jarraitu",
+      "amaierara": "Joan amaierara",
+      "gida": {
+        "_oharra": "// Berrikusita (2026-12-24)",
+        "hasiera": "Aukeratu pieza bat eta jarri bailaran.",
+        "basoa": "Jokoan, basoak lekua ematen dio urari: probatu ibai ondoan, bailaran gora.",
+        "presa": "Erreka-buruan ura moteltzen du (ohikoa da Erresuma Batuan eta Europa erdialdean, baina ez Euskadin).",
+        "lurzorua": "Jokoan, lurzoru honek euria xurgatzen du: jarri hirigunean, asfaltoaren ordez.",
+        "horma": "Jokoan, hormak ibaiertza babesten du, baina ura beste leku batera desbideratzen du."
+      },
+      "kronika": {
+        "_oharra": "// Berrikusita (2026-12-24)",
+        "presa": "Egurrezko presak gainezka egin du",
+        "basoa": "Ibaiertzeko basoa ura moteltzen ari da",
+        "lurzoruaXurgatzen": "Lurzoru iragazkorra ura xurgatzen ari da",
+        "lurzoruaBeteta": "Lurzoru iragazkorra urez bete da",
+        "horma": "Hormak ura ibaian behera desbideratu du",
+        "itsasoa": "Itsaso altuak ibaiaren irteera oztopatzen du"
+      },
+      "erronka": {
+        "_oharra": "// Berrikusita (2026-12-24)",
+        "helburua": "Helburua: {n} edo gutxiago",
+        "gaindituak": "Gainditutako erronkak: {n}/9",
+        "gaindituta": "Erronka gaindituta.",
+        "marka": "Aurreko marka {a} → Orain {b}",
+        "onena": "Zure marka onena: {a}",
+        "laburra": "Erronkak: {n}/9"
+      },
+      "fitxa": {
+        "_oharra": "// Berrikusita (2026-12-24)",
+        "helburua": "Helburua: uholdearen eragina {n} murriztea",
+        "zergatik": {
+          "_oharra": "// Berrikusita (2026-12-24)",
+          "euria": "Hemen ez da ibai handirik sartzen: dena bertako euriaren araberakoa da.",
+          "hiria": "Arro handiko ibaia eta hiri zabala: sei piezak ez dira denera iristen.",
+          "hiriLaua": "Hiri laua eta zabala: ura barreiatu egiten da, eta sei piezak ez dira denera iristen.",
+          "bokalea": "Ibaiaren bokalea: ibaia hazita jaisten da, eta itsasoak irteera oztopatzen dio.",
+          "haranHandia": "Arro handiko ibai-harana: ibaia hazita iristen da goitik.",
+          "harana": "Barnealdeko harana: ibaiak eta mendi-hegalek batera ekartzen dute ura.",
+          "lautada": "Lur laua: ura poliki zabaltzen da, eta leku handia hartzen du."
+        }
+      },
+      "aurkikuntzak": {
+        "_oharra": "// Berrikusita (2026-12-24)",
+        "hormarenTranpa": "Hormaren tranpa: zure hormek uholdea handitu dute.",
+        "ibaiariLekua": "Lekua ibaiari: naturarekin bakarrik gainditu duzu.",
+        "itsasoarenTapoia": "Itsasoaren tapoia: itsaso altuarekin ere gainditu duzu.",
+        "presaGainditua": "Egurrezko presa gainezka: ezin izan dio eutsi euri-jasari.",
+        "babesBikaina": "Lan bikaina: uholdearen eragina erdia baino gehiago murriztu duzu."
+      },
+      "oharra": {
+        "basoa": "Basoa lehorrean jarri behar da",
+        "presa": "Egurrezko presa bailaran jarri behar da, herritik kanpo",
+        "lurzorua": "Lurzoru iragazkorrak leku laua behar du",
+        "hirigunea": "Lurzoru iragazkorra hirigunean bakarrik jar daiteke (asfaltoa edo hormigoia dagoen tokian).",
+        "horma": "Horma lehorrean jarri behar da",
+        "hurbil": "Hemen badago beste pieza bat",
+        "beteta": "Pieza guztiak jarrita daude",
+        "motorra": "Ezin izan da simulazioa abiarazi. Kargatu orria berriro.",
+        "lehorra": "Hor ez doa ibaia"
+      },
+      "emaitza": {
+        "_oharra": "// Berrikusita (2026-12-24)",
+        "uretan": "Maketan urpean: {n}",
+        "lehor": "Herria ia lehor",
+        "amaitu": "Ekaitza amaitu da",
+        "probatu": "Orain jarri piezak, urari lekua emateko eta kalteak murrizteko.",
+        "epaia": {
+          "_oharra": "// Berrikusita (2026-12-24)",
+          "irabazi": "Helburua lortuta!",
+          "gertu": "Gertu zaude!",
+          "urrun": "Ez da nahikoa izan",
+          "azalpena": {
+            "irabazi": "Helburua {n} edo gutxiago zen.",
+            "gertu": "Helburua {n} edo gutxiago zen.",
+            "urrun": "Helburua {n} edo gutxiago zen.",
+            "okerrago": "Zure piezek uholdea okertu dute. Helburua {n} edo gutxiago zen."
+          }
+        },
+        "pista": {
+          "horma": "Pista: jokoan, hormak ura herrirantz bultzatu du; probatu kentzen edo beste leku batean jartzen.",
+          "basoa": "Pista: probatu ibaiertzeko basoa jartzen ibaian gora eta hegaletan; ur-goraldia moteltzen eta ura xurgatzen laguntzen du herria baino lehen.",
+          "presa": "Pista: jokoan, erreka-buruan jarritako egurrezko presa batek ur-goraldia moteltzen lagun dezake, basoarekin eta lurzoru iragazkorrarekin batera.",
+          "gainezka": "Pista: jokoan, egurrezko presak gainezka egiten du ibilgu nagusian; hobeto dabil alboko erreka txikietan, ibaiertzeko basoarekin eta lurzoru iragazkorrarekin.",
+          "hondonada": "Pista: jokoan, hemen euri-ura herriguneko sakonuneetan pilatzen da; jarri lurzoru iragazkorra bertan, eta basoa hegalean gorago.",
+          "lekua": "Pista: eman lekua ibaiari; jokoan, ibaiertzeko basoek eta lurzoru iragazkorrek gehiago xurgatzen dute ura pasatzen den lekuetan.",
+          "gehiago": "Pista: oraindik piezak dituzu; jokoan, ibaian gorako basoak eta herri barruko lurzoru iragazkorrak elkar osatzen dute.",
+          "klima": "Pista: jokoan, ur gehiago dagoenean, piezek hobeto erantzuten dute katean lotuta: goialdeko erreketan, ibaiertzean eta herri barruko lurzoru iragazkorrean."
+        },
+        "onurak": "Neurri naturalek, uholdeak arintzeaz gain, ura gordetzen dute lehorteetarako, herria freskatzen dute udan eta bizia itzultzen diote ibaiari.",
+        "okerrago": "Zure piezek uholdea okertu dute. Haiek gabe, maketan urpean: {n}.",
+        "berdin": "Zure piezek ia ez dute ezer aldatu. Haiek gabe, maketan urpean: {n}.",
+        "balantzea": {
+          "_oharra": "// Berrikusita (2026-12-24)",
+          "hormaHerrira": "Hormak ura herrirantz bultzatu du.",
+          "hormaHerrirak": "Hormek ura herrirantz bultzatu dute.",
+          "hormaBehera": "Hormak ura desbideratu du.",
+          "hormaBeherak": "Hormek ura desbideratu dute.",
+          "hormaLehor": "Ura ez da hormaraino iritsi.",
+          "hormaLehork": "Ura ez da hormetaraino iritsi.",
+          "presaGainezka": "Egurrezko presak gainezka egin du.",
+          "presakGainezka": "Gainezka egin duten egurrezko presak: {n}/{m}.",
+          "presaEutsi": "Egurrezko presak eutsi egin dio.",
+          "presaEutsik": "Egurrezko presek eutsi egin diote.",
+          "atxikiBatere": "Piezarik gabe, ezerk ez dio urari eutsi jokoan.",
+          "atxikiGutxi": "Zure piezek ur gutxiri eutsi diote jokoan.",
+          "atxikiBestean": "Jokoan, zure piezek urari eutsi diote, baina herrigunera iristen den urari ia batere ez.",
+          "atxikiZati": "Zure piezek uraren zati bati eutsi diote, eta haren jaitsiera moteldu dute jokoan.",
+          "atxikiAsko": "Zure piezek ur askori eutsi diote, eta haren jaitsiera nabarmen moteldu dute jokoan."
+        },
+        "_ibaiHandiaOharra": "// Berrikusita (2026-12-24)",
+        "ibaiHandia": "Jokoan, ibai nagusietan, herri barruko piezek eraikin batzuetako kalteak murrizten dituzte, baina goitik datorren urak bere bideari jarraitzen dio.",
+        "kalkulatzen": "Piezarik gabe zer gertatuko zen kalkulatzen…",
+        "maskararikGabe": "Hiriko mapa ez dago erabilgarri; gaur ez dago ehunekorik.",
+        "tolestu": "Erakutsi edo ezkutatu emaitza",
+        "_mugituOharra": "// Berrikusita (2026-12-24)",
+        "mugitu": "Mugitu txartela: arrastatu, sakatu beste aldera eramateko, edo erabili geziak.",
+        "piezekin": "Zure piezekin",
+        "piezarikGabe": "Piezarik gabe",
+        "ikuspegia": "Uholdea maketan",
+        "berriro": "Berriro probatu",
+        "gehiago": "Zergatik gertatzen da? (Gehiago jakin)",
+        "puntuak": "{n} puntu"
+      },
+      "partekatu": {
+        "_oharra": "// Berrikusita (2026-12-24)",
+        "botoia": "Partekatu herri hau",
+        "kopiatuta": "Esteka kopiatuta",
+        "ezin": "Ezin izan da esteka kopiatu"
+      },
+      "klima": {
+        "_oharra": "// Berrikusita (2026-12-24)",
+        "kostaldea": {
+          "e2050": "Euri biziagoa eta itsasoa +26 cm",
+          "e2100": "Euri biziagoa eta itsasoa +75 cm"
+        },
+        "barnealdea": {
+          "e2050": "Euri biziagoa",
+          "e2100": "Euri biziagoa"
+        },
+        "oharra": "Agertoki dibulgatibo sinplifikatua, klima-proiekzioetan inspiratua; ez da iragarpen zehatza."
+      },
+      "lagundua": {
+        "izenburua": "Non jarri: {pieza}",
+        "aukeratu": "Aukeratu lehenik pieza bat",
+        "goikoIbilgua": "Ibaiaren goiko ibilgua",
+        "lautada": "Ibaiertzeko eremu laua",
+        "hirigunea": "Hirigunea edo sarrera",
+        "hegala": "Hegala edo goiko aldea",
+        "non": "{norabidea}, herrigunetik {m} m",
+        "erdian": "herrigunean bertan",
+        "ezin": "Pieza hau ezin da hor jarri",
+        "jarrita": "{pieza} jarrita: {gunea} ({non}). Jarritako piezak: {n}/6.",
+        "kenduta": "Jarritako piezak: {n}/6.",
+        "norabideak": {
+          "n": "iparraldea",
+          "ne": "ipar-ekialdea",
+          "e": "ekialdea",
+          "se": "hego-ekialdea",
+          "s": "hegoaldea",
+          "sw": "hego-mendebaldea",
+          "w": "mendebaldea",
+          "nw": "ipar-mendebaldea"
+        }
+      }
+    },
+    "fitxak": {
+      "titulua": "Gehiago jakin",
+      "sarrera": "Uholdeen kalteak murrizteko ez dago formula magiko bakar bat: ibai bakoitzak bere lurra, bere ibarra eta bere herriak ditu; horregatik, konponbideak konbinatu behar dira. Hona hemen gaian sakontzeko artikuluak, bideoak eta podcast bat; bakoitzak galdera desberdin bati erantzuten dio.",
+      "bereizketa": {
+        "titulua": "Presa zaharrak eta egurrezko presak",
+        "testua": "Ibai nagusietako hormigoizko edo harrizko presa zaharrek ibaia eteten dute, eta arrainei bidea ixten diete. Horregatik, Euskadin lehentasuna da erabilerarik gabekoak kentzea eta ibaiari lekua ematea; horretan ari dira URA, foru-aldundiak eta MERLIN bezalako Europako proiektuak, EHUrekin. Jokoko egurrezko hesi iragazkorrak (leaky dams), berriz, Erresuma Batuko eta Europa erdialdeko erreka txikietan ohiko neurri bat dira. Berez eroritako enborrak imitatzen dituzte: ohiko emariari eta arrainei pasatzen uzten diete, eta ur-goraldiaren unerik handiena atzeratzen dute. Hobeto funtzionatzen dute ibaiertzeko basoarekin eta lurzoru iragazkorrarekin batera."
+      },
+      "estekak": [
+        {
+          "izena": "Deba ibaia berreskuratzeko ahaleginetan",
+          "gida": "Erabilerarik gabeko presak kenduta Deba ibaia nola leheneratzen ari diren eta uholde-arriskua nola murrizten den ikusteko.",
+          "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/deba-ibaia-berreskuratzeko-ahaleginetan/",
+          "iturria": "Teknopolis · bideoa · 2026"
+        },
+        {
+          "gaia": "Lurzoru iragazkorra",
+          "izena": "Zigilatutako zoruak",
+          "gida": "Lurzoru iragazkorrari buruz gehiago jakiteko: zer gertatzen den lurra asfaltoz eta hormigoiz zigilatzean, eta nola ireki daitekeen berriz, Bruselako eta Vienako adibideekin.",
+          "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/zigilatutako-zoruak/",
+          "iturria": "Teknopolis · bideoa · 2012"
+        },
+        {
+          "izena": "Bakiok aurrea hartu dio uholde-arriskuari",
+          "gida": "Euskadiko herri bat klima-aldaketara eta uholde-arriskura nola egokitzen ari den ikusteko.",
+          "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/bakiok-aurrea-hartu-dio-uholde-arriskuari/",
+          "iturria": "Teknopolis · bideoa · 2025"
+        },
+        {
+          "izena": "Bilbo klima-aldaketara egokituz",
+          "gida": "Hiriak eta herriak euri bortitzetara eta klima-aldaketara egokitzeko zer urrats ematen ari diren ezagutzeko.",
+          "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/hiriak-klima-aldaketaren-aurrean/",
+          "iturria": "Teknopolis · bideoa · 2025"
+        },
+        {
+          "izena": "Ekosfera - Valentzia: hondamendi baten gaineko gogoeta",
+          "gida": "Arturo Elosegiren gogoeta ibaien kudeaketaz, lurralde-antolaketaz eta uholde handien ikasgaiez.",
+          "url": "https://zientzia.eus/podcastak/ekosfera/ekosfera-valentzia-hondamendi-baten-gaineko-gogoet/",
+          "iturria": "zientzia.eus · podcasta · 2024"
+        },
+        {
+          "izena": "Zuhaitzen garrantzia hirietan",
+          "gida": "Hirietako zuhaitzek eta lurzoru iragazkorrak euri bortitza xurgatzeko eta kalteak apaltzeko duten rola.",
+          "url": "https://aldizkaria.elhuyar.eus/analisiak/zuhaitzen-garrantzia-hirietan/",
+          "iturria": "Elhuyar aldizkaria · 2023"
+        },
+        {
+          "izena": "Ibaietako oztopoak eraisten",
+          "gida": "Erabilerarik gabeko presa txikiak kentzeak ibaiari lekua nola itzultzen dion eta uholde-kalteak nola txikitzen dituen.",
+          "url": "https://zientzia.eus/artikuluak/ibaietako-oztopoak-eraisten/",
+          "iturria": "Elhuyar Zientzia · 2023"
+        },
+        {
+          "izena": "Uholdeak: konponbide berriak betiko arazoari",
+          "gida": "Ibaiari lekua uztea zergatik den askotan eraginkorragoa hormak altxatzea edo kanalizatzea baino.",
+          "url": "https://zientzia.eus/artikuluak/uholdeak-konponbide-berriak-betiko-arazoari/",
+          "iturria": "Elhuyar Zientzia · 2013"
+        }
+      ],
+      "ekintza": {
+        "titulua": "Zer egin dezaket nik? Aurretik, uholdean eta herrian",
+        "atalak": [
+          {
+            "titulua": "Euria iragarrita dagoenean",
+            "aholkuak": [
+              "Begiratu inguruko hustubideak garbi dauden, eta kendu urak eraman ditzakeen gauzak, batez ere produktu kutsatzaileak.",
+              "Atera ibilgailuak urpean gera daitezkeen garajeetatik eta ibaien ertzetatik.",
+              "Jarraitu Euskalmeten eta 112 SOS Deiaken abisu ofizialak."
+            ]
+          },
+          {
+            "titulua": "Uholdea gertatzen ari bada",
+            "aholkuak": [
+              "Urrundu ibai, erreka eta zubietatik, eta mendi-hegalen behealdetik.",
+              "Ez zeharkatu inoiz urak hartutako lekurik, ez oinez ez autoz. Autoa uretan trabatzen bada, itzali argiak eta irten autotik.",
+              "Ura etxean sartzen bada, irten lehenbailehen sotoetatik eta behe-solairuetatik, eta jo leku altuetara.",
+              "Etxea utzi behar baduzu, itzali argindarra eta itxi gasa eta ura.",
+              "Larrialdietan, deitu 112ra."
+            ]
+          },
+          {
+            "titulua": "Zure herrian (epe luzera)",
+            "aholkuak": [
+              "Utzi lurzoru iragazkorra patio, baratze eta lorategietan, dena hormigoiz estali beharrean.",
+              "Lagundu ibaiertzak eta zuhaiztiak leheneratzeko tokiko ekimenei."
+            ]
+          }
+        ],
+        "esteka": {
+          "testua": "112 SOS Deiak: Uholdeen aurreko gomendio ofizialak",
+          "url": "https://www.euskadi.eus/contenidos/informacion/recomendaciones_meteo/eu_doc/adjuntos/2019%20Recomendaciones_inundaciones-eu.pdf"
+        },
+        "iturria": "Eusko Jaurlaritza · PDFa · Lehenengo bi ataletako gomendioen iturria"
+      }
+    },
+    "iparrorratza": {
+      "_oharra": "// Berrikusita (2026-12-24)",
+      "iparralderantz": "Iparrorratza: jarri iparraldea goian"
+    }
+  },
+  "es": {
+    "titulo": "Uramila",
+    "azpititulua": "El camino del agua",
+    "kargatzen": "Cargando el mapa…",
+    "itxi": "Cerrar",
+    "hizkuntza": "Idioma",
+    "soinua": "Sonido",
+    "berriroSaiatu": "Reintentar",
+    "oharra": {
+      "mezua": "Minijuego divulgativo: muestra el recorrido de ríos y agua de lluvia en la ladera. Simulación orientativa: no modela alcantarillado ni oleaje, y no es una predicción oficial."
+    },
+    "hasiera": {
+      "esaldia": "Los 252 municipios de Euskadi en 3D: coloca piezas, observa por dónde corre la lluvia y dale espacio al agua.",
+      "jolastu": "Jugar",
+      "itzuli": "Uramila. Volver a la portada"
+    },
+    "trailerra": {
+      "botoia": "Ver vídeo corto (26 s)",
+      "laster": "Vídeo corto disponible pronto",
+      "titulua": "Vídeo corto",
+      "errorea": "No se ha podido cargar el vídeo.",
+      "deskribapena": "Elige cualquiera de los 252 municipios de Euskadi. Coloca piezas para dar espacio al agua. Lanza la lluvia y gira y acerca la maqueta en 3D. Compara el resultado y consulta las zonas inundables de URA."
+    },
+    "herria": {
+      "titulua": "Elige localidad",
+      "aldatu": "{herria}: Cambiar de localidad (L)",
+      "bilatu": "Buscar localidad",
+      "emaitzak": "Localidades encontradas: {n}",
+      "emaitzarik": "No hay ninguna localidad con ese nombre en Euskadi.",
+      "kokapena": "Mi ubicación",
+      "bilatzen": "Buscando tu ubicación…",
+      "kanpo": "Ubicación no disponible o fuera de Euskadi; elige una localidad.",
+      "ukatua": "No se ha podido saber tu ubicación; busca tu localidad por su nombre.",
+      "adibideak": "Ejemplos",
+      "ausazkoa": "Pueblo aleatorio",
+      "kargatzen": "Cargando {herria}…",
+      "prest": "Maqueta de {herria} lista"
+    },
+    "maketa": {
+      "deskribapena": "{herria}: maqueta 3D. Flechas: girar. + y -: zoom. R: vista inicial. Del 1 al 4: elegir pieza; entonces las flechas mueven la mira, R gira la presa de madera o el muro, Enter coloca la pieza, Retroceso deshace y Escape suelta la pieza. Colocación asistida: elige una pieza y pulsa Tab en la barra de piezas para escoger entre cuatro zonas.",
+      "erliebeErrorea": "No se ha podido cargar el relieve. Comprueba la conexión e inténtalo de nuevo.",
+      "webglErrorea": "Este navegador no puede mostrar la maqueta 3D."
+    },
+    "uraGeruza": {
+      "t10": "10 %",
+      "t100": "1 %",
+      "t500": "0,2 %",
+      "azalpena": {
+        "t10": "Probabilidad anual de superación: 10 % (T=10)",
+        "t100": "Probabilidad anual de superación: 1 % (T=100)",
+        "t500": "Probabilidad anual de superación: 0,2 % (T=500)"
+      },
+      "piezakJarri": "Colocar piezas",
+      "botoia": "Zonas inundables",
+      "botoiaIzena": "Zonas inundables: cartografía oficial de URA",
+      "iturria": "Zonas inundables de URA",
+      "erakutsi": "Comparar con el mapa oficial (URA)",
+      "ezkutatu": "Ocultar el mapa oficial (URA)",
+      "eremurikEz": "El mapa oficial de URA no señala zonas inundables en el casco urbano (solo recoge desbordamientos de ríos principales).",
+      "oharra": "Cartografía oficial de URA; no es el resultado de la simulación del juego. Que no aparezcan zonas inundables no garantiza ausencia de peligro."
+    },
+    "iturriak": {
+      "titulua": "Créditos y datos abiertos",
+      "kredituak": [
+        {
+          "titulua": "Autoría",
+          "testua": "Danel Solabarrieta · {posta} · 2026"
+        },
+        {
+          "titulua": "Licencia y código abierto",
+          "testua": "Proyecto de código abierto (licencia MIT): cualquier ayuntamiento, centro educativo, universidad, entidad o persona puede reutilizarlo, adaptarlo y continuarlo libremente.",
+          "kodea": "Descargar código en GitHub"
+        },
+        {
+          "titulua": "Modelo divulgativo",
+          "testua": "La simulación tiene escala divulgativa: amplifica el efecto de las piezas para que las causas físicas se perciban en 60 segundos. El porcentaje indica qué parte del casco urbano queda bajo el agua en la maqueta (15 cm o más). Para consultar la cartografía oficial, usa la capa de zonas inundables de URA."
+        },
+        {
+          "titulua": "Inspiración visual",
+          "testua": "El aspecto de la maqueta se inspira en Cloudburst Map. No he utilizado ni su código ni sus materiales."
+        }
+      ],
+      "datuak": "Datos abiertos y fuentes",
+      "sarrera": "Uramila funciona con datos abiertos. Estas son todas las fuentes que utiliza.",
+      "geruzak": "Capas",
+      "lizentzia": "Licencia",
+      "leihoBerria": "se abre en una ventana nueva",
+      "zerrenda": [
+        {
+          "izena": "Zonas inundables, ríos y masas de agua de transición",
+          "nork": "URA, Agencia Vasca del Agua · geoEuskadi (WMS_URA)",
+          "zertarako": "Mapa oficial de zonas inundables (T=10, T=100 y T=500), cauces de los ríos y rías.",
+          "geruzak": "has_rios, inundabilidad_inundabilidad_CAPV_500, has_masas_agua_transicion_CAPV",
+          "estekak": [
+            {
+              "testua": "Ficha en Open Data Euskadi",
+              "url": "https://opendata.euskadi.eus/catalogo/-/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0 · Gobierno Vasco",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        },
+        {
+          "izena": "Cartografía base y edificaciones urbanas",
+          "nork": "geoEuskadi (WMS_KARTOGRAFIA)",
+          "zertarako": "Huella del casco, edificios y calles.",
+          "geruzak": "EDI_FONDO_URBANO, EDI_GENERICAS, RED_TRANS_VIA_URBANA, RED_TRANS_EJES_RED_VIARIA",
+          "estekak": [
+            {
+              "testua": "Ficha en Open Data Euskadi",
+              "url": "https://opendata.euskadi.eus/catalogo/-/sevicio-de-visualizacion-de-cartografia-base-y-cartografia-derivada-de-la-comunidad-autonoma-del-pais-vasco/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0 · Gobierno Vasco",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        },
+        {
+          "izena": "Precipitación media anual (1971-2000, rejilla de 1 km)",
+          "nork": "Escenarios proyectados de cambio climático en el País Vasco · Gobierno Vasco y Neiker-Tecnalia",
+          "zertarako": "Color del terreno de la maqueta.",
+          "estekak": [
+            {
+              "testua": "Ficha en Open Data Euskadi",
+              "url": "https://opendata.euskadi.eus/catalogo/-/escenarios-proyectados-de-cambio-climatico-en-el-pais-vasco/"
+            },
+            {
+              "testua": "Conjunto relacionado: Atlas Climático del País Vasco",
+              "url": "https://opendata.euskadi.eus/catalogo/-/informes-estudios/atlas-climatico-del-pais-vasco/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        },
+        {
+          "izena": "Municipios y límites administrativos",
+          "nork": "Límites administrativos del País Vasco (Open Data Euskadi) y relación oficial de los 252 municipios (INE, 2026; incluido Usansolo)",
+          "zertarako": "Índice de localidades y comprobación de la posición de cada maqueta.",
+          "estekak": [
+            {
+              "testua": "Ficha en Open Data Euskadi",
+              "url": "https://opendata.euskadi.eus/catalogo/-/limites-administrativos-del-pais-vasco/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0 · Gobierno Vasco",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        },
+        {
+          "izena": "Relieve 3D",
+          "nork": "© Mapterhorn, basado en modelos digitales del terreno abiertos (CNIG/IGN LiDAR)",
+          "zertarako": "Forma de montes y valles, y camino del agua.",
+          "estekak": [
+            {
+              "testua": "Atribuciones de Mapterhorn",
+              "url": "https://mapterhorn.com/attribution/"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 4.0",
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        }
+      ],
+      "laguntza": {
+        "testua": "Índice municipal preparado con apoyo de OpenStreetMap (ODbL) y Wikidata (CC0). Motor 3D: Three.js (MIT).",
+        "estekak": [
+          {
+            "testua": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/copyright"
+          },
+          {
+            "testua": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Wikidata:Licensing"
+          },
+          {
+            "testua": "Three.js",
+            "url": "./three-LICENSE.txt"
+          }
+        ]
+      },
+      "balioHandia": {
+        "titulua": "Datos de alto valor",
+        "testua": "Los datos de Open Data Euskadi utilizados encajan en tres categorías de datos de alto valor de la Unión Europea: observación de la Tierra y medio ambiente, geoespacial y meteorología. Marco legal: Directiva (UE) 2019/1024 y Reglamento de Ejecución (UE) 2023/138."
+      },
+      "simulazioa": "Uramila es una simulación educativa. No es una predicción oficial de inundación ni sustituye al mapa oficial de URA.",
+      "oharra": "Los volúmenes de los edificios son una representación esquemática: los he colocado sobre la huella urbana o los edificios oficiales de geoEuskadi para facilitar el juego.",
+      "klima": "Información climática de 2050 y 2100: Ihobe y AZTI."
+    },
+    "jokoa": {
+      "sarrera": {
+        "arriskua": "Ver zonas inundables (URA)",
+        "zuzenean": "Ir directamente a las piezas",
+        "hurrengoa": "Siguiente: {n}",
+        "saltatu": "Saltar → Colocar piezas"
+      },
+      "aukeratu": "Elige época y lluvia",
+      "garaia": "Época",
+      "euria": "Lluvia",
+      "gaur": "Hoy",
+      "e2050": "2050",
+      "e2100": "2100",
+      "zirimiriLuzea": "Lluvia persistente",
+      "zaparrada": "Chaparrón",
+      "euriJasa": "Lluvia torrencial",
+      "piezak": "Piezas",
+      "basoa": "Bosque de ribera",
+      "presa": "Presa de madera",
+      "lurzorua": "Suelo permeable",
+      "horma": "Muro de hormigón",
+      "jarrita": "Piezas colocadas",
+      "desegin": "Deshacer",
+      "garbitu": "Limpiar",
+      "kendu": "Quitar pieza",
+      "biratu": "Girar la pieza 30° (R)",
+      "azkena": "Última pieza",
+      "hasi": "Empezar la lluvia",
+      "aurrerapena": "Progreso de la tormenta",
+      "bizkor": "2x: velocidad doble",
+      "pausatu": "Pausar",
+      "jarraitu": "Reanudar",
+      "amaierara": "Saltar al final",
+      "gida": {
+        "hasiera": "Elige una pieza y colócala en el valle.",
+        "basoa": "En el juego, el bosque da espacio al agua: prueba junto al río, valle arriba.",
+        "presa": "Ralentiza el agua en cabecera (habitual en Reino Unido y Centroeuropa, no en Euskadi).",
+        "lurzorua": "En el juego, este suelo absorbe la lluvia: ponlo en el casco urbano, en lugar del asfalto.",
+        "horma": "En el juego, el muro protege la orilla, pero desvía el agua a otro sitio."
+      },
+      "kronika": {
+        "presa": "La presa de madera ha rebosado",
+        "basoa": "El bosque de ribera está ralentizando el agua",
+        "lurzoruaXurgatzen": "El suelo permeable está absorbiendo agua",
+        "lurzoruaBeteta": "El suelo permeable se ha saturado",
+        "horma": "El muro ha desviado el agua río abajo",
+        "itsasoa": "El mar alto dificulta la salida del río"
+      },
+      "erronka": {
+        "helburua": "Objetivo: {n} o menos",
+        "gaindituak": "Retos superados: {n} de 9",
+        "gaindituta": "Reto superado.",
+        "marka": "Marca anterior {a} → Ahora {b}",
+        "onena": "Tu mejor marca: {a}",
+        "laburra": "Retos: {n}/9"
+      },
+      "fitxa": {
+        "helburua": "Objetivo: reducir un {n} el impacto de la inundación",
+        "zergatik": {
+          "euria": "Aquí no entra ningún río grande: todo depende de la lluvia que cae aquí mismo.",
+          "hiria": "Río de gran cuenca y ciudad extensa: las seis piezas no llegan a todo.",
+          "hiriLaua": "Ciudad llana y extensa: el agua se reparte y las seis piezas no llegan a todo.",
+          "bokalea": "Desembocadura: el río baja crecido y el mar le dificulta la salida.",
+          "haranHandia": "Valle fluvial de cuenca grande: el río llega ya crecido de aguas arriba.",
+          "harana": "Valle interior: el río y las laderas traen agua a la vez.",
+          "lautada": "Terreno llano: el agua se extiende despacio y ocupa mucho espacio."
+        }
+      },
+      "aurkikuntzak": {
+        "hormarenTranpa": "La trampa del muro: tus muros aumentaron la inundación.",
+        "ibaiariLekua": "Espacio al río: lo has superado solo con la naturaleza.",
+        "itsasoarenTapoia": "El tapón del mar: lo has superado incluso con el mar alto.",
+        "presaGainditua": "Presa de madera desbordada: no aguantó la lluvia torrencial.",
+        "babesBikaina": "Gran trabajo: has reducido el impacto de la inundación a menos de la mitad."
+      },
+      "oharra": {
+        "basoa": "El bosque va en terreno seco",
+        "presa": "La presa de madera va en el valle, fuera del casco",
+        "lurzorua": "El suelo permeable necesita un sitio llano",
+        "hirigunea": "El suelo permeable solo puede colocarse en zona urbana (donde hay asfalto u hormigón).",
+        "horma": "El muro va en terreno seco",
+        "hurbil": "Aquí ya hay otra pieza",
+        "beteta": "Ya están puestas todas las piezas",
+        "motorra": "No se ha podido iniciar la simulación. Recarga la página.",
+        "lehorra": "Por ahí no pasa el río"
+      },
+      "emaitza": {
+        "uretan": "Bajo el agua en la maqueta: {n}",
+        "lehor": "El pueblo, casi seco",
+        "amaitu": "La tormenta ha terminado",
+        "probatu": "Ahora coloca piezas para dar espacio al agua y reducir los daños.",
+        "epaia": {
+          "irabazi": "¡Objetivo conseguido!",
+          "gertu": "¡Estás cerca!",
+          "urrun": "No ha sido suficiente",
+          "azalpena": {
+            "irabazi": "El objetivo era {n} o menos.",
+            "gertu": "El objetivo era {n} o menos.",
+            "urrun": "El objetivo era {n} o menos.",
+            "okerrago": "Tus piezas han empeorado la inundación. El objetivo era {n} o menos."
+          }
+        },
+        "pista": {
+          "horma": "Pista: en el juego, el muro ha empujado el agua hacia el pueblo; prueba a quitarlo o a cambiarlo de sitio.",
+          "basoa": "Pista: prueba a colocar bosque de ribera río arriba y en las laderas; ayuda a frenar y absorber el agua antes de que llegue al pueblo.",
+          "presa": "Pista: en el juego, una presa de madera en la cabecera puede ayudar a ralentizar la crecida, junto con el bosque y el suelo permeable.",
+          "gainezka": "Pista: en el juego, la presa de madera se desborda en el cauce principal; rinde mejor en regatas laterales pequeñas, con bosque de ribera y suelo permeable.",
+          "hondonada": "Pista: en el juego, aquí la lluvia se acumula en las hondonadas del casco; pon suelo permeable ahí mismo y bosque más arriba, en la ladera.",
+          "lekua": "Pista: da espacio al río; en el juego, los bosques de ribera y los suelos permeables absorben más donde pasa el agua.",
+          "gehiago": "Pista: aún te quedan piezas; en el juego, el bosque río arriba y el suelo permeable en el casco se complementan.",
+          "klima": "Pista: en el juego, cuando hay más agua, las piezas rinden mejor conectadas en cadena: en las regatas altas, en la ribera y con suelo permeable en el casco."
+        },
+        "onurak": "Además de amortiguar crecidas, las medidas naturales guardan agua para las sequías, refrescan el pueblo en verano y devuelven vida al río.",
+        "okerrago": "Tus piezas han empeorado la inundación. Sin ellas, bajo el agua en la maqueta: {n}.",
+        "berdin": "Tus piezas apenas han cambiado nada. Sin ellas, bajo el agua en la maqueta: {n}.",
+        "balantzea": {
+          "hormaHerrira": "El muro empujó el agua hacia el pueblo.",
+          "hormaHerrirak": "Los muros empujaron el agua hacia el pueblo.",
+          "hormaBehera": "El muro desvió el agua.",
+          "hormaBeherak": "Los muros desviaron el agua.",
+          "hormaLehor": "El agua no llegó al muro.",
+          "hormaLehork": "El agua no llegó a los muros.",
+          "presaGainezka": "La presa de madera rebosó.",
+          "presakGainezka": "Presas de madera que rebosaron: {n} de {m}.",
+          "presaEutsi": "La presa de madera aguantó.",
+          "presaEutsik": "Las presas de madera aguantaron.",
+          "atxikiBatere": "Sin piezas, nada ha retenido el agua en el juego.",
+          "atxikiGutxi": "Tus piezas han retenido poca agua en el juego.",
+          "atxikiBestean": "En el juego, tus piezas han retenido agua, pero casi nada de la que llega al casco.",
+          "atxikiZati": "Tus piezas han retenido parte del agua y ralentizado su bajada en el juego.",
+          "atxikiAsko": "Tus piezas han retenido mucha agua y han ralentizado bastante su bajada en el juego."
+        },
+        "ibaiHandia": "En el juego, en ríos principales, las piezas dentro del pueblo reducen los daños en algunos edificios, pero el agua que llega de aguas arriba sigue su curso.",
+        "kalkulatzen": "Calculando qué habría pasado sin piezas…",
+        "maskararikGabe": "El mapa urbano no está disponible; hoy no hay porcentaje.",
+        "tolestu": "Mostrar u ocultar el resultado",
+        "mugitu": "Mover la tarjeta: arrástrala, pulsa para llevarla al otro lado o usa las flechas",
+        "piezekin": "Con tus piezas",
+        "piezarikGabe": "Sin piezas",
+        "ikuspegia": "Inundación en la maqueta",
+        "berriro": "Volver a intentarlo",
+        "gehiago": "¿Por qué ocurre? (Saber más)",
+        "puntuak": "{n} puntos"
+      },
+      "partekatu": {
+        "botoia": "Compartir este pueblo",
+        "kopiatuta": "Enlace copiado",
+        "ezin": "No se ha podido copiar el enlace"
+      },
+      "klima": {
+        "kostaldea": {
+          "e2050": "Lluvia más intensa y mar +26 cm",
+          "e2100": "Lluvia más intensa y mar +75 cm"
+        },
+        "barnealdea": {
+          "e2050": "Lluvia más intensa",
+          "e2100": "Lluvia más intensa"
+        },
+        "oharra": "Escenario divulgativo simplificado, inspirado en proyecciones climáticas; no es una predicción exacta."
+      },
+      "lagundua": {
+        "izenburua": "Dónde colocar: {pieza}",
+        "aukeratu": "Elige primero una pieza",
+        "goikoIbilgua": "Curso alto del río",
+        "lautada": "Llanura junto al río",
+        "hirigunea": "Zona urbana o entrada del núcleo",
+        "hegala": "Ladera o parte alta",
+        "non": "{norabidea}, a {m} m del centro",
+        "erdian": "en el mismo centro",
+        "ezin": "Esta pieza no se puede poner ahí",
+        "jarrita": "Pieza colocada: {pieza}. {gunea} ({non}). Piezas colocadas: {n} de 6.",
+        "kenduta": "Piezas colocadas: {n} de 6.",
+        "norabideak": {
+          "n": "norte",
+          "ne": "nordeste",
+          "e": "este",
+          "se": "sureste",
+          "s": "sur",
+          "sw": "suroeste",
+          "w": "oeste",
+          "nw": "noroeste"
+        }
+      }
+    },
+    "fitxak": {
+      "titulua": "Saber más",
+      "sarrera": "Para reducir los daños de las inundaciones no existe una única fórmula mágica: cada río tiene su terreno, su valle y sus pueblos, y hay que combinar distintas soluciones. Aquí tienes artículos, vídeos y un podcast para profundizar en el tema; cada uno responde a una pregunta distinta.",
+      "bereizketa": {
+        "titulua": "Azudes antiguos y presas de madera",
+        "testua": "Los azudes antiguos de hormigón o piedra de los ríos principales cortan el río y cierran el paso a los peces. Por eso, en Euskadi la prioridad es retirar los que han quedado en desuso y dar espacio al río; en ello trabajan URA, las diputaciones forales y proyectos europeos como MERLIN, con la EHU. Las barreras permeables de madera del juego (leaky dams), en cambio, representan una medida habitual en arroyos pequeños de Reino Unido y Centroeuropa. Imitan los troncos caídos de forma natural: dejan pasar el caudal normal y los peces, y retrasan el pico de la crecida. Funcionan mejor combinadas con bosque de ribera y suelo permeable."
+      },
+      "estekak": [
+        {
+          "izena": "Deba ibaia berreskuratzeko ahaleginetan",
+          "gida": "Cómo se recupera el río Deba retirando presas en desuso para mejorar el ecosistema y reducir el riesgo de inundaciones.",
+          "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/deba-ibaia-berreskuratzeko-ahaleginetan/",
+          "iturria": "Teknopolis · vídeo · 2026 · en euskera"
+        },
+        {
+          "gaia": "Suelo permeable",
+          "izena": "Zigilatutako zoruak",
+          "gida": "Para saber más sobre el suelo permeable: qué ocurre al sellar la tierra con asfalto y hormigón, y cómo se puede volver a abrir, con ejemplos de Bruselas y Viena.",
+          "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/zigilatutako-zoruak/",
+          "iturria": "Teknopolis · vídeo · 2012 · en euskera"
+        },
+        {
+          "izena": "Bakiok aurrea hartu dio uholde-arriskuari",
+          "gida": "Cómo se adapta un municipio vasco al riesgo de inundaciones y al cambio climático en la cuenca del Estepona.",
+          "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/bakiok-aurrea-hartu-dio-uholde-arriskuari/",
+          "iturria": "Teknopolis · vídeo · 2025 · en euskera"
+        },
+        {
+          "izena": "Bilbo klima-aldaketara egokituz",
+          "gida": "Cómo se preparan ciudades y pueblos vascos para adaptarse a lluvias intensas y al cambio climático.",
+          "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/hiriak-klima-aldaketaren-aurrean/",
+          "iturria": "Teknopolis · vídeo · 2025 · en euskera"
+        },
+        {
+          "izena": "Ekosfera - Valentzia: hondamendi baten gaineko gogoeta",
+          "gida": "Reflexión de Arturo Elosegi sobre gestión de ríos, ordenación del territorio y lecciones tras grandes inundaciones.",
+          "url": "https://zientzia.eus/podcastak/ekosfera/ekosfera-valentzia-hondamendi-baten-gaineko-gogoet/",
+          "iturria": "zientzia.eus · podcast · 2024 · en euskera"
+        },
+        {
+          "izena": "Zuhaitzen garrantzia hirietan",
+          "gida": "El papel de los árboles y el suelo permeable urbano para absorber lluvias extremas y amortiguar daños.",
+          "url": "https://aldizkaria.elhuyar.eus/analisiak/zuhaitzen-garrantzia-hirietan/",
+          "iturria": "Elhuyar aldizkaria · 2023 · en euskera"
+        },
+        {
+          "izena": "Ibaietako oztopoak eraisten",
+          "gida": "Por qué retirar azudes y presas en desuso devuelve espacio al río y reduce los daños por inundación.",
+          "url": "https://zientzia.eus/artikuluak/ibaietako-oztopoak-eraisten/",
+          "iturria": "Elhuyar Zientzia · 2023 · en euskera"
+        },
+        {
+          "izena": "Uholdeak: konponbide berriak betiko arazoari",
+          "gida": "Por qué devolver espacio al río suele ser más eficaz que encauzarlo o levantar muros.",
+          "url": "https://zientzia.eus/artikuluak/uholdeak-konponbide-berriak-betiko-arazoari/",
+          "iturria": "Elhuyar Zientzia · 2013 · en euskera"
+        }
+      ],
+      "ekintza": {
+        "titulua": "¿Qué puedo hacer yo? Antes, durante y en tu municipio",
+        "atalak": [
+          {
+            "titulua": "Antes de una tromba",
+            "aholkuak": [
+              "Revisa que los sumideros cercanos estén limpios y retira lo que el agua pueda arrastrar, sobre todo productos contaminantes.",
+              "Saca los vehículos de garajes inundables y de las márgenes de los ríos.",
+              "Sigue los avisos oficiales de Euskalmet y 112 SOS Deiak."
+            ]
+          },
+          {
+            "titulua": "Si ocurre una inundación",
+            "aholkuak": [
+              "Aléjate de ríos, arroyos y puentes, y de la parte baja de las laderas.",
+              "No cruces nunca una zona inundada, ni a pie ni en coche. Si el coche se atasca en el agua, apaga las luces y abandónalo.",
+              "Si entra agua en casa, sal cuanto antes de sótanos y plantas bajas y ve a zonas altas.",
+              "Si tienes que dejar la casa, corta la luz, el gas y el agua.",
+              "En una emergencia, llama al 112."
+            ]
+          },
+          {
+            "titulua": "En tu municipio (a largo plazo)",
+            "aholkuak": [
+              "Mantén suelo permeable en patios, huertas y jardines, en lugar de hormigonarlo todo.",
+              "Apoya las iniciativas locales para renaturalizar riberas y recuperar arbolado."
+            ]
+          }
+        ],
+        "esteka": {
+          "testua": "112 SOS Deiak: Recomendaciones oficiales ante inundaciones",
+          "url": "https://www.euskadi.eus/recomendaciones-meteorologia-adversa/web01-a2larri/es"
+        },
+        "iturria": "Gobierno Vasco · Fuente de los dos primeros apartados"
+      }
+    },
+    "iparrorratza": {
+      "iparralderantz": "Brújula: poner el norte arriba"
+    }
+  }
+}

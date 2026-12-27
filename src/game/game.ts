@@ -1,0 +1,768 @@
+import type { PerspectiveCamera } from 'three';
+import { createSound } from '../audio/sound';
+import { QUALITY, reducedMotion, SIMULATED_WATER_UNDER_MAP } from '../config/app';
+import { isBlank, type UraAreas } from '../overlays/levels';
+import { loadUra, setUraSteps, uraCover, type Footprint } from '../overlays/overlays';
+import type { CameraRig } from '../scene/controls';
+import type { Rain } from '../scene/rain';
+import {
+  AFFECTED_DEPTH,
+  MAX_PIECES,
+  PEAKS,
+  PIECE_TYPES,
+  watched,
+  type PieceType,
+  type Scenario,
+} from '../sim/config';
+import { floodedByRiver } from '../sim/reach';
+import { inflowShape, rainShape } from '../sim/hydrograph';
+import { orient } from '../sim/orient';
+import type { MapPoint } from '../terrain/ground';
+import { createBuildings, type Buildings } from '../terrain/buildings';
+import type { TownData } from '../town/loader';
+import type { Waterways, World } from '../town/world';
+import type { Hud, Outcome, PrepStep } from '../ui/hud';
+import { keyIsTaken } from '../ui/keys';
+import { covers, PieceView, type PlacedPiece } from './pieceView';
+import { createPlacement } from './placement';
+import { goalFor, isWon, verdictOf } from './challenge';
+import { hintFor, wallsHurt } from './hint';
+import { discover, findingsIn, Marks } from './progress';
+import { OFF_TOWN, settle, whyInvalid, type Board } from './rules';
+import { Simulation } from './simulation';
+import type { ZoneSpots } from './zones';
+
+/** Distancia a la que un toque alcanza una pieza ya colocada, en metros. */
+const PICK_M = 60;
+/** Duración del destello de la pieza que protagoniza un aviso. */
+const PULSE_SECONDS = 1.8;
+/** Tras cambiar de paso, un doble clic no debe pulsar lo que aparece debajo. */
+const SETTLE_MS = 450;
+/** Parte del casco mojado que tiene que estar junto al río para aconsejar sobre el río y no sobre la lluvia. */
+const RIVER_SHARE = 0.1;
+/** Paso del giro manual. */
+const TURN = Math.PI / 6;
+
+/** Solo presas y muros tienen orientación. */
+const isLinear = (type: PieceType | null | undefined): boolean => type === 'presa' || type === 'horma';
+
+export interface Game {
+  /** Avanza las animaciones. Devuelve true si hay que redibujar. */
+  update: (dt: number, now: number) => boolean;
+  isRaining: () => boolean;
+  /** Empieza una partida nueva en una maqueta recién montada. */
+  enterTown: (world: World, data: TownData) => void;
+  /** Suelta todo lo de la localidad, justo antes de liberar su maqueta. */
+  leaveTown: () => void;
+  /** Deja la partida en espera mientras carga otra localidad, y la recupera si no llega. */
+  suspend: () => void;
+  resume: () => void;
+}
+
+interface Deps {
+  camera: PerspectiveCamera;
+  canvas: HTMLCanvasElement;
+  rig: CameraRig;
+  rain: Rain;
+  hud: Hud;
+  invalidate: () => void;
+  refreshShadows: () => void;
+}
+
+/** Lo que queda en la maqueta al acabar la tormenta. */
+interface Aftermath {
+  peak: Uint16Array;
+  /** Falta comparar con la misma tormenta sin piezas, que puede llegar más tarde. */
+  pending: boolean;
+}
+
+/** Escenario con el que se entra en cada localidad. */
+const FIRST_SCENARIO: Scenario = { epoch: 'gaur', rain: 'zirimiriLuzea' };
+
+/** Lo que el juego tiene montado sobre la maqueta de la localidad actual. */
+interface Stay {
+  world: World;
+  data: TownData;
+  view: PieceView;
+  ghostView: PieceView;
+  marks: Marks;
+  /** Mapa oficial: se pide una vez por localidad. Dice cuánto casco cubre en cada escalón. */
+  ura: Promise<UraAreas>;
+  /** Llegan con las capas de ríos y casco. */
+  ways: Waterways | null;
+  buildings: Buildings | null;
+}
+
+/** Reglas y fases del juego: PREP, RAIN y RESULT. Dura toda la visita; las localidades entran y salen. */
+export function createGame(deps: Deps): Game {
+  const { camera, canvas, rig, rain, hud, invalidate, refreshShadows } = deps;
+  const sound = createSound();
+
+  let stay: Stay | null = null;
+  /** Cargando otra localidad: la maqueta sigue a la vista, pero no se juega. */
+  let suspended = false;
+  let phase: 'prep' | 'rain' | 'result' = 'prep';
+  /** Entrada guiada: encuadre, riesgos de URA y piezas. Una vez en las piezas ya no se repite. */
+  let step: PrepStep = 'frame';
+  let stepAt = 0;
+  let scenario = FIRST_SCENARIO;
+  let pieces: PlacedPiece[] = [];
+  let tool: PieceType | null = null;
+  let selected: PlacedPiece | null = null;
+  let ghost: PlacedPiece | null = null;
+  /** Tipo que se lleva arrastrando desde la barra. */
+  let draggedType: PieceType | null = null;
+  /** El suelo permeable que se lleva en la mano está fuera del casco. */
+  let offTown = false;
+  /** Giro manual de la pieza que está en la mano, en radianes. */
+  let turn = 0;
+  /** Última pieza puesta sin soltar la herramienta: es la que gira el botón. */
+  let justPlaced: PlacedPiece | null = null;
+  /** Escalón del mapa oficial que se ha pedido: 0 apagado, y de 1 a 3 T=10, T=100 y T=500. */
+  let uraSteps = 0;
+  /** Lo que asoman ahora los edificios, de 0 a 1. */
+  let risen = -1;
+  let outcome: Outcome | null = null;
+  let piecesDirty = false;
+  let pulse: { piece: PlacedPiece; start: number } | null = null;
+  /** Queda una pieza por poner con la tormenta en marcha. */
+  let liveLeft = false;
+  let paused = false;
+  let aftermath: Aftermath | null = null;
+  /** Sitios de la colocación asistida para la pieza que está en la mano. */
+  let spots: ZoneSpots | null = null;
+  const board = (): Board | null => stay?.ways?.board ?? null;
+
+  const canPlace = (): boolean =>
+    stay !== null && !suspended && ((phase === 'prep' && step === 'place') || (phase === 'rain' && liveLeft));
+
+  /** Fuerza del río relativa a la mayor avenida posible, para la cascada. */
+  const riverFlow = (time: number): number =>
+    (inflowShape(scenario.rain, time) * PEAKS[scenario.epoch][scenario.rain].inflow) / PEAKS.e2100.euriJasa.inflow;
+
+  // --- Piezas -------------------------------------------------------------
+  const canTurn = (): boolean =>
+    canPlace() && isLinear(selected ? selected.type : (draggedType ?? tool));
+  const syncTurning = (): void => {
+    hud.setTurnable(canTurn());
+    rig.setTurning(canTurn());
+  };
+  const makeRoom = (): void => {
+    if (!stay) return;
+    const { view, world } = stay;
+    stay.buildings?.makeRoom(
+      (x, y, margin) =>
+        view.group.visible && pieces.some((piece) => covers(piece, world.ground, x, y, margin)),
+    );
+  };
+  /** Busca otra vez los sitios: cambian con la pieza elegida y con las ya puestas. */
+  const findSpots = (): void => {
+    const ways = stay?.ways;
+    const type = tool;
+    spots =
+      ways && type && canPlace() && pieces.length < MAX_PIECES
+        ? ways.zones.spots(type, pieces, (point) => {
+            // Una presa en seco se admite a mano, pero no se propone.
+            if (type === 'presa' && settle(ways.board, type, point.x, point.y).dry) return false;
+            return whyInvalid(ways.board, shape(ways.board, type, point, 0), pieces) === null;
+          })
+        : null;
+    hud.setZones(spots);
+  };
+  const changed = (): void => {
+    piecesDirty = true;
+    findSpots();
+    makeRoom();
+    hud.setCount(pieces.length, MAX_PIECES);
+    hud.setRemovable(selected !== null);
+    syncTurning();
+    invalidate();
+  };
+  const select = (piece: PlacedPiece | null): void => {
+    if (selected === piece) return;
+    selected = piece;
+    changed();
+  };
+  /** Pieza lista para poner en un punto: con el imán al cauce, orientada y girada. */
+  const shape = (on: Board, type: PieceType, point: MapPoint, bornAt: number): PlacedPiece => {
+    const { x, y } = settle(on, type, point.x, point.y);
+    return { type, x, y, ...orient(on, type, x, y, turn), turn, bornAt };
+  };
+  /** Al salir del casco con el suelo permeable se avisa una vez; al volver a entrar, el aviso se quita. */
+  const warnOffTown = (off: boolean): void => {
+    if (off === offTown) return;
+    offTown = off;
+    canvas.classList.toggle('blocked', off);
+    hud.showNotice(off ? OFF_TOWN : null);
+  };
+  const showGhost = (point: MapPoint | null, type: PieceType | null = tool): void => {
+    const on = board();
+    ghost = point && type && on && canPlace() ? shape(on, type, point, -1e9) : null;
+    if (ghost && on) {
+      const problem = whyInvalid(on, ghost, pieces);
+      stay?.ghostView.setValid(problem === null, problem === OFF_TOWN);
+      warnOffTown(problem === OFF_TOWN);
+    } else {
+      // El aviso se queda a leer, pero el cursor vuelve a ser el de siempre.
+      offTown = false;
+      canvas.classList.remove('blocked');
+    }
+    stay?.ghostView.draw(ghost ? [ghost] : [], null, 0);
+    invalidate();
+  };
+  const setTool = (type: PieceType | null): void => {
+    tool = type;
+    turn = 0;
+    justPlaced = null;
+    hud.setTool(type);
+    syncTurning();
+    rig.setPlacing(type !== null);
+    placement.releaseKeys();
+    canvas.classList.toggle('placing', type !== null);
+    showGhost(null);
+    findSpots();
+    if (type !== null) select(null);
+  };
+  const setLive = (left: boolean): void => {
+    liveLeft = left;
+    hud.setLive(left);
+  };
+  /** Devuelve si la pieza ha quedado puesta. */
+  const place = (type: PieceType, point: MapPoint): boolean => {
+    const on = board();
+    if (!on || !canPlace()) return false;
+    if (pieces.length >= MAX_PIECES) {
+      hud.showNotice('jokoa.oharra.beteta');
+      return false;
+    }
+    const piece = shape(on, type, point, performance.now());
+    const problem = whyInvalid(on, piece, pieces);
+    if (problem) {
+      hud.showNotice(problem);
+      return false;
+    }
+    // En una ladera seca se puede poner, pero conviene saberlo.
+    const dry = type === 'presa' && settle(on, type, point.x, point.y).dry;
+    hud.showNotice(dry ? 'jokoa.oharra.lehorra' : null);
+    sound.tap(true);
+    pieces.push(piece);
+    justPlaced = piece;
+    if (phase === 'rain') {
+      simulation.addPiece(scenario, piece);
+      setLive(false);
+    }
+    if (phase === 'rain' || pieces.length >= MAX_PIECES) setTool(null);
+    changed();
+    return true;
+  };
+  const remove = (piece: PlacedPiece | null | undefined): void => {
+    if (!piece) return;
+    pieces = pieces.filter((p) => p !== piece);
+    if (selected === piece) selected = null;
+    if (justPlaced === piece) justPlaced = null;
+    sound.tap(false);
+    changed();
+  };
+  /** Punto de la maqueta en el centro de la pantalla. */
+  const aimAtCentre = (): MapPoint => {
+    const rect = canvas.getBoundingClientRect();
+    const centre = placement.pointAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    if (centre) placement.sight = centre;
+    return placement.sight;
+  };
+  /** Gira la pieza elegida, la que está en la mano o, si no se ve ninguna, la última puesta. */
+  const rotate = (steps: 1 | -1): void => {
+    const on = board();
+    if (!on || !canTurn()) return;
+    const placed = selected ?? (ghost ? null : justPlaced);
+    if (!placed) {
+      turn += steps * TURN;
+      showGhost(ghost ?? aimAtCentre(), draggedType ?? tool);
+      return;
+    }
+    const next = placed.turn + steps * TURN;
+    const turned = { ...placed, ...orient(on, placed.type, placed.x, placed.y, next), turn: next };
+    const problem = whyInvalid(on, turned, pieces.filter((p) => p !== placed));
+    if (problem) {
+      hud.showNotice(problem);
+      return;
+    }
+    Object.assign(placed, turned);
+    sound.tap(true);
+    changed();
+  };
+
+  const placement = createPlacement(canvas, camera, () => stay?.world.ground ?? null, {
+    isPlacing: () => canPlace() && tool !== null,
+    canTurn,
+    onTurn: rotate,
+    onHover: (point) => {
+      if (point) placement.sight = point;
+      showGhost(point);
+    },
+    onTap: (point) => {
+      if (!canPlace()) return;
+      const hit =
+        phase === 'prep' &&
+        point &&
+        pieces
+          .map((piece) => ({ piece, far: Math.hypot(piece.x - point.x, piece.y - point.y) * stay!.world.ground.sideM }))
+          .sort((a, b) => a.far - b.far)
+          .find(({ far }) => far < PICK_M)?.piece;
+      if (hit) {
+        setTool(null);
+        select(hit);
+      } else if (tool && point) {
+        place(tool, point);
+      } else {
+        select(null);
+      }
+    },
+  });
+
+  addEventListener('keydown', (event) => {
+    if (!canPlace() || keyIsTaken(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const index = Number(event.key) - 1;
+    if (Number.isInteger(index) && index >= 0 && index < PIECE_TYPES.length) {
+      // Quien elige desde la barra o las zonas sigue ahí; los demás pasan a apuntar en la maqueta.
+      if (!document.activeElement?.closest('.pieces, #assist')) canvas.focus({ preventScroll: true });
+      setTool(PIECE_TYPES[index]);
+      // La mira empieza donde se está mirando.
+      showGhost(aimAtCentre());
+    } else if (event.key.toLowerCase() === 'r') {
+      rotate(1);
+    } else if (event.key === 'Backspace' || event.key === 'Delete') {
+      event.preventDefault();
+      if (phase === 'prep') remove(selected ?? pieces.at(-1));
+    } else if (event.key === 'Escape') {
+      setTool(null);
+      select(null);
+    } else if (event.key === 'Enter' && tool && document.activeElement === canvas) {
+      event.preventDefault();
+      place(tool, placement.sight);
+      showGhost(tool ? placement.sight : null);
+    }
+  });
+
+  // --- Fases --------------------------------------------------------------
+  /** Bajo los edificios no se verían los colores de URA: se hunden mientras entra el mapa. */
+  const showBuildings = (): void => {
+    const buildings = stay?.buildings;
+    const next = 1 - uraCover();
+    if (!buildings || risen === next) return;
+    risen = next;
+    buildings.rise(risen);
+    buildings.mesh.visible = risen > 0;
+    refreshShadows();
+  };
+  /** El agua simulada solo se ve con tormenta, y se atenúa bajo el mapa oficial. */
+  const showFlood = (official: boolean): void =>
+    stay?.world.flood.setOpacity(phase === 'prep' ? 0 : official ? SIMULATED_WATER_UNDER_MAP : 1);
+  const hideUra = (): void => {
+    uraSteps = 0;
+    setUraSteps(0);
+    hud.setUra(0);
+    showFlood(false);
+    invalidate();
+  };
+  const setStep = (next: PrepStep): void => {
+    step = next;
+    stepAt = performance.now();
+    hud.setStep(next);
+  };
+  /** Objetivo de la casilla y retos superados. */
+  const showProgress = (): void => {
+    if (!stay) return;
+    const baseline = simulation.baselineOf(scenario);
+    const goal = baseline == null ? null : goalFor(baseline, scenario.epoch, stay.ways?.challenge.home);
+    hud.setProgressMarks(stay.marks.won(), goal);
+  };
+  const setPaused = (value: boolean): void => {
+    paused = value;
+    hud.setPaused(value);
+    simulation.setPaused(value || document.hidden);
+    sound.setPaused(value || document.hidden);
+  };
+  /** Alterna la mancha final entre la partida y la misma tormenta sin piezas. */
+  const showWater = (withPieces: boolean): void => {
+    const depths = withPieces ? aftermath?.peak : simulation.baselinePeak(scenario);
+    if (!depths || !stay) return;
+    stay.world.flood.show(depths);
+    stay.view.group.visible = withPieces;
+    makeRoom();
+    stay.buildings?.wet(depths);
+    hud.setView(withPieces);
+    refreshShadows();
+  };
+  /** Cierra la partida cuando ya se conoce también el resultado sin piezas. */
+  const compare = (): void => {
+    if (!stay?.ways || !outcome || !aftermath?.pending) return;
+    const baseline = simulation.baselineOf(scenario);
+    if (baseline === undefined) return;
+    aftermath.pending = false;
+    outcome.baseline = baseline;
+    const { percent, report } = outcome;
+    const without = simulation.baselinePeak(scenario);
+    if (percent !== null && baseline !== null && pieces.length > 0) {
+      const { epoch } = scenario;
+      const { home } = stay.ways.challenge;
+      const won = isWon(percent, baseline, pieces.length, epoch, home);
+      outcome.goal = goalFor(baseline, epoch, home);
+      outcome.won = won;
+      outcome.verdict = verdictOf(percent, baseline, epoch, home);
+      if (outcome.verdict && !won && without) {
+        const { terrain, riverside } = stay.ways;
+        outcome.hint = hintFor({
+          epoch,
+          pieces: pieces.length,
+          forests: pieces.filter(({ type }) => type === 'basoa').length,
+          soils: pieces.filter(({ type }) => type === 'lurzorua').length,
+          close: outcome.verdict === 'gertu',
+          report,
+          wallsHurt: wallsHurt(pieces, aftermath.peak, without, terrain),
+          byRiver: floodedByRiver(without, terrain.urban, riverside, AFFECTED_DEPTH, RIVER_SHARE),
+        });
+      }
+      outcome.previous = stay.marks.record(scenario, percent, won);
+      outcome.finding = discover(
+        findingsIn({ scenario, percent, baseline, won, pieces: pieces.length, report, coastal: stay.world.coastal }),
+      );
+      if (without) stay.buildings?.flashSaved(aftermath.peak, without);
+    }
+    hud.showOutcome(outcome);
+    showProgress();
+    invalidate();
+  };
+  const setScenario = (change: Partial<Scenario>): void => {
+    scenario = { ...scenario, ...change };
+    hud.setScenario(scenario);
+    stay?.world.sea?.setEpoch(scenario.epoch);
+    stay?.ways?.falls.setFlow(riverFlow(0), null);
+    simulation.prepareBaseline(scenario);
+    showProgress();
+    invalidate();
+  };
+  const start = (): void => {
+    if (!stay || !simulation.isReady || phase !== 'prep' || step !== 'place') return;
+    if (performance.now() - stepAt < SETTLE_MS) return;
+    // La tormenta empieza sin el mapa oficial encima; el botón lo vuelve a poner.
+    hideUra();
+    setTool(null);
+    select(null);
+    phase = 'rain';
+    hud.setPhase('rain');
+    setPaused(false);
+    setLive(pieces.length < MAX_PIECES);
+    hud.setProgress(0);
+    stay.world.flood.show(new Uint16Array(QUALITY.segments ** 2));
+    stay.world.flood.setOpacity(1, true);
+    simulation.start(scenario, pieces);
+    sound.startStorm(scenario.rain);
+  };
+  const replay = (): void => {
+    hideUra();
+    phase = 'prep';
+    outcome = null;
+    aftermath = null;
+    if (stay) stay.view.group.visible = true;
+    makeRoom();
+    stay?.buildings?.wet(null);
+    refreshShadows();
+    simulation.prepareBaseline(scenario);
+    stay?.world.flood.setOpacity(0);
+    stay?.ways?.falls.setFlow(riverFlow(0), null);
+    hud.setPhase('prep');
+    invalidate();
+  };
+
+  /** Enseña el mapa oficial hasta un escalón; se carga la primera vez. */
+  const showUra = async (steps: number): Promise<void> => {
+    const from = stay;
+    if (!from) return;
+    const loading = uraSteps === 0;
+    uraSteps = steps;
+    if (loading) hud.setUra('loading');
+    try {
+      const areas = await from.ura;
+      if (uraSteps !== steps || stay !== from) return; // Se ha cerrado o cambiado mientras cargaba.
+      setUraSteps(steps);
+      showFlood(true);
+      if (phase === 'prep' && step === 'frame') setStep('risk');
+      hud.setUra(steps, isBlank(areas, steps));
+      invalidate();
+    } catch {
+      if (uraSteps === 0 || stay !== from) return;
+      // Sin mapa oficial no hay paso 2: se sigue con las piezas.
+      hideUra();
+      if (phase === 'prep' && step !== 'place') setStep('place');
+    }
+  };
+
+  hud.connect({
+    onScenario: setScenario,
+    onTool: (type) => setTool(tool === type ? null : type),
+    onDragStart: (type) => {
+      setTool(null);
+      select(null);
+      hud.setTool(type);
+      draggedType = type;
+      syncTurning();
+    },
+    onDragMove: (x, y) => showGhost(placement.pointAt(x, y), draggedType),
+    onDragEnd: (x, y, dropped) => {
+      const point = dropped ? placement.pointAt(x, y) : null;
+      if (point && draggedType) place(draggedType, point);
+      draggedType = null;
+      turn = 0;
+      hud.setTool(null);
+      syncTurning();
+      showGhost(null);
+    },
+    onUndo: () => remove(pieces.at(-1)),
+    onClear: () => {
+      pieces = [];
+      selected = null;
+      justPlaced = null;
+      sound.tap(false);
+      changed();
+    },
+    onRemove: () => remove(selected),
+    onStart: start,
+    onFast: (fast) => simulation.setSpeed(fast ? 2 : 1),
+    onSkip: () => {
+      setTool(null);
+      setLive(false);
+      setPaused(false);
+      simulation.skip();
+      sound.endStorm();
+    },
+    onTurn: () => rotate(1),
+    onZone: (zone) => {
+      const spot = spots?.[zone];
+      const type = tool;
+      if (!spot || !type || !place(type, spot)) return;
+      hud.sayPlaced(type, zone, spot, pieces.length);
+      showGhost(tool ? (spots?.[zone] ?? null) : null);
+    },
+    onZonePreview: (zone) => showGhost(zone && (spots?.[zone] ?? null)),
+    onSound: () => {
+      sound.setOn(!sound.isOn());
+      hud.setSound(sound.isOn());
+    },
+    onReplay: replay,
+    onPause: () => setPaused(!paused),
+    onView: showWater,
+    onUra: (steps) => {
+      if (steps > 0) {
+        void showUra(steps);
+        return;
+      }
+      hideUra();
+      if (phase === 'prep' && step === 'risk') setStep('frame');
+    },
+    onPieces: () => {
+      hideUra();
+      setStep('place');
+    },
+  });
+
+  hud.setSound(sound.isOn());
+
+  /** Solo se habla de actuar aguas arriba si el casco lo ha mojado un río grande, no una regata ni un estuario. */
+  const byBigRiver = (peak: Uint16Array): boolean => {
+    const ways = stay?.ways;
+    return ways ? floodedByRiver(peak, ways.board.urban, ways.bigRiver, AFFECTED_DEPTH, 0.5) : false;
+  };
+
+  const simulation = new Simulation({
+    onFrame: (time, depths) => {
+      if (phase !== 'rain') return;
+      stay?.world.flood.show(depths);
+      stay?.ways?.falls.setFlow(riverFlow(time), depths);
+      stay?.buildings?.wet(depths, true);
+      // La raíz hace que llueva a gusto desde el principio, no solo en el pico.
+      const peak = PEAKS[scenario.epoch][scenario.rain].rain / 240;
+      rain.setDensity(Math.min(1, Math.sqrt(rainShape(scenario.rain, time)) * (0.25 + 0.75 * peak)));
+      sound.followStorm(time);
+      hud.setProgress(watched(time));
+    },
+    onEvent: (event, index) => {
+      if (phase !== 'rain') return;
+      hud.showStormEvent(event);
+      const piece = index === null ? undefined : pieces[index];
+      if (piece) pulse = { piece, start: performance.now() };
+    },
+    onDone: (percent, peak, report) => {
+      if (phase !== 'rain') return;
+      setTool(null);
+      setLive(false);
+      phase = 'result';
+      hideUra();
+      rain.setDensity(0);
+      sound.endStorm();
+      // Al acabar se enseña hasta dónde llegó el agua, que es lo que mide la cifra.
+      stay?.world.flood.morphTo(peak);
+      stay?.buildings?.wet(peak);
+      aftermath = { peak, pending: true };
+      outcome = {
+        percent,
+        baseline: undefined,
+        pieces: pieces.length,
+        report,
+        goal: null,
+        upstream: scenario.rain === 'euriJasa' && byBigRiver(peak),
+        won: false,
+        verdict: null,
+        hint: null,
+        previous: null,
+        finding: null,
+      };
+      hud.setView(true);
+      hud.showOutcome(outcome);
+      hud.setPhase('result');
+      compare();
+      invalidate();
+    },
+    onBaseline: () => {
+      showProgress();
+      compare();
+    },
+    onError: () => {
+      sound.endStorm();
+      replay();
+      hud.showNotice('jokoa.oharra.motorra');
+    },
+  });
+
+  /** Deja la partida como al llegar: sin piezas, escenario inicial y paso 1. */
+  const reset = (): void => {
+    setTool(null);
+    setLive(false);
+    paused = false;
+    pieces = [];
+    selected = justPlaced = null;
+    pulse = null;
+    outcome = null;
+    aftermath = null;
+    uraSteps = 0;
+    risen = -1;
+    phase = 'prep';
+    scenario = FIRST_SCENARIO;
+    rain.setDensity(0);
+    sound.endStorm();
+  };
+
+  const enterTown = (world: World, data: TownData): void => {
+    reset();
+    suspended = false;
+    const view = new PieceView(world.ground, world.terrain, false);
+    const ghostView = new PieceView(world.ground, world.terrain, true);
+    world.root.add(view.group, ghostView.group);
+    const here: Stay = {
+      world,
+      data,
+      view,
+      ghostView,
+      marks: new Marks(world.town.id),
+      // Si la huella urbana se retrasa más que las máscaras, el mapa oficial no la espera.
+      ura: loadUra(data.frame, Promise.race([data.footprint, data.masks.then(() => null)]), data.signal),
+      ways: null,
+      buildings: null,
+    };
+    stay = here;
+    hud.setCoastal(world.coastal);
+    hud.setOfficialMap(true);
+    hud.setUra(0);
+    changed();
+    setScenario(FIRST_SCENARIO);
+    hud.setStart(false);
+    hud.setPhase('prep');
+    setStep('frame');
+
+    // El mapa oficial se deja preparado; si no llega, sus botones desaparecen y el juego sigue.
+    here.ura.catch(() => {
+      if (stay === here) hud.setOfficialMap(false);
+    });
+    void data.masks.then((masks) => {
+      if (stay !== here) return;
+      const ways = world.addWaterways(masks);
+      here.ways = ways;
+      findSpots();
+      ways.falls.setFlow(riverFlow(0), null);
+      simulation.initTown(ways.terrain);
+      simulation.prepareBaseline(scenario);
+      hud.setStart(true);
+      hud.showTownCard(ways.challenge);
+      refreshShadows();
+      void data.footprint.then((town: Footprint | null) => {
+        if (!town || stay !== here) return;
+        here.buildings = createBuildings(world.ground, town, ways.river);
+        world.root.add(here.buildings.mesh);
+        makeRoom();
+        showBuildings();
+        refreshShadows();
+      });
+    });
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    simulation.setPaused(paused || document.hidden);
+    sound.setPaused(paused || document.hidden);
+  });
+
+  return {
+    isRaining: () => phase === 'rain',
+    enterTown,
+    leaveTown: () => {
+      simulation.leaveTown();
+      reset();
+      stay = null;
+    },
+    suspend: () => {
+      setTool(null);
+      select(null);
+      hideUra();
+      suspended = true;
+      hud.setPhase('loading');
+    },
+    resume: () => {
+      suspended = false;
+      hud.setPhase(phase);
+    },
+    update: (dt, now) => {
+      if (!stay) return false;
+      const { world, view, buildings } = stay;
+      let busy = phase === 'rain';
+      showBuildings();
+      if (canPlace() && tool && !hud.isDialogOpen()) {
+        const point = placement.stepSight(dt);
+        if (point) {
+          showGhost(point);
+          busy = true;
+        }
+      }
+      if (pulse) {
+        const age = (now - pulse.start) / 1000 / PULSE_SECONDS;
+        // Dos latidos suaves; al acabar, un dibujo normal lo deja todo como estaba.
+        const force = reducedMotion.matches ? 0.6 : Math.sin(2 * Math.PI * Math.max(0, age)) ** 2;
+        if (age < 1 && phase === 'rain') {
+          view.draw(pieces, null, now, { piece: pulse.piece, force });
+        } else {
+          view.draw(pieces, null, now);
+          pulse = null;
+        }
+        busy = true;
+      }
+      if (piecesDirty) {
+        piecesDirty = view.draw(pieces, selected, now);
+        refreshShadows();
+        busy = true;
+      }
+      if (phase === 'rain' && !paused) rain.update(dt);
+      if (buildings) busy = buildings.update(dt) || busy;
+      busy = world.flow?.fade(phase === 'prep', dt) || busy;
+      busy = world.sea?.update(dt) || busy;
+      return world.flood.update(dt) || busy;
+    },
+  };
+}

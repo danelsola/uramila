@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { OFF_TOWN, whyInvalid } from '../src/game/rules.ts';
+import { townCentre } from '../src/game/zones.ts';
+import { asphalted, coversTown } from '../src/overlays/masks.ts';
+import { riverCrossings } from '../src/sim/course.ts';
+import { Catalog } from '../src/town/catalog.ts';
+
+const n = 64;
+const sideM = 64 * 20;
+const cell = (x, y) => y * n + x;
+const mask = (is) => Uint8Array.from({ length: n * n }, (_, i) => (is(i % n, Math.floor(i / n)) ? 1 : 0));
+
+// --- Suelo permeable ---
+const urban = mask((x, y) => x >= 28 && x < 36 && y >= 28 && y < 36);
+const river = mask((x) => x === 32);
+const board = (soil) => ({
+  n, sideM, wide: true, urban, river, soil, streams: river, damMax: 100,
+  cells: new Float32Array(n * n).fill(10), relief: new Float32Array(n * n).fill(10), channel: river,
+});
+const at = (x, y, type = 'lurzorua') => ({ type, x: (x + 0.5) / n, y: (y + 0.5) / n, angle: 0, side: 1 });
+
+test('el suelo permeable va en el casco y a 60 m, no en el monte ni en el cauce', () => {
+  const on = board(asphalted(urban, river, n, sideM));
+  assert.equal(whyInvalid(on, at(30, 30), []), null);
+  assert.equal(whyInvalid(on, at(25, 30), []), null); // A 60 m de las casas.
+  assert.equal(whyInvalid(on, at(24, 30), []), OFF_TOWN);
+  assert.equal(whyInvalid(on, at(5, 5), []), OFF_TOWN);
+  assert.equal(whyInvalid(on, at(32, 30), []), OFF_TOWN); // Cauce.
+  assert.equal(whyInvalid(on, at(5, 5, 'basoa'), []), null); // Solo afecta a esta pieza.
+});
+
+test('sin máscara urbana no se bloquea', () => {
+  assert.equal(asphalted(new Uint8Array(n * n), river, n, sideM), null);
+  assert.equal(whyInvalid(board(null), at(5, 5), []), null);
+});
+
+// --- Casco propio y casco vecino ---
+test('la huella de un núcleo vecino no vale por la del pueblo', () => {
+  const alpha = (is) => ({ w: 300, h: 300, alpha: Uint8Array.from({ length: 9e4 }, (_, i) => (is(i % 300, Math.floor(i / 300)) ? 255 : 0)) });
+  const core = { x: 0.5, y: 0.5 };
+  const next = alpha((x, y) => x < 115 && y > 100 && y < 200);
+  assert.equal(coversTown(next, 3800, core), false);
+  assert.equal(coversTown(alpha((x, y) => Math.hypot(x - 150, y - 150) < 25), 3800, core), true);
+});
+
+test('el rótulo se queda junto al centro real aunque el vecino sea mayor', () => {
+  const both = mask((x, y) => (x < 14 && y > 20 && y < 44) || (x > 34 && x < 38 && y > 30 && y < 34));
+  const spot = townCentre(both, n, 3800, { x: 0.5, y: 0.5 });
+  assert.ok(Math.hypot(spot.x - 0.5, spot.y - 0.5) * 3800 <= 351);
+  assert.deepEqual(townCentre(new Uint8Array(n * n), n, 3800, { x: 0.4, y: 0.6 }), { x: 0.4, y: 0.6 });
+});
+
+// --- Sentido del río ---
+const flow = (height, extra = {}) =>
+  riverCrossings({
+    n, sideM: 3800, inlets: [], river: mask((x, y) => y === 32 || (x === 40 && y < 32)),
+    cells: Float32Array.from({ length: n * n }, (_, i) => height(i % n, Math.floor(i / n))),
+    named: [[0.1, 0.51], [0.5, 0.51], [0.9, 0.51]], ...extra,
+  });
+
+test('el río entra por el borde alto y sale por el bajo; el afluente no cuenta', () => {
+  const east = flow((x) => 100 - x);
+  assert.deepEqual(east.map(({ kind, x }) => [kind, x < 0.5]), [['in', true], ['out', false]]);
+  assert.ok(east.every(({ dx }) => dx > 0.9));
+  const west = flow((x) => x);
+  assert.deepEqual(west.map(({ kind, x }) => [kind, x < 0.5]), [['in', false], ['out', true]]);
+  assert.ok(west.every(({ dx }) => dx < -0.9));
+});
+
+test('en un llano sin datos de la red, o sin río con nombre, no hay flechas', () => {
+  assert.deepEqual(flow(() => 5), []);
+  assert.deepEqual(flow((x) => x, { named: [] }), []);
+});
+
+// --- Pueblo aleatorio y textos ---
+const { items } = JSON.parse(readFileSync(new URL('../public/data/municipios-euskadi.json', import.meta.url), 'utf8'));
+test('el sorteo recorre los 252 y nunca repite el actual', () => {
+  const catalog = new Catalog(items);
+  assert.equal(items.length, 252);
+  const seen = new Set(Array.from({ length: 251 }, (_, k) => catalog.random('tolosa', () => (k + 0.5) / 251).id));
+  assert.equal(seen.size, 251);
+  assert.ok(!seen.has('tolosa'));
+  assert.ok(!catalog.featured().some(({ id }) => id === 'donostia'));
+  assert.equal(new Catalog([items[0]]).random(items[0].id), undefined);
+});
+
+test('textos: sin erratas conocidas ni rayas, y «Zigilatutako zoruak» en segundo lugar', () => {
+  const raw = readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8');
+  assert.doesNotMatch(raw, /en\u00a0?euskera|[—–]|\bIA\b/);
+  const { eu, es } = JSON.parse(raw);
+  assert.equal(eu.fitxak.estekak[1].gaia, eu.jokoa.lurzorua);
+  assert.equal(es.fitxak.estekak[1].gaia, es.jokoa.lurzorua);
+  for (const { iturria } of es.fitxak.estekak) assert.match(iturria, / · en euskera$/);
+});

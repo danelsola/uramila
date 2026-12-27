@@ -1,0 +1,67 @@
+import { GRID } from '../sim/config.ts';
+
+/** Configuración común a todas las localidades. Lo propio de cada una está en `src/town/`. */
+
+/** Lado de la maqueta en unidades de escena. */
+export const MODEL_SIZE = 10;
+/** Cota de escena de la base del bloque. */
+export const BASE_Y = -0.85;
+
+export const TILE_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+export const ZOOM = { desktop: 14, light: 13 } as const;
+
+/** Colores oficiales de la capa: T=10, T=100 y T=500. Los cauces van dibujados encima. */
+export const URA_LEVELS = ['#FF5500', '#FFAA00', '#0070FF'] as const;
+export const URA_RIVER = '#005CE6';
+export const URA_OPACITY = 0.78;
+export const URBAN_STRENGTH = 0.24;
+export const STREETS_OPACITY = 0.24;
+export const RIVERS_OPACITY = 0.55;
+/** Opacidad del agua simulada mientras se ve el mapa oficial. */
+export const SIMULATED_WATER_UNDER_MAP = 0.22;
+
+export const COLORS = {
+  studio: '#F4EDE0',
+  woodTop: '#8B5A2B',
+  woodBottom: '#7A4E27',
+  seaShore: '#5FC3C0',
+  seaMiddle: '#1F4E79',
+  seaDeep: '#173A5E',
+  urban: '#A68B6B',
+  streets: '#A68B6B',
+  river: '#4FA3C7',
+  wall: '#EFE6D5',
+  roof: '#C99573',
+  /** Edificios a los que llega el agua. */
+  floodedWall: '#B83232',
+  floodedRoof: '#D63B3B',
+  /** Realce de los edificios salvados: de verde a dorado. */
+  savedStart: '#45CF74',
+  savedEnd: '#FFD35C',
+  label: '#3D352B',
+  riverLabel: '#1F6F93',
+  halo: '#FFF8EA',
+} as const;
+
+/** Perfil de calidad: móvil (táctil, pantalla estrecha o gama baja) o PC. */
+const { deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number };
+const isMobile =
+  matchMedia('(pointer:coarse)').matches ||
+  innerWidth < 768 ||
+  navigator.hardwareConcurrency <= 2 ||
+  deviceMemory <= 2;
+/** Escritorio: pantalla ancha que no es táctil (un móvil girado puede superar los 900 px). */
+export const isDesktopView = (width: number): boolean => !isMobile && width >= 900;
+export const QUALITY = isMobile
+  ? { segments: GRID.mobile.size, dtSim: GRID.mobile.dtSim, maxPixelRatio: 1.5, shadowMap: 1024, raindrops: 600 }
+  : { segments: GRID.desktop.size, dtSim: GRID.desktop.dtSim, maxPixelRatio: 2, shadowMap: 2048, raindrops: 1500 };
+
+export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** Zoom de teselas: el ligero en móvil, con ahorro de datos o con red lenta. */
+export function pickZoom(): number {
+  const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+    .connection;
+  const slow = net?.saveData === true || ['slow-2g', '2g', '3g'].includes(net?.effectiveType ?? '');
+  return isMobile || slow ? ZOOM.light : ZOOM.desktop;
+}
