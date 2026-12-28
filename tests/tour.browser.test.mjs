@@ -73,6 +73,7 @@ after(async () => {
 const SETTLED_MS = 800;
 const PC = { viewport: { width: 1440, height: 900 } };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+const SIDEWAYS = { ...PHONE, viewport: { width: 844, height: 390 } };
 
 async function visit(options = PC, query = '') {
   const context = await browser.newContext(options);
@@ -91,7 +92,7 @@ async function visit(options = PC, query = '') {
   return { context, page, errors, loaded };
 }
 
-/** Espera al paso y comprueba la frase, el halo, el aviso para lectores de pantalla y que la pastilla no tapa nada. */
+/** Espera al paso y comprueba la frase, el halo entero, el aviso para lectores de pantalla y que la pastilla no tapa nada. */
 async function step(page, n, halo) {
   await page.waitForSelector(`#app[data-tour="${n}"]`, { state: 'attached' });
   await page.waitForSelector('#tour', { state: 'visible' });
@@ -105,7 +106,18 @@ async function step(page, n, halo) {
         const { left, right, top, bottom } = box(element);
         return left < pill.right && right > pill.left && top < pill.bottom && bottom > pill.top;
       });
+    const target = [...document.querySelectorAll('[data-halo]')].find(seen);
+    // Quien recorta lo que sobresale tiene que dejar sitio al anillo.
+    const cut = [];
+    for (let around = target?.parentElement; around; around = around.parentElement) {
+      if (getComputedStyle(around).overflow === 'visible') continue;
+      const edge = parseFloat(getComputedStyle(target).getPropertyValue('--edge'));
+      const [ring, frame] = [box(target), box(around)];
+      const room = Math.min(ring.left - frame.left, ring.top - frame.top, frame.right - ring.right, frame.bottom - ring.bottom);
+      if (!(room >= edge)) cut.push(around.id || around.className);
+    }
     return {
+      cut,
       text: document.querySelector('#tour-text').textContent,
       live: document.querySelector('#tour-live').textContent,
       polite: document.querySelector('#tour-live').getAttribute('aria-live'),
@@ -117,11 +129,19 @@ async function step(page, n, halo) {
   assert.equal(got.live, got.text);
   assert.equal(got.polite, 'polite');
   assert.deepEqual(got.halo, halo ? [halo] : []);
+  assert.deepEqual(got.cut, []);
   assert.deepEqual(got.covered, []);
   assert.ok(got.inside);
   return got.text;
 }
 
+/** El pictograma de los dos dedos: si se ve, su animación y si deja pasar los toques. */
+const fingers = (page) =>
+  page.evaluate(() => {
+    const picture = document.querySelector('.two-fingers');
+    const { animationName } = getComputedStyle(picture.querySelector('.fingers'));
+    return picture.checkVisibility() && { animationName, pointerEvents: getComputedStyle(picture).pointerEvents };
+  });
 const flag = (page) => page.evaluate(() => localStorage.getItem('ibaiari-gida'));
 /** ¿Se ve la pista de los gestos táctiles? */
 const hinted = (page) => page.evaluate(() => document.querySelector('#gestures').classList.contains('show'));
@@ -148,6 +168,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await page.waitForFunction(() => new URLSearchParams(location.search).has('herria'));
     await loaded();
     assert.equal(await step(page, 2, null), 'Arrastra la maqueta para girarla y usa la rueda para hacer zoom.');
+    assert.equal(await fingers(page), false);
     assert.equal(await page.textContent('#tour-next'), 'Seguir');
     // Un clic sin arrastrar no es explorar; y mientras se arrastra no se corta el gesto.
     await tapModel(page);
@@ -191,17 +212,20 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await context.close();
   });
 
-  test('los siete pasos en móvil: la guía enseña los gestos y la pista ya no sale', async (t) => {
+  for (const [held, phone] of [['vertical', PHONE], ['apaisado', SIDEWAYS]]) test(`los siete pasos en móvil ${held}: la guía enseña los gestos y la pista ya no sale`, async (t) => {
     if (missing) return t.skip(missing);
-    const { context, page, errors } = await visit(PHONE);
+    const { context, page, errors } = await visit(phone);
     const gestures = () => hinted(page);
     await page.click('#play');
     await step(page, 1, 'town-pill');
+    assert.equal(await fingers(page), false);
     await page.click('#town-pill');
     await page.locator('#towns').press('Escape'); // Se queda con el pueblo inicial.
-    assert.match(await step(page, 2, null), /^Mugitu maketa hatz batekin/);
+    assert.match(await step(page, 2, null), /2 hatz batera alboetara: biratu/);
+    assert.deepEqual(await fingers(page), { animationName: 'two-fingers', pointerEvents: 'none' });
     await page.tap('#compass');
     await step(page, 3, 'guided-next');
+    assert.equal(await fingers(page), false);
     await page.click('#guided-next');
     await step(page, 4, 'basoa');
     await page.click('.bar [data-piece="basoa"]');
@@ -260,7 +284,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     assert.equal(await focused(), 'town-pill');
     const halo = await page.evaluate(() => {
       const { animationName, boxShadow } = getComputedStyle(document.querySelector('[data-halo]'));
-      return { animationName, ring: boxShadow.includes('5px') };
+      return { animationName, ring: boxShadow.includes('rgb(224, 90, 0) 0px 0px 0px 6px') };
     });
     assert.deepEqual(halo, { animationName: 'none', ring: true });
     await page.keyboard.press('Enter');
@@ -317,13 +341,14 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
   test('en móvil, saltar la guía antes del paso 2 deja la pista de los gestos; en el 2, no', async (t) => {
     if (missing) return t.skip(missing);
     for (const at of [1, 2]) {
-      const { context, page } = await visit(PHONE);
+      const { context, page } = await visit({ ...PHONE, reducedMotion: 'reduce' });
       await page.click('#play');
       await step(page, 1, 'town-pill');
       if (at === 2) {
         await page.click('#town-pill');
         await page.locator('#towns').press('Escape');
         await step(page, 2, null);
+        assert.equal((await fingers(page)).animationName, 'none'); // Quieto, pero a la vista.
       }
       await page.click('#tour-skip');
       await free(page);

@@ -1209,7 +1209,7 @@ dialog .credit {
   padding: 2px 6px 2px 18px;
   border-radius: 26px;
   background: #fffcf5;
-  box-shadow: 0 0 0 1.5px var(--halo), var(--shadow);
+  box-shadow: 0 0 0 1.5px #2f8fbf, var(--shadow);
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.3;
@@ -1249,30 +1249,114 @@ dialog .credit {
   font-size: 0.875rem;
 }
 
-.tour,
-[data-halo] {
-  --halo: #2f8fbf;
+/* Paso 2 en pantallas táctiles: para girar, los dos dedos van juntos a un lado, no en círculo. */
+.two-fingers {
+  display: none;
+  flex: none;
+  pointer-events: none;
 }
 
+.two-fingers .sideways {
+  fill: none;
+  stroke: #2f8fbf;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.two-fingers rect {
+  fill: var(--accent);
+}
+
+.two-fingers .fingers path {
+  fill: #dcebf3;
+}
+
+@media (pointer: coarse) {
+  #app[data-tour='2'] .two-fingers {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .two-fingers .fingers {
+    animation: two-fingers 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes two-fingers {
+  from,
+  8%,
+  92%,
+  to {
+    transform: translateX(-15px);
+  }
+
+  46%,
+  56% {
+    transform: translateX(15px);
+  }
+}
+
+/*
+ * El halo: un anillo naranja de 4 px, separado del botón por uno claro para que destaque igual sobre crema que sobre azul,
+ * y una onda ámbar que sale de él hasta `--reach`.
+ */
 #app [data-halo] {
-  box-shadow: 0 0 0 2px #fffcf5, 0 0 0 5px var(--halo);
+  --ring: 0 0 0 2px #fffcf5, 0 0 0 6px #e05a00;
+  --edge: 6px;
+  --reach: 24px;
+  box-shadow: var(--ring);
+}
+
+/* Entre las piezas solo hay 2 px: el anillo va a caballo del borde y no pisa la de al lado. */
+#app .pieces [data-halo] {
+  --ring: inset 0 0 0 2px #e05a00, 0 0 0 2px #e05a00;
+  --edge: 2px;
+  --reach: 18px;
+}
+
+/* La tarjeta final recorta lo que sobresale. */
+#app #views[data-halo] {
+  --reach: 16px;
+}
+
+/* Con el teclado, el anillo del foco va por fuera y se ven los dos. */
+#app [data-halo]:not([data-piece]):focus-visible {
+  outline-offset: 5px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   #app [data-halo] {
-    animation: halo 1.8s ease-out infinite;
+    animation: halo 1.3s ease-out infinite;
   }
 }
 
 @keyframes halo {
   from {
-    box-shadow: 0 0 0 2px #fffcf5, 0 0 0 5px var(--halo), 0 0 0 5px rgb(47 143 191 / 0.55);
+    box-shadow: var(--ring), 0 0 0 var(--edge) rgb(255 140 0 / 0.9);
   }
 
-  70%,
+  80%,
   to {
-    box-shadow: 0 0 0 2px #fffcf5, 0 0 0 5px var(--halo), 0 0 0 17px rgb(47 143 191 / 0);
+    box-shadow: var(--ring), 0 0 0 var(--reach) rgb(255 140 0 / 0);
   }
+}
+
+/* La onda pasa por debajo de los botones y textos vecinos. */
+.touring :is(.gate, .guided, .bar, .result) {
+  isolation: isolate;
+}
+
+.touring :is(.gate, .guided, .bar, .result) > [data-halo] {
+  position: relative;
+  z-index: -1;
+}
+
+/* Sin peso de más: en el móvil manda la posición que ya tiene la marca. */
+:where(.touring) .brand {
+  position: relative;
+  z-index: 1;
 }
 
 /* Nada habla a la vez que la guía, y ella calla con una ventana o el mapa oficial abiertos. */
@@ -3745,8 +3829,13 @@ dialog .credit {
   /* Sin «Saltatu → Piezak jarri» al lado, el botón ocupa la fila. */
   .touring #guided-next {
     grid-column: 1 / -1;
-    /* El halo no roza el aviso oficial. */
-    margin: 5px 4px 3px;
+    /* Sitio para el halo: ni roza el aviso oficial ni lo recorta la tarjeta. */
+    margin: 10px 10px 9px;
+    --reach: 14px;
+  }
+
+  #app[data-tour='2'] .tour {
+    gap: 10px;
   }
 }
 
@@ -3754,6 +3843,36 @@ dialog .credit {
   .tour {
     width: 100%;
     justify-content: space-between;
+  }
+
+  /* Paso 2 con los dedos: el pictograma a la izquierda, y los botones debajo de la frase. */
+  @media (pointer: coarse) {
+    #app[data-tour='2'] .tour {
+      display: grid;
+      grid-template: 'fingers text text' auto 'fingers next skip' auto / auto 1fr auto;
+      gap: 0 12px;
+      padding: 6px 8px 6px 16px;
+    }
+
+    #app[data-tour='2'] .two-fingers {
+      grid-area: fingers;
+      align-self: center;
+      width: 96px;
+      height: 64px;
+    }
+
+    #app[data-tour='2'] #tour-text {
+      grid-area: text;
+    }
+
+    #app[data-tour='2'] #tour-next {
+      grid-area: next;
+      justify-self: end;
+    }
+
+    #app[data-tour='2'] #tour-skip {
+      grid-area: skip;
+    }
   }
 
   /* Arriba ocupa el sitio de la marca, y la brújula baja. */
@@ -3806,7 +3925,7 @@ dialog .credit {
 
   /* Más ancha y más baja: tapa menos maqueta. */
   #app[data-tour='2'] .tour {
-    max-width: 600px;
+    max-width: 680px;
   }
 
   #app[data-tour='5'] .tour {

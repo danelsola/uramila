@@ -48,7 +48,7 @@ test('textos de la guía: los acordados, sin rayas ni emojis', () => {
   assert.deepEqual(Object.values(eu.gida.urratsak).map(plain), [
     'Hasteko, sakatu hemen herria aukeratzeko (bilatu zurea, aukeratu bat edo probatu ausazkoa).',
     'Arrastatu maketa biratzeko eta erabili gurpila zooma egiteko.',
-    'Mugitu maketa hatz batekin eta egin zoom edo biratu bi hatzekin (iparrorratzak 90° biratzen du).',
+    '1 hatz: mugitu · 2 hatz batera alboetara: biratu · pintza: zooma (iparrorratzak 90°).',
     'Begiratu non gainezkatzen duen ibaiak (% 10, % 1, % 0,2); sakatu "Piezak jarri" hasteko.',
     'Aukeratu pieza bat, adibidez ibaiertzeko basoa.',
     'Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).',
@@ -58,7 +58,7 @@ test('textos de la guía: los acordados, sin rayas ni emojis', () => {
   assert.deepEqual(Object.values(es.gida.urratsak).map(plain), [
     'Para empezar, pulsa aquí para elegir pueblo (busca el tuyo, elige un ejemplo o prueba uno aleatorio).',
     'Arrastra la maqueta para girarla y usa la rueda para hacer zoom.',
-    'Mueve la maqueta con un dedo y haz zoom o gira con dos dedos (la brújula gira 90°).',
+    '1 dedo: mover · 2 dedos juntos a los lados: girar · pellizco: zoom (la brújula gira 90°).',
     'Mira dónde desborda el río (10 %, 1 %, 0,2 %); pulsa "Colocar piezas" para empezar.',
     'Elige una pieza, por ejemplo el bosque de ribera.',
     'Toca junto al río para colocarla (puedes poner hasta 6).',

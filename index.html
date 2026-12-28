@@ -146,6 +146,15 @@
       <footer class="hud-bottom">
         <!-- Primera partida guiada: una frase por paso; el halo va en el control que toca. La lleva src/ui/tour.ts. -->
         <div id="tour" class="tour" role="group" tabindex="-1" data-i18n-aria="gida.izena" hidden>
+          <!-- Paso 2, solo en pantallas táctiles: dos dedos juntos que van de lado a lado, para girar. Lo enseña el CSS. -->
+          <svg class="two-fingers" viewBox="0 0 72 48" width="72" height="48" aria-hidden="true">
+            <path class="sideways" d="M8 41h56M13.5 35.5L8 41l5.5 5.5M58.5 35.5L64 41l-5.5 5.5" />
+            <g class="fingers">
+              <rect x="22" y="5" width="13" height="26" rx="6.5" />
+              <rect x="37" y="2" width="13" height="29" rx="6.5" />
+              <path d="M25 11.5a3.5 3.5 0 017 0V14a3.5 2.5 0 01-7 0zM40 8.5a3.5 3.5 0 017 0V11a3.5 2.5 0 01-7 0z" />
+            </g>
+          </svg>
           <p id="tour-text"></p>
           <button type="button" id="tour-next" data-i18n="gida.jarraitu" hidden></button>
           <button type="button" id="tour-skip" class="link-button" data-i18n="gida.saltatu"></button>

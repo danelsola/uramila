@@ -25,7 +25,7 @@
       "urratsak": {
         "u1": "Hasteko, sakatu hemen herria aukeratzeko (bilatu zurea, aukeratu bat edo probatu ausazkoa).",
         "u2": "Arrastatu maketa biratzeko eta erabili gurpila zooma egiteko.",
-        "u2ukimena": "Mugitu maketa hatz batekin eta egin zoom edo biratu bi hatzekin (iparrorratzak 90° biratzen du).",
+        "u2ukimena": "1 hatz: mugitu · 2 hatz batera alboetara: biratu · pintza: zooma (iparrorratzak 90°).",
         "u3": "Begiratu non gainezkatzen duen ibaiak (% 10, % 1, % 0,2); sakatu \"Piezak jarri\" hasteko.",
         "u4": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
         "u5": "Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).",
@@ -537,7 +537,7 @@
       "urratsak": {
         "u1": "Para empezar, pulsa aquí para elegir pueblo (busca el tuyo, elige un ejemplo o prueba uno aleatorio).",
         "u2": "Arrastra la maqueta para girarla y usa la rueda para hacer zoom.",
-        "u2ukimena": "Mueve la maqueta con un dedo y haz zoom o gira con dos dedos (la brújula gira 90°).",
+        "u2ukimena": "1 dedo: mover · 2 dedos juntos a los lados: girar · pellizco: zoom (la brújula gira 90°).",
         "u3": "Mira dónde desborda el río (10 %, 1 %, 0,2 %); pulsa \"Colocar piezas\" para empezar.",
         "u4": "Elige una pieza, por ejemplo el bosque de ribera.",
         "u5": "Toca junto al río para colocarla (puedes poner hasta 6).",
