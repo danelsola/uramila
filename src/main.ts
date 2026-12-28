@@ -84,10 +84,6 @@ function start(stage: Stage, catalog: Catalog): void {
     if (welcome()) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DISSOLVE_MS, easing: 'ease-out' });
   });
 
-  titleScreen.onToggle((open) => {
-    if (open) game.dropTrace();
-  });
-
   let last = performance.now();
   let lastDrawn = 0;
   let wasBusy = false;

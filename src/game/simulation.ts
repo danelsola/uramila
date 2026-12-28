@@ -102,15 +102,14 @@ export class Simulation {
     this.send({ type: 'baseline', key, scenario });
   }
 
-  /** `quiet`: el primer aviso de la tormenta deja tiempo para leer el que ya hay. */
-  start(scenario: Scenario, pieces: readonly Piece[], quiet = false): void {
+  start(scenario: Scenario, pieces: readonly Piece[]): void {
     this.unaided = pieces.length === 0 ? scenarioKey(scenario) : null;
     if (this.unaided) {
       // La propia partida dará el resultado sin piezas: no hace falta calcularlo dos veces.
       this.send({ type: 'dropBaseline' });
       this.running = null;
     }
-    this.send({ type: 'start', scenario, pieces: pieces.map(plain), quiet });
+    this.send({ type: 'start', scenario, pieces: pieces.map(plain) });
   }
 
   /** Añade una pieza a la tormenta en curso. */

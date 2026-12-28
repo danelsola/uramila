@@ -35,13 +35,15 @@ const INK = [90, 90, 90, 255];
 const inTown = (x, y) => Math.hypot(x - 0.5, y - 0.5) < 0.12;
 /** Terreno a 30 m: 32768 + 30 en formato Terrarium. */
 const TILE = png(512, () => [128, 30, 0, 255]);
+/** Lo mismo, con una franja de mar en cada tesela. */
+const COAST = png(512, (x) => [128, x < 0.3 ? 0 : 30, 0, 255]);
 const RIVER = png(256, (_, y) => (Math.abs(y - 0.42) < 0.008 ? [0, 92, 230, 255] : CLEAR));
 const TOWN = png(256, (x, y) => (inTown(x, y) ? INK : CLEAR));
 const FLOOD = png(256, (_, y) => (Math.abs(y - 0.42) < 0.04 ? [255, 85, 0, 255] : CLEAR));
 const NOTHING = png(256, () => CLEAR);
 
-const layer = (url, flooded) => {
-  if (url.includes('mapterhorn')) return TILE;
+const layer = (url, flooded, coast) => {
+  if (url.includes('mapterhorn')) return coast ? COAST : TILE;
   if (url.includes('inundabilidad')) return flooded ? FLOOD : NOTHING;
   if (url.includes('LAYERS=has_rios')) return RIVER;
   if (url.includes('EDI_') || url.includes('RED_TRANS')) return TOWN;
@@ -64,10 +66,10 @@ export async function launch() {
   return {
     /**
      * `flooded: false`: el mapa oficial no señala nada, como en Elgeta. `script` se ejecuta antes que la página. `late`: lo que
-     * tarda en llegar una capa, como `{ layer: 'RED_TRANS', ms: 1500 }`.
+     * tarda en llegar una capa, como `{ layer: 'RED_TRANS', ms: 1500 }`. `coast`: con mar.
      */
-    visit: (options = PC, query = '', flooded = true, script = null, late = null) =>
-      visit(browser, dev, options, query, flooded, script, late),
+    visit: (options = PC, query = '', flooded = true, script = null, late = null, coast = false) =>
+      visit(browser, dev, options, query, flooded, script, late, coast),
     close: async () => {
       await browser.close();
       await dev.close();
@@ -75,7 +77,7 @@ export async function launch() {
   };
 }
 
-async function visit(browser, dev, options, query, flooded, script, late) {
+async function visit(browser, dev, options, query, flooded, script, late, coast) {
   const context = await browser.newContext(options);
   // Con la malla ligera la tormenta se calcula en una fracción del tiempo; la guía es la misma.
   await context.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 }));
@@ -85,7 +87,7 @@ async function visit(browser, dev, options, query, flooded, script, late) {
     if (late && url.includes(late.layer)) await new Promise((resolve) => setTimeout(resolve, late.ms));
     // La página puede haberse cerrado mientras tanto.
     await route
-      .fulfill({ body: layer(url, flooded), contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } })
+      .fulfill({ body: layer(url, flooded, coast), contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } })
       .catch(() => {});
   });
   const page = await context.newPage();

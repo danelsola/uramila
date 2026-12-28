@@ -1,5 +1,6 @@
-/** La huella del agua de hoy: hasta dónde llegó en Gaur, para verla en 2100 con las mismas piezas y la misma lluvia. Sin dependencias del navegador. */
-import type { Scenario } from '../sim/config';
+/** Cómo quedó hoy el pueblo: la partida de Gaur, para compararla en 2100 con las mismas piezas y la misma lluvia. Sin dependencias del navegador. */
+import { AFFECTED_DEPTH, type Scenario } from '../sim/config.ts';
+import type { Water } from '../sim/wire';
 
 interface Placed {
   type: string;
@@ -8,20 +9,26 @@ interface Placed {
   turn: number;
 }
 
+/** El resultado de Gaur: hasta dónde llegó el agua y qué parte del casco inundó, o null sin mapa urbano. */
+export interface Reference {
+  peak: Water;
+  percent: number | null;
+}
+
 const sameAs = (pieces: readonly Placed[]): string => JSON.stringify(pieces.map(({ type, x, y, turn }) => [type, x, y, turn]));
 
 export class Today {
-  private kept: { depths: Uint16Array; pieces: string; told: boolean } | null = null;
+  private kept: (Reference & { pieces: string }) | null = null;
 
-  /** Al acabar una partida: la de Gaur con piezas deja su huella. La de otra época no toca la que hubiera. */
-  keep({ epoch }: Scenario, pieces: readonly Placed[], depths: Uint16Array): void {
+  /** Al acabar una partida: la de Gaur con piezas queda de referencia. La de otra época no toca la que hubiera. */
+  keep({ epoch }: Scenario, pieces: readonly Placed[], { peak, percent }: Reference): void {
     if (epoch !== 'gaur') return;
-    this.kept = pieces.length > 0 ? { depths, pieces: sameAs(pieces), told: false } : null;
+    this.kept = pieces.length > 0 ? { peak, percent, pieces: sameAs(pieces) } : null;
   }
 
-  /** Calados máximos de hoy, en milímetros, si toca compararlos con los del escenario que se juega. */
-  seenFrom({ epoch }: Scenario): Uint16Array | null {
-    return epoch === 'e2100' ? (this.kept?.depths ?? null) : null;
+  /** El resultado de hoy, si toca compararlo con el del escenario que se juega. */
+  seenFrom({ epoch }: Scenario): Reference | null {
+    return epoch === 'e2100' ? this.kept : null;
   }
 
   /** Con otra lluvia, o al volver a Gaur, ya no hay nada que comparar. */
@@ -37,10 +44,10 @@ export class Today {
   forget(): void {
     this.kept = null;
   }
+}
 
-  /** ¿Hay que explicar la línea? Una sola vez por huella. */
-  tell(): boolean {
-    if (!this.kept || this.kept.told) return false;
-    return (this.kept.told = true);
-  }
+/** Celdas que el agua gana de un resultado a otro: 1 donde solo el segundo llega a los 15 cm con los que cuenta un área inundada. */
+export function gainedCells(before: Uint16Array, after: Uint16Array): Uint8Array {
+  const least = AFFECTED_DEPTH * 1000;
+  return Uint8Array.from(after, (depth, cell) => (depth >= least && before[cell] < least ? 1 : 0));
 }

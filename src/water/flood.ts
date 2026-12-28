@@ -16,11 +16,9 @@ import { FASTEST, noWater, STILL, type Water } from '../sim/wire';
 import { toScene, type GroundSurface } from '../terrain/ground';
 import { BLEND_GLSL } from '../terrain/materials';
 import { waterMood } from './mood';
-import type { Outline } from './outline';
 import { FOAM, WATER } from './palette';
 import { RIPPLE_GLSL, waterClock } from './sea';
 import { createStreaks } from './streaks';
-import { createTrace } from './trace';
 
 /** Milímetros a metros en coma flotante de 16 bits, que la GPU sí sabe interpolar. */
 const TO_HALF = Uint16Array.from({ length: 65536 }, (_, mm) => DataUtils.toHalfFloat(mm / 1000));
@@ -29,6 +27,8 @@ const TO_HALF = Uint16Array.from({ length: 65536 }, (_, mm) => DataUtils.toHalfF
 const RUSH = { from: 0.45, to: 2.4, perMetre: 0.16 };
 /** Al acabar la tormenta los trazos se quedan, más tenues: enseñan por dónde venía la crecida. */
 const RESTING = 0.6;
+/** Lo que tarda en apagarse el azul de las áreas ganadas, en segundos. */
+const GAINED_FADE = 0.4;
 
 export interface Flood {
   mesh: Mesh;
@@ -39,10 +39,10 @@ export interface Flood {
   /** Piezas que aclaran el agua o la hacen romper. */
   setPieces: (pieces: readonly Piece[]) => void;
   setOpacity: (value: number, now?: boolean) => void;
-  /** Línea hasta donde llegó antes el agua; null la borra. */
-  setTrace: (outline: Outline | null) => void;
-  /** Esconde la línea o la vuelve a enseñar, al instante. */
-  showTrace: (shown: boolean) => void;
+  /** Celdas que el agua gana respecto a otra crecida, con un 1. No se ven hasta que se encienden. */
+  setGained: (cells: Uint8Array) => void;
+  /** Las enciende al instante en azul intenso y, pasados esos segundos, se apagan poco a poco; con 0, en el acto y sin fundido. */
+  lightGained: (seconds: number) => void;
   /** Con la tormenta en marcha los trazos se ven enteros; con `paused`, se paran. */
   setFlowing: (storm: boolean, paused: boolean) => void;
   update: (dt: number) => boolean;
@@ -67,6 +67,13 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
   const currentMap = pairs(now.current, n);
   const mood = new Uint8Array(n * n * 2);
   const moodMap = pairs(mood, n);
+  const gained = new Uint8Array(n * n);
+  const gainedMap = new DataTexture(gained, n, n, RedFormat);
+  gainedMap.minFilter = gainedMap.magFilter = LinearFilter;
+  gainedMap.needsUpdate = true;
+  /** Fuerza del azul de las áreas ganadas, de 0 a 1, y segundos que le quedan antes de apagarse. */
+  const light = { value: 0 };
+  let lit = 0;
   const opacity = { value: 0 };
   const streakOpacity = { value: 0 };
   /** Sin mar, nada queda por debajo de este nivel. */
@@ -86,6 +93,8 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       uDepth: { value: texture },
       uCurrent: { value: currentMap },
       uMood: { value: moodMap },
+      uGained: { value: gainedMap },
+      uLight: light,
       uOpacity: opacity,
       uSeaY: seaY,
       uTime: waterClock,
@@ -94,6 +103,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       uRiver: { value: new Color(WATER.river) },
       uClear: { value: new Color(WATER.clear) },
       uSwift: { value: new Color(WATER.swift) },
+      uElectric: { value: new Color(WATER.gained) },
       uFoam: { value: new Color(FOAM) },
       uDeep: { value: new Color(WATER.deep) },
     });
@@ -116,9 +126,9 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D uDepth, uCurrent, uMood;
-        uniform float uOpacity, uTime;
-        uniform vec3 uCyan, uRiver, uDeep, uClear, uSwift, uFoam;
+        uniform sampler2D uDepth, uCurrent, uMood, uGained;
+        uniform float uOpacity, uTime, uLight;
+        uniform vec3 uCyan, uRiver, uDeep, uClear, uSwift, uFoam, uElectric;
         varying vec2 vMapPos;
         ${BLEND_GLSL}
         ${RIPPLE_GLSL}
@@ -151,7 +161,17 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
           foam = lather * smoothstep(0.1, 0.42, grain);
         }
         diffuseColor.rgb = blendLayer(water, uFoam, 0.85 * foam);
-        diffuseColor.a = uOpacity * max(mix(0.4 + 0.2 * rush, 0.93 - 0.13 * mood.r, smoothstep(0.025, 0.5, depth)), 0.8 * foam);`,
+        diffuseColor.a = uOpacity * max(mix(0.4 + 0.2 * rush, 0.93 - 0.13 * mood.r, smoothstep(0.025, 0.5, depth)), 0.8 * foam);
+        // Lo que el agua gana respecto a hoy: un solo azul, liso y sin espuma.
+        float gained = uLight * smoothstep(0.3, 0.6, texture2D(uGained, mapAt).r);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uElectric * 0.45, gained);
+        diffuseColor.a = mix(diffuseColor.a, uOpacity * 0.96, gained);`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        // El color sale casi todo de luz propia: igual de azul en sombra que al sol, sin que la luz cálida lo vuelva violeta.
+        totalEmissiveRadiance += uElectric * 0.75 * gained;`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -164,7 +184,10 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
   };
 
   const mesh = new Mesh(terrain, material);
-  mesh.userData.textures = [texture, currentMap, moodMap];
+  mesh.name = 'uholdea';
+  // Lo encendidas que están las áreas ganadas: lo miran las pruebas.
+  mesh.userData.light = light;
+  mesh.userData.textures = [texture, currentMap, moodMap, gainedMap];
   mesh.receiveShadow = true;
   mesh.renderOrder = 2;
   mesh.visible = false;
@@ -180,8 +203,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
     out[at + 2] = toScene(y);
   };
   const streaks = createStreaks(n, QUALITY.streaks, streakOpacity, place);
-  const trace = createTrace(terrain, { depth: texture, seaY, yPerMetre, opacity });
-  mesh.add(streaks.mesh, trace.mesh);
+  mesh.add(streaks.mesh);
   streaks.feed(now, mood, true);
   let strength = 1;
   let stopped = false;
@@ -216,12 +238,18 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       mood.set(waterMood(pieces, ground.grid));
       moodMap.needsUpdate = true;
     },
+    setGained: (cells) => {
+      cells.forEach((is, cell) => (gained[cell] = is * 255));
+      gainedMap.needsUpdate = true;
+    },
+    lightGained: (seconds) => {
+      lit = seconds;
+      light.value = seconds > 0 ? 1 : 0;
+    },
     setFlowing: (storm, paused) => {
       strength = storm ? 1 : RESTING;
       stopped = paused;
     },
-    setTrace: trace.set,
-    showTrace: trace.show,
     setOpacity: (value, now = false) => {
       target = value;
       if (now) opacity.value = value;
@@ -229,13 +257,18 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
     },
     update: (dt) => {
       if (sea) seaY.value = sea.position.y;
-      let busy = trace.update(dt);
+      let busy = false;
       if (from && to) {
         progress = Math.min(1, progress + dt / 1.2);
         blend(from.depths, to.depths, now.depths);
         blend(from.current, to.current, now.current);
         upload();
         if (progress === 1) from = to = null;
+        busy = true;
+      }
+      if (light.value > 0) {
+        if (lit > 0) lit -= dt;
+        else light.value = Math.max(0, light.value - dt / GAINED_FADE);
         busy = true;
       }
       if (opacity.value !== target) {

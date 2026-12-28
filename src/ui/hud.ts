@@ -21,6 +21,7 @@ import type { Tour } from './tour';
 import {
   articles,
   currentLang,
+  decimal,
   fill,
   floodText,
   onLangChange,
@@ -46,6 +47,8 @@ const press = (button: Element, on: boolean): void => button.setAttribute('aria-
 export type Phase = 'loading' | 'prep' | 'rain' | 'result';
 /** Pasos antes de la lluvia: encuadre y escenario, riesgos de URA, y piezas. */
 export type PrepStep = 'frame' | 'risk' | 'place';
+/** Lo que enseña la maqueta al acabar: la partida, la misma tormenta sin piezas o, si se compara con 2100, el resultado de hoy. */
+export type View = 'with' | 'without' | 'today';
 
 export interface Outcome {
   /** Porcentaje afectado; null si falta la capa del casco. */
@@ -70,6 +73,8 @@ export interface Outcome {
   effect: Aftereffect | null;
   /** Se ofrece probar las mismas piezas en 2100. */
   to2100: boolean;
+  /** En 2100, el resultado de Gaur con las mismas piezas y la misma lluvia; null si no hay con qué comparar. */
+  today: { percent: number | null } | null;
   /** Recurso de «Gehiago jakin» ligado a la partida. */
   resource: ResourceId;
 }
@@ -97,7 +102,7 @@ export interface HudHandlers {
   onTo2100: () => void;
   onPause: () => void;
   /** `peeking`: mientras se mantiene pulsado «sin piezas»; tiene que verse al instante. */
-  onView: (withPieces: boolean, peeking?: boolean) => void;
+  onView: (view: View, peeking?: boolean) => void;
   /** Pide el mapa oficial hasta un escalón, de 1 a 3; 0 lo cierra. */
   onUra: (steps: number) => void;
   /** Termina la entrada guiada y pasa a colocar piezas. */
@@ -135,7 +140,7 @@ export interface Hud {
   /** Ofrece la última pieza durante la lluvia. */
   setLive: (live: boolean) => void;
   setPaused: (paused: boolean) => void;
-  setView: (withPieces: boolean) => void;
+  setView: (view: View) => void;
   setRemovable: (removable: boolean) => void;
   /** Muestra el botón de giro. */
   setTurnable: (turnable: boolean) => void;
@@ -144,8 +149,8 @@ export interface Hud {
   setProgress: (fraction: number) => void;
   /** Crónica: una línea que aparece arriba unos segundos. */
   showStormEvent: (event: StormEvent) => void;
-  /** En el mismo aviso, qué es la línea que enseña hasta dónde llegó hoy el agua. */
-  explainTrace: () => void;
+  /** En el mismo aviso, qué época enseña la maqueta mientras parpadea; null lo quita. */
+  showBlink: (epoch: Epoch | null) => void;
   showOutcome: (outcome: Outcome) => void;
   /** Escalón visible del mapa oficial, de 1 a 3; 0 si está cerrado. `blank`: en ese escalón no hay zonas inundables. */
   setUra: (state: number | 'loading', blank?: boolean) => void;
@@ -252,7 +257,7 @@ export function createHud(tour: Tour): Hud {
   let learnt = false;
   let won = new Set<string>();
   let goal: number | null = null;
-  let withPieces = true;
+  let view: View = 'with';
   let uraSteps = 0;
   /** El escalón que se ve no tiene zonas inundables oficiales en esta maqueta. */
   let uraBlank = false;
@@ -358,6 +363,10 @@ export function createHud(tour: Tour): Hud {
     // Con el mapa oficial a la vista no se enseña ninguna cifra del juego: las piezas no lo cambian.
     const official = uraSteps > 0;
     byId('views').hidden = official || result.pieces === 0;
+    byId('views').classList.toggle('three', result.today !== null);
+    const before = result.today?.percent ?? null;
+    byId('today-line').hidden = official || mine === null || before === null;
+    byId('today-line').textContent = before === null ? '' : fill('jokoa.emaitza.gaurZen', { n: decimal(before) });
     byId('scale-note').hidden = official || mine === null;
     // Tras ganar hoy o con lluvia más suave, se propone el mismo pueblo algo más difícil.
     const next = { e2050: scenario.epoch === 'gaur', euriJasa: scenario.rain !== 'euriJasa' };
@@ -365,11 +374,14 @@ export function createHud(tour: Tour): Hud {
     byId('to-2100').hidden = official || !result.to2100;
     byId('harder').hidden = !(result.won && (next.e2050 || next.euriJasa));
     for (const button of viewButtons) {
-      press(button, (button.dataset.view === 'with') === withPieces);
-      const without = button.dataset.view === 'without';
-      if (without) button.disabled = result.baseline === undefined;
+      const which = button.dataset.view as View;
+      press(button, which === view);
+      if (which === 'without') button.disabled = result.baseline === undefined;
+      if (which === 'today') button.hidden = result.today === null;
+      // Comparando épocas, la partida se llama por la suya.
+      if (which === 'with') setText(button.querySelector('span')!, result.today ? 'jokoa.e2100' : 'jokoa.emaitza.piezekin');
       // Con la tarjeta plegada, cada botón lleva su cifra: se comparan sin desplegarla.
-      const part = without ? result.baseline : result.percent;
+      const part = { with: result.percent, without: result.baseline, today: before }[which];
       button.querySelector('.part')!.textContent = part == null ? '' : floodText(part);
     }
   };
@@ -385,7 +397,7 @@ export function createHud(tour: Tour): Hud {
   /** Qué parte del pueblo se ve inundada ahora en la maqueta; vacío sin mapa urbano. */
   const floodedText = (): string => {
     if (!outcome || outcome.percent === null) return '';
-    const seen = withPieces ? outcome.percent : (outcome.baseline ?? outcome.percent);
+    const seen = { with: null, without: outcome.baseline, today: outcome.today?.percent }[view] ?? outcome.percent;
     return tenth(seen) === 0 ? t('jokoa.emaitza.lehor') : fill('jokoa.emaitza.uretan', { n: floodText(seen) });
   };
 
@@ -553,7 +565,7 @@ export function createHud(tour: Tour): Hud {
     toast.classList.remove('show');
   };
 
-  /** Aviso de la tormenta, con el icono de una pieza o, sin ella, el del agua. */
+  /** Aviso de arriba, con el icono de una pieza o, sin ella, el del agua. */
   const showToast = (key: string, piece: PieceType | null): void => {
     hideToast();
     const icon = piece && document.querySelector(`.bar [data-piece='${piece}'] svg`);
@@ -561,8 +573,6 @@ export function createHud(tour: Tour): Hud {
     else byId('toast-icon').innerHTML = SEA_ICON;
     setText(byId('toast-text'), key);
     toast.classList.add('show');
-    announce(t(key));
-    toastTimer = window.setTimeout(hideToast, TOAST_MS);
   };
 
   let noticeTimer = 0;
@@ -678,17 +688,26 @@ export function createHud(tour: Tour): Hud {
       });
       byId('pause').addEventListener('click', handlers.onPause);
       for (const button of viewButtons) {
+        const which = button.dataset.view as View;
         const fix = (): void => {
-          handlers.onView(button.dataset.view === 'with');
+          handlers.onView(which);
           // Se pulsa para mirar la maqueta: la tarjeta se aparta sola.
           foldedForUra = false;
           setFold(false);
           announce(button.querySelector('span')!.textContent, floodedText());
           tour.finish();
         };
-        if (button.dataset.view === 'with') button.addEventListener('click', fix);
-        // Mantenido, enseña el antes sin mover la tarjeta, para que el botón no se vaya de debajo del dedo.
-        else connectHold(button, createHoldView((withPieces) => handlers.onView(withPieces, true), fix));
+        if (which !== 'without') {
+          button.addEventListener('click', fix);
+          continue;
+        }
+        // Mantenido, enseña el antes sin mover la tarjeta, para que el botón no se vaya de debajo del dedo. Al soltar vuelve lo de antes.
+        let back: View = 'with';
+        const peek = (withPieces: boolean): void => {
+          if (!withPieces) back = view === 'today' ? 'today' : 'with';
+          handlers.onView(withPieces ? back : 'without', true);
+        };
+        connectHold(button, createHoldView(peek, fix));
       }
       // Arriba se empieza por el riesgo más alto; desde la tarjeta se compara con el mapa entero.
       uraTop.addEventListener('click', () => handlers.onUra(uraSteps > 0 ? 0 : 1));
@@ -850,7 +869,7 @@ export function createHud(tour: Tour): Hud {
       app.classList.toggle('paused', paused);
     },
     setView: (next) => {
-      withPieces = next;
+      view = next;
       renderOutcome();
     },
     setRemovable: (removable) => {
@@ -868,8 +887,18 @@ export function createHud(tour: Tour): Hud {
       progress.style.setProperty('--done', String(fraction));
       progress.setAttribute('aria-valuenow', String(Math.round(fraction * 100)));
     },
-    showStormEvent: (event) => showToast(`jokoa.kronika.${event}`, EVENT_PIECE[event]),
-    explainTrace: () => showToast('jokoa.kronika.gaurkoArrastoa', null),
+    showStormEvent: (event) => {
+      const key = `jokoa.kronika.${event}`;
+      showToast(key, EVENT_PIECE[event]);
+      announce(t(key));
+      toastTimer = window.setTimeout(hideToast, TOAST_MS);
+    },
+    // No se lee en voz alta: la tarjeta ya dice las dos cifras.
+    showBlink: (epoch) => {
+      toast.classList.toggle('blink', epoch !== null);
+      if (epoch === null) hideToast();
+      else showToast(`jokoa.${epoch}`, null);
+    },
     showOutcome: (next) => {
       outcome = next;
       renderOutcome();
@@ -880,7 +909,7 @@ export function createHud(tour: Tour): Hud {
         verdict && percent !== null && baseline !== null
           ? `${t('jokoa.emaitza.piezarikGabe')}: ${floodText(baseline)}. ${t('jokoa.emaitza.piezekin')}: ${floodText(percent)}. ${pointsText(pointsBetween(baseline, percent))}`
           : null;
-      announce(byId('headline').textContent, change ? t('jokoa.emaitza.azalera') : floodedText(), change, byId('comparison').textContent, byId('feedback').textContent);
+      announce(byId('headline').textContent, change ? t('jokoa.emaitza.azalera') : floodedText(), change, byId('today-line').textContent, byId('comparison').textContent, byId('feedback').textContent);
     },
     setUra: (state, blank = false) => {
       if (state !== 0) clearNotice();

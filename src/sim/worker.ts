@@ -6,8 +6,7 @@ import { currentIn, depthsIn, frameBytes, STILL } from './wire.ts';
 
 export type ToWorker =
   | { type: 'INIT_TOWN'; town: number; terrain: Terrain }
-  /** `quiet`: ya hay un aviso a la vista, y el primero de la tormenta espera a que se lea. */
-  | { type: 'start'; scenario: Scenario; pieces: Piece[]; quiet: boolean }
+  | { type: 'start'; scenario: Scenario; pieces: Piece[] }
   | { type: 'baseline'; key: string; scenario: Scenario }
   | { type: 'dropBaseline' }
   | { type: 'add'; piece: Piece }
@@ -204,7 +203,7 @@ scope.onmessage = ({ data }) => {
       };
       pending = [];
       told = new Set();
-      lastTold = data.quiet ? performance.now() : -Infinity;
+      lastTold = -Infinity;
       speed = 1;
       paused = skipping = false;
       steps = owed = 0;

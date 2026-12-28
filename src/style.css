@@ -1149,7 +1149,7 @@ dialog .credit {
 
 /* Cada fase enseña solo lo suyo; durante la lluvia, de la cabecera solo queda el sonido. */
 #app:not([data-phase='prep']) .only-prep,
-#app:not([data-phase='rain']) .only-rain,
+#app:not([data-phase='rain']) .only-rain:not(.blink),
 #app:not([data-phase='result']) .only-result,
 #app[data-phase='rain'] .hud-top :is(.title, .lang, #info) {
   display: none;
@@ -2034,6 +2034,12 @@ dialog .credit {
   transform: translate(-50%, 0);
 }
 
+/* Parpadeo entre Gaur y 2100: mismo ancho con los dos textos, y nada que se deslice. */
+.toast.blink {
+  min-width: 164px;
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toast {
     transition: none;
@@ -2520,6 +2526,19 @@ dialog .credit {
   color: var(--ink-soft);
 }
 
+/* En 2100, lo que se inundaba hoy: contexto, no otra cifra que compita. */
+.today-line {
+  margin: 4px 8px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.result.folded .today-line {
+  display: none;
+}
+
 .challenge.won {
   font-weight: 600;
   color: #24562f;
@@ -2585,6 +2604,11 @@ dialog .credit {
   border-radius: 24px;
   background: transparent;
   font-size: 0.9375rem;
+}
+
+/* Con la referencia de hoy, tres segmentos: los dos años son cortos. */
+.views.three {
+  grid-template-columns: 1fr 1fr 1.7fr;
 }
 
 /* Se puede mantener pulsado: ni desplaza la tarjeta ni selecciona el texto. */
@@ -4251,5 +4275,69 @@ dialog .credit {
   .guided .map-blank:not([hidden]) + .map-note {
     padding-inline: 4px;
     letter-spacing: -0.02em;
+  }
+}
+
+/* En el móvil, el parpadeo entre Gaur y 2100 lleva una etiqueta corta bajo la barra: no tapa ningún botón. */
+@media (pointer: coarse) and (max-width: 932px), (max-width: 639px), (max-height: 500px) {
+  #app .toast.blink {
+    top: calc(64px + env(safe-area-inset-top));
+    width: auto;
+    min-width: 116px;
+    padding: 5px 16px 5px 5px;
+    gap: 9px;
+    font-size: 1.0625rem;
+  }
+
+  .toast.blink .toast-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .toast.blink .toast-icon svg {
+    width: 25px;
+    height: 25px;
+  }
+
+  /* Plegada, los tres segmentos con su cifra caben justos: cada uno mide lo que su texto. */
+  .result.folded .views.three {
+    grid-template-columns: auto auto auto;
+  }
+
+  .result.folded .views.three button {
+    padding: 0 6px;
+    font-size: 0.8125rem;
+  }
+
+  .result.folded .views.three .part {
+    font-size: 0.875rem;
+  }
+}
+
+/* Más estrecha, sin cifras y con «Piezarik gabe» en dos líneas. */
+@media (max-width: 379px) {
+  .result.folded .views.three .part {
+    display: none;
+  }
+}
+
+@media (max-width: 339px) {
+  .result.folded .views.three button {
+    padding: 0 2px;
+    font-size: 0.75rem;
+  }
+}
+
+/* Apaisado, la tarjeta ocupa la izquierda: la etiqueta va a su lado. */
+@media (pointer: coarse) and (max-width: 932px) and (orientation: landscape), (max-width: 639px) and (orientation: landscape), (max-height: 500px) and (orientation: landscape) {
+  #app .toast.blink {
+    left: calc(340px + env(safe-area-inset-left));
+  }
+}
+
+/* Con sitio, también deja libre el logotipo. */
+@media (max-width: 639px) and (orientation: portrait) and (min-height: 700px) {
+  #app .toast.blink {
+    top: calc(114px + env(safe-area-inset-top));
   }
 }

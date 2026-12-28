@@ -280,6 +280,8 @@
             <p class="seen" data-i18n="jokoa.emaitza.azalera"></p>
             <p class="change"><span id="score-from"></span> <span class="arrow" aria-hidden="true">→</span> <strong id="score-to"></strong> <span id="score-cut" class="cut"></span></p>
           </div>
+          <!-- En 2100, si se viene de Gaur con lo mismo: cuánto se inundaba hoy. -->
+          <p id="today-line" class="today-line" hidden></p>
           <div id="result-body">
             <div id="figures">
               <p id="comparison" class="comparison"></p>
@@ -296,6 +298,7 @@
           </div>
           <div id="views" class="views" role="group" data-i18n-aria="jokoa.emaitza.ikuspegia" hidden>
             <button type="button" data-view="with" aria-pressed="true"><span data-i18n="jokoa.emaitza.piezekin"></span> <strong class="part"></strong></button>
+            <button type="button" data-view="today" aria-pressed="false" hidden><span data-i18n="jokoa.gaur"></span> <strong class="part"></strong></button>
             <button type="button" data-view="without" aria-pressed="false"><span data-i18n="jokoa.emaitza.piezarikGabe"></span> <strong class="part"></strong></button>
           </div>
           <div id="result-actions" class="actions">

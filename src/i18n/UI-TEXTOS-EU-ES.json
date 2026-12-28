@@ -297,8 +297,7 @@
         "lurzoruaXurgatzen": "Lurzoru iragazkorra ura xurgatzen ari da",
         "lurzoruaBeteta": "Lurzoru iragazkorra urez bete da",
         "horma": "Hormak ura ibaian behera desbideratu du",
-        "itsasoa": "Itsaso altuak ibaiaren irteera oztopatzen du",
-        "gaurkoArrastoa": "Gaur, honaino iritsi zen ura"
+        "itsasoa": "Itsaso altuak ibaiaren irteera oztopatzen du"
       },
       "erronka": {
         "_oharra": "// Berrikusita (2026-12-24)",
@@ -401,6 +400,7 @@
         "mugitu": "Mugitu txartela: arrastatu, sakatu beste aldera eramateko, edo erabili geziak.",
         "piezekin": "Zure piezekin",
         "piezarikGabe": "Piezarik gabe",
+        "gaurZen": "2100 · Gaur % {n} zen",
         "ikuspegia": "Uholdea maketan",
         "berriro": "Berriro probatu",
         "guztiak": "Ikusi guztiak",
@@ -864,8 +864,7 @@
         "lurzoruaXurgatzen": "El suelo permeable está absorbiendo agua",
         "lurzoruaBeteta": "El suelo permeable se ha saturado",
         "horma": "El muro ha desviado el agua río abajo",
-        "itsasoa": "El mar alto dificulta la salida del río",
-        "gaurkoArrastoa": "Hoy el agua llegó hasta aquí"
+        "itsasoa": "El mar alto dificulta la salida del río"
       },
       "erronka": {
         "helburua": "Objetivo: {n} o menos",
@@ -959,6 +958,7 @@
         "mugitu": "Mover la tarjeta: arrástrala, pulsa para llevarla al otro lado o usa las flechas",
         "piezekin": "Con tus piezas",
         "piezarikGabe": "Sin piezas",
+        "gaurZen": "2100 · Hoy era % {n}",
         "ikuspegia": "Inundación en la maqueta",
         "berriro": "Volver a intentarlo",
         "guztiak": "Ver todos",

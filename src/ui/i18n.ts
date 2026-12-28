@@ -22,7 +22,7 @@ export const percentText = (value: number | string): string =>
   lang === 'eu' ? `%\u00a0${value}` : `${value}\u00a0%`;
 
 /** A la décima, con coma; el cero va solo. */
-const decimal = (value: number): string => (tenth(value) === 0 ? '0' : tenth(value).toFixed(1).replace('.', ','));
+export const decimal = (value: number): string => (tenth(value) === 0 ? '0' : tenth(value).toFixed(1).replace('.', ','));
 
 /** Parte inundada, siempre con un decimal: es la precisión con la que se juega. */
 export const floodText = (percent: number): string => percentText(decimal(percent));

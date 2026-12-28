@@ -67,7 +67,8 @@ function coastDistance(cells: Float32Array, n: number, sideM: number): DataTextu
 
 export interface Sea {
   mesh: Mesh;
-  setEpoch: (epoch: Epoch) => void;
+  /** El mar sube o baja poco a poco hasta el nivel de la época; con `now`, al instante. */
+  setEpoch: (epoch: Epoch, now?: boolean) => void;
   /** Avanza la subida o bajada. Devuelve true mientras se mueva. */
   update: (dt: number) => boolean;
 }
@@ -127,9 +128,9 @@ export function createSea(cells: Float32Array, n: number, { sideM, yPerMetre }: 
   let target = 0;
   return {
     mesh,
-    setEpoch: (epoch) => {
+    setEpoch: (epoch, now = false) => {
       target = SEA_LEVEL[epoch] * yPerMetre;
-      if (reducedMotion.matches) mesh.position.y = target;
+      if (now || reducedMotion.matches) mesh.position.y = target;
     },
     update: (dt) => {
       const gap = target - mesh.position.y;
