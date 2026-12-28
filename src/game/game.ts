@@ -2,11 +2,12 @@ import { MathUtils, type PerspectiveCamera } from 'three';
 import { createSound } from '../audio/sound';
 import { MODEL_SIZE, QUALITY, reducedMotion, SIMULATED_WATER_UNDER_MAP, touchScreen } from '../config/app';
 import { isBlank, type UraAreas } from '../overlays/levels';
-import { lightBed, loadUra, setBed, setUraSteps, uraCover, type Footprint } from '../overlays/overlays';
+import { lightBed, loadUra, setBed, setUraSteps, uraCover } from '../overlays/overlays';
 import type { CameraRig } from '../scene/controls';
 import type { Rain } from '../scene/rain';
 import type { Stage } from '../scene/stage';
 import { downstream, keyPieces, upstreamOf } from '../scene/story';
+import { createSurge, SURGE_SECONDS, type Surge } from '../scene/surge';
 import { strikes } from '../scene/weather';
 import {
   AFFECTED_DEPTH,
@@ -37,7 +38,9 @@ import { covers, PieceView, type PlacedPiece } from './pieceView';
 import { createPlacement } from './placement';
 import { goalFor, isWon, verdictOf } from './challenge';
 import { damBed } from './damBed';
+import { aftereffectOf, pushingWall, wayOut, worth2100 } from './downstream';
 import { hintFor, wallsHurt } from './hint';
+import { resourceFor } from './learnMore';
 import { discover, findingsIn, Marks } from './progress';
 import { nearestSpot, OFF_TOWN, settle, whyInvalid, type Board } from './rules';
 import { Simulation } from './simulation';
@@ -48,6 +51,8 @@ import type { ZoneSpots } from './zones';
 const PICK_M = 60;
 /** Duración del destello de la pieza que protagoniza un aviso. */
 const PULSE_SECONDS = 1.8;
+/** El del efecto esponja, al acabar: más suave, y cuando el plano ya se está abriendo. */
+const SPONGE = { seconds: 2.4, force: 0.6, wait: 0.5 };
 /** Tras cambiar de paso, un doble clic no debe pulsar lo que aparece debajo. */
 const SETTLE_MS = 450;
 /** Parte del casco mojado que tiene que estar junto al río para aconsejar sobre el río y no sobre la lluvia. */
@@ -68,8 +73,8 @@ export interface Game {
   isRaining: () => boolean;
   /** La cámara narrativa lleva la cámara. */
   isNarrating: () => boolean;
-  /** Empieza una partida nueva en una maqueta recién montada. */
-  enterTown: (world: World, data: TownData) => void;
+  /** Empieza una partida nueva en una maqueta recién montada. Se cumple cuando ya están los edificios, si los hay. */
+  enterTown: (world: World, data: TownData) => Promise<void>;
   /** Suelta todo lo de la localidad, justo antes de liberar su maqueta. */
   leaveTown: () => void;
   /** Deja la partida en espera mientras carga otra localidad, y la recupera si no llega. */
@@ -112,6 +117,17 @@ interface Stay {
   /** Llegan con las capas de ríos y casco. */
   ways: Waterways | null;
   buildings: Buildings | null;
+  /** El agua que un muro empuja río abajo. */
+  surge: Surge;
+}
+
+/** Lo que brillan unas piezas: desde cuándo, cuánto tiempo y con qué fuerza. Dura lo que su fase. */
+interface Pulse {
+  pieces: readonly PlacedPiece[];
+  start: number;
+  seconds: number;
+  strength: number;
+  during: 'rain' | 'result';
 }
 
 /** Pieza que se está ajustando con el dedo: aún no cuenta, o es una ya puesta que se ha vuelto a abrir. */
@@ -157,7 +173,7 @@ export function createGame(deps: Deps): Game {
   let risen = -1;
   let outcome: Outcome | null = null;
   let piecesDirty = false;
-  let pulse: { piece: PlacedPiece; start: number } | null = null;
+  let pulse: Pulse | null = null;
   /** Lo que el agua le hace a cada pieza: lo que se ve ahora y a dónde va. Vacío mientras se colocan. */
   const lives = new Map<PlacedPiece, { look: ReturnType<typeof watchPiece>; now: Life; goal: Life }>();
   /** Queda una pieza por poner con la tormenta en marcha. */
@@ -651,11 +667,27 @@ export function createGame(deps: Deps): Game {
     stay.world.flood.show(water, true);
     stay.world.flood.setPieces(withPieces ? pieces : []);
     stay.view.group.visible = withPieces;
+    if (!withPieces) stay.surge.hide();
     makeRoom();
     if (peeking) stay.buildings?.peek(water.depths);
     else stay.buildings?.wet(water.depths);
     hud.setView(withPieces);
     refreshShadows();
+  };
+  /** Lo que las piezas dejan río abajo: el empuje de un muro, del muro a la salida, o el brillo de las que hacen de esponja. */
+  const showAftereffect = (won: boolean, peak: Water, without: Water): void => {
+    if (!stay?.ways || !outcome) return;
+    const { world, ways, surge } = stay;
+    const wall = pushingWall(pieces, peak, without, ways.terrain);
+    outcome.effect = aftereffectOf({ pieces, pushed: wall !== null, coastal: world.coastal || world.town.isCoastal, won });
+    const start = performance.now();
+    if (wall) {
+      surge.show(wayOut(peak, wall, world.route.course, ways.terrain.n), peak.depths);
+      pulse = { pieces: [wall], start, seconds: SURGE_SECONDS, strength: 1, during: 'result' };
+    } else if (outcome.effect === 'belakia') {
+      const soft = pieces.filter(({ type }) => type === 'basoa' || type === 'lurzorua');
+      pulse = { pieces: soft, start: start + SPONGE.wait * 1000, seconds: SPONGE.seconds, strength: SPONGE.force, during: 'result' };
+    }
   };
   /** Cierra la partida cuando ya se conoce también el resultado sin piezas. */
   const compare = (): void => {
@@ -665,7 +697,8 @@ export function createGame(deps: Deps): Game {
     aftermath.pending = false;
     outcome.baseline = baseline;
     const { percent, report } = outcome;
-    const without = simulation.baselinePeak(scenario)?.depths;
+    const calm = simulation.baselinePeak(scenario);
+    const without = calm?.depths;
     if (percent !== null && baseline !== null && pieces.length > 0) {
       const { epoch } = scenario;
       const { home } = stay.ways.challenge;
@@ -673,6 +706,8 @@ export function createGame(deps: Deps): Game {
       outcome.goal = goalFor(baseline, epoch, home);
       outcome.won = won;
       outcome.verdict = verdictOf(percent, baseline, epoch, home);
+      outcome.to2100 = worth2100(scenario, outcome.verdict, percent, baseline);
+      if (calm) showAftereffect(won, aftermath.peak, calm);
       if (outcome.verdict && !won && without) {
         const { terrain, riverside } = stay.ways;
         outcome.hint = hintFor({
@@ -739,6 +774,7 @@ export function createGame(deps: Deps): Game {
     phase = 'prep';
     outcome = null;
     aftermath = null;
+    stay?.surge.hide();
     lives.clear();
     piecesDirty = true;
     if (stay) stay.view.group.visible = true;
@@ -844,6 +880,12 @@ export function createGame(deps: Deps): Game {
       replay();
       setScenario(change);
     },
+    onTo2100: () => {
+      // Las piezas no se tocan: cambia lo que les cae encima.
+      replay();
+      setScenario({ epoch: 'e2100', rain: 'euriJasa' });
+      start();
+    },
     onPause: () => setPaused(!paused),
     onView: showWater,
     onUra: (steps) => {
@@ -890,7 +932,7 @@ export function createGame(deps: Deps): Game {
       if (phase !== 'rain') return;
       hud.showStormEvent(event);
       const piece = index === null ? undefined : pieces[index];
-      if (piece) pulse = { piece, start: performance.now() };
+      if (piece) pulse = { pieces: [piece], start: performance.now(), seconds: PULSE_SECONDS, strength: 1, during: 'rain' };
     },
     onDone: (percent, peak, report, soak) => {
       if (phase !== 'rain') return;
@@ -921,6 +963,9 @@ export function createGame(deps: Deps): Game {
         hint: null,
         previous: null,
         finding: null,
+        effect: null,
+        to2100: false,
+        resource: resourceFor({ town: stay!.world.town, epoch: scenario.epoch, pieces }),
       };
       hud.setView(true);
       hud.showOutcome(outcome);
@@ -961,12 +1006,13 @@ export function createGame(deps: Deps): Game {
     sound.endStorm();
   };
 
-  const enterTown = (world: World, data: TownData): void => {
+  const enterTown = async (world: World, data: TownData): Promise<void> => {
     reset();
     suspended = false;
     const view = new PieceView(world.ground, world.terrain, false);
     const ghostView = new PieceView(world.ground, world.terrain, true);
-    world.root.add(view.group, ghostView.group);
+    const surge = createSurge(world.ground);
+    world.root.add(view.group, ghostView.group, surge.mesh);
     const here: Stay = {
       world,
       data,
@@ -977,6 +1023,7 @@ export function createGame(deps: Deps): Game {
       ura: loadUra(data.frame, Promise.race([data.footprint, data.masks.then(() => null)]), data.signal),
       ways: null,
       buildings: null,
+      surge,
     };
     stay = here;
     hud.setCoastal(world.coastal);
@@ -997,27 +1044,25 @@ export function createGame(deps: Deps): Game {
     void data.incomplete.then(() => {
       if (stay === here) hud.warnIncomplete();
     });
-    void data.masks.then((masks) => {
-      if (stay !== here) return;
-      const ways = world.addWaterways(masks);
-      here.ways = ways;
-      if (touchScreen.matches) setBed(damBed(ways.board), ways.board.n);
-      findSpots();
-      ways.falls.setFlow(riverFlow(0), null);
-      simulation.initTown(ways.terrain);
-      simulation.prepareBaseline(scenario);
-      hud.setStart(true);
-      hud.showTownCard(ways.challenge);
-      refreshShadows();
-      void data.footprint.then((town: Footprint | null) => {
-        if (!town || stay !== here) return;
-        here.buildings = createBuildings(world.ground, town, ways.river);
-        world.root.add(here.buildings.mesh);
-        makeRoom();
-        showBuildings();
-        refreshShadows();
-      });
-    });
+    const masks = await data.masks;
+    if (stay !== here) return;
+    const ways = world.addWaterways(masks);
+    here.ways = ways;
+    if (touchScreen.matches) setBed(damBed(ways.board), ways.board.n);
+    findSpots();
+    ways.falls.setFlow(riverFlow(0), null);
+    simulation.initTown(ways.terrain);
+    simulation.prepareBaseline(scenario);
+    hud.setStart(true);
+    hud.showTownCard(ways.challenge);
+    refreshShadows();
+    const town = await data.footprint;
+    if (!town || stay !== here) return;
+    here.buildings = createBuildings(world.ground, town, ways.river);
+    world.root.add(here.buildings.mesh);
+    makeRoom();
+    showBuildings();
+    refreshShadows();
   };
 
   document.addEventListener('visibilitychange', () => {
@@ -1058,7 +1103,7 @@ export function createGame(deps: Deps): Game {
     },
     update: (dt, now) => {
       if (!stay) return false;
-      const { world, view, buildings } = stay;
+      const { world, view, buildings, surge } = stay;
       let busy = phase === 'rain';
       showBuildings();
       if (canPlace() && (tool || draft) && !hud.isDialogOpen()) {
@@ -1081,11 +1126,11 @@ export function createGame(deps: Deps): Game {
         busy = true;
       }
       if (pulse) {
-        const age = (now - pulse.start) / 1000 / PULSE_SECONDS;
+        const age = (now - pulse.start) / 1000 / pulse.seconds;
         // Dos latidos suaves; al acabar, un dibujo normal lo deja todo como estaba.
         const force = reducedMotion.matches ? 0.6 : Math.sin(2 * Math.PI * Math.max(0, age)) ** 2;
-        if (age < 1 && phase === 'rain') {
-          view.draw(pieces, null, now, { piece: pulse.piece, force }, lifeOf);
+        if (age < 1 && phase === pulse.during) {
+          view.draw(pieces, null, now, { pieces: pulse.pieces, force: force * pulse.strength }, lifeOf);
         } else {
           view.draw(pieces, null, now, undefined, lifeOf);
           pulse = null;
@@ -1100,6 +1145,7 @@ export function createGame(deps: Deps): Game {
       }
       if (phase === 'rain' && !paused) rain.update(dt);
       if (buildings) busy = buildings.update(dt) || busy;
+      busy = surge.update(dt) || busy;
       busy = world.flow?.fade(phase === 'prep', dt) || busy;
       busy = world.sea?.update(dt) || busy;
       return world.flood.update(dt) || busy;

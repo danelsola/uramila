@@ -14,8 +14,8 @@ interface Place {
 /** Parte de la tormenta ya vista, de 0 a 1, en la que empieza cada parada. La última es siempre el casco urbano. */
 export const stopsFor = (pieces: number): number[] => [[0.04, 0.42], [0.04, 0.5], [0.04, 0.33, 0.64]][Math.min(2, pieces)];
 
-/** Distancia recorrida por el río hasta el punto más próximo, en fracción del lado: ordena de aguas arriba a aguas abajo. */
-export function downstream(course: readonly Spot[], { x, y }: Place): number {
+/** Lo lejos que queda un punto del río y la distancia recorrida por él hasta el sitio más próximo, en fracción del lado. */
+export function nearestOn(course: readonly Spot[], { x, y }: Place): { away: number; reached: number } {
   let best = Infinity;
   let reached = 0;
   let gone = 0;
@@ -27,8 +27,11 @@ export function downstream(course: readonly Spot[], { x, y }: Place): number {
     if (away < best) [best, reached] = [away, gone + part * length];
     gone += length;
   }
-  return reached;
+  return { away: best, reached };
 }
+
+/** Distancia recorrida por el río hasta el punto más próximo: ordena de aguas arriba a aguas abajo. */
+export const downstream = (course: readonly Spot[], place: Place): number => nearestOn(course, place).reached;
 
 /**
  * Una o dos piezas que contar, de aguas arriba a aguas abajo: la primera, la de más arriba; la segunda, la siguiente de

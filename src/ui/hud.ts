@@ -1,12 +1,15 @@
 import type { StormEvent, StormReport } from '../sim/chronicle';
 import { ALL_CELLS, cellKey, type Finding } from '../game/progress';
 import { isWorse, pointsBetween, tenth, type Challenge, type Verdict } from '../game/challenge';
+import type { Aftereffect } from '../game/downstream';
 import type { Hint } from '../game/hint';
+import type { ResourceId } from '../game/learnMore';
 import type { Whereabouts, Zone, ZoneSpots } from '../game/zones';
 import { touchScreen } from '../config/app';
 import type { Epoch, PieceType, Rain, Scenario } from '../sim/config';
 import type { Town } from '../town/frame';
 import { createDialog, learnContent, sourcesContent } from './dialog';
+import { dockChoices } from './dock';
 import { covering } from './titleScreen';
 import { connectHold, createHoldView } from './holdView';
 import { announce } from './live';
@@ -14,6 +17,7 @@ import { makeMovable } from './movable';
 import { shareTown } from './share';
 import type { Tour } from './tour';
 import {
+  articles,
   currentLang,
   fill,
   floodText,
@@ -60,6 +64,12 @@ export interface Outcome {
   /** Mejor marca anterior de la casilla. */
   previous: number | null;
   finding: Finding | null;
+  /** Lo que las piezas dejan río abajo. */
+  effect: Aftereffect | null;
+  /** Se ofrece probar las mismas piezas en 2100. */
+  to2100: boolean;
+  /** Recurso de «Gehiago jakin» ligado a la partida. */
+  resource: ResourceId;
 }
 
 export interface HudHandlers {
@@ -79,6 +89,8 @@ export interface HudHandlers {
   onReplay: () => void;
   /** Vuelve a las piezas, en la misma localidad, con otra época o lluvia. */
   onHarder: (change: Partial<Scenario>) => void;
+  /** Las mismas piezas en 2100 con euri-jasa, y a llover. */
+  onTo2100: () => void;
   onPause: () => void;
   /** `peeking`: mientras se mantiene pulsado «sin piezas»; tiene que verse al instante. */
   onView: (withPieces: boolean, peeking?: boolean) => void;
@@ -211,6 +223,8 @@ const DRAG_PX = 10;
 
 /** `tour`: la primera partida guiada, que se entera por aquí de cada paso del juego. */
 export function createHud(tour: Tour): Hud {
+  // Antes de buscar nada: el selector de año y lluvia puede cambiar de sitio.
+  dockChoices();
   const app = byId('app');
   const loading = byId('loading');
   const notice = byId('notice');
@@ -398,14 +412,17 @@ export function createHud(tour: Tour): Hud {
     byId('challenge').classList.toggle('won', result.won);
     byId('upstream').hidden = !result.upstream || mine === null;
     line('finding', result.finding ? t(`jokoa.aurkikuntzak.${result.finding}`) : '');
+    line('effect', result.effect ? t(`jokoa.emaitza.ondorioa.${result.effect}`) : '');
+    byId('effect').dataset.effect = result.effect ?? '';
     // Con el mapa oficial a la vista no se enseña ninguna cifra del juego: las piezas no lo cambian.
     const official = uraSteps > 0;
     byId('views').hidden = official || result.pieces === 0;
     byId('scale-note').hidden = official || mine === null;
     // Tras ganar hoy o con lluvia más suave, se propone el mismo pueblo algo más difícil.
     const next = { e2050: scenario.epoch === 'gaur', euriJasa: scenario.rain !== 'euriJasa' };
-    for (const button of harderButtons) button.hidden = !next[button.dataset.harder as keyof typeof next];
-    byId('harder').hidden = !result.won || !(next.e2050 || next.euriJasa);
+    for (const button of harderButtons) button.hidden = !result.won || !next[button.dataset.harder as keyof typeof next];
+    byId('to-2100').hidden = !result.to2100;
+    byId('harder').hidden = !result.to2100 && !(result.won && (next.e2050 || next.euriJasa));
     for (const button of viewButtons) {
       press(button, (button.dataset.view === 'with') === withPieces);
       const without = button.dataset.view === 'without';
@@ -414,6 +431,14 @@ export function createHud(tour: Tour): Hud {
       const part = without ? result.baseline : result.percent;
       button.querySelector('.part')!.textContent = part == null ? '' : floodText(part);
     }
+  };
+
+  /** Una sola lectura o vídeo, ligado a lo que acaba de pasar; los demás, en «Ikusi guztiak». */
+  const renderHook = ({ resource }: Outcome): void => {
+    const { url, galdera, iturria } = articles().estekak.find(({ id }) => id === resource)!;
+    byId<HTMLAnchorElement>('hook').href = url;
+    byId('hook-question').textContent = galdera;
+    byId('hook-source').textContent = iturria;
   };
 
   /** Qué parte del pueblo se ve inundada ahora en la maqueta; vacío sin mapa urbano. */
@@ -435,7 +460,8 @@ export function createHud(tour: Tour): Hud {
     const line = byId('balance');
     const benefits = showsBenefits(report, verdict);
     // Con pista, la frase de los beneficios ocupa el sitio del balance: la tarjeta no crece.
-    const said = benefits && hint ? [] : balance(report, worse, verdict);
+    // Y la línea de lo que pasa río abajo, el suyo.
+    const said = outcome.effect || (benefits && hint) ? [] : balance(report, worse, verdict);
     line.hidden = said.length === 0 && !benefits;
     const facts = document.createElement('span');
     facts.className = 'facts';
@@ -450,6 +476,7 @@ export function createHud(tour: Tour): Hud {
       line.append(' ', more);
     }
     renderExtras(outcome);
+    renderHook(outcome);
     byId('hint').hidden = hint === null;
     byId('hint').textContent = hint ? t(`jokoa.emaitza.pista.${hint}`) : '';
 
@@ -717,6 +744,10 @@ export function createHud(tour: Tour): Hud {
           handlers.onHarder(button.dataset.harder === 'e2050' ? { epoch: 'e2050' } : { rain: 'euriJasa' }),
         );
       }
+      byId('to-2100').addEventListener('click', () => {
+        handlers.onTo2100();
+        announce(t('jokoa.e2100'), t('jokoa.euriJasa'), t('jokoa.emaitza.piezekin'));
+      });
       byId('pause').addEventListener('click', handlers.onPause);
       for (const button of viewButtons) {
         const fix = (): void => {
@@ -937,7 +968,7 @@ export function createHud(tour: Tour): Hud {
         verdict && percent !== null && baseline !== null
           ? `${t('jokoa.emaitza.piezarikGabe')}: ${floodText(baseline)}. ${t('jokoa.emaitza.piezekin')}: ${floodText(percent)}. ${pointsText(pointsBetween(baseline, percent))}`
           : null;
-      announce(byId('headline').textContent, floodedText(), change, byId('comparison').textContent, byId('hint').textContent);
+      announce(byId('headline').textContent, floodedText(), change, byId('comparison').textContent, byId('hint').textContent, byId('effect').textContent);
     },
     setUra: (state, blank = false) => {
       if (state !== 0) clearNotice();

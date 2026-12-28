@@ -40,21 +40,24 @@
             <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
         </div>
-        <div id="scenario" class="scenario only-prep" role="group" data-i18n-aria="jokoa.aukeratu">
+        <div id="scenario" class="scenario only-prep">
           <button type="button" id="scenario-pill" class="pill" aria-expanded="false" aria-controls="scenario-panel">
             <span class="pill-lines"><span id="scenario-name"><span id="scenario-epoch"></span><span class="between"> · </span><span id="scenario-rain"></span></span><small id="goal-short"></small></span>
             <svg viewBox="0 0 12 8" width="13" height="9" aria-hidden="true"><path d="M1.5 1.5h9L6 6.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
           </button>
           <div id="scenario-panel" class="scenario-panel">
-            <div class="choice" role="group" data-i18n-aria="jokoa.garaia">
-              <button type="button" data-epoch="gaur" data-i18n="jokoa.gaur"></button>
-              <button type="button" data-epoch="e2050" data-i18n="jokoa.e2050"></button>
-              <button type="button" data-epoch="e2100" data-i18n="jokoa.e2100"></button>
-            </div>
-            <div class="choice" role="group" data-i18n-aria="jokoa.euria">
-              <button type="button" data-rain="zirimiriLuzea" data-i18n="jokoa.zirimiriLuzea"></button>
-              <button type="button" data-rain="zaparrada" data-i18n="jokoa.zaparrada"></button>
-              <button type="button" data-rain="euriJasa" data-i18n="jokoa.euriJasa"></button>
+            <!-- En PC, src/ui/dock.ts lo lleva a la barra de abajo, junto al botón de la lluvia. -->
+            <div id="choices" class="choices" role="group" data-i18n-aria="jokoa.aukeratu">
+              <div class="choice" role="group" data-i18n-aria="jokoa.garaia">
+                <button type="button" data-epoch="gaur" data-i18n="jokoa.gaur"></button>
+                <button type="button" data-epoch="e2050" data-i18n="jokoa.e2050"></button>
+                <button type="button" data-epoch="e2100" data-i18n="jokoa.e2100"></button>
+              </div>
+              <div class="choice" role="group" data-i18n-aria="jokoa.euria">
+                <button type="button" data-rain="zirimiriLuzea" data-i18n="jokoa.zirimiriLuzea"></button>
+                <button type="button" data-rain="zaparrada" data-i18n="jokoa.zaparrada"></button>
+                <button type="button" data-rain="euriJasa" data-i18n="jokoa.euriJasa"></button>
+              </div>
             </div>
             <div id="climate" class="climate" role="status" hidden>
               <p id="climate-change"></p>
@@ -281,13 +284,16 @@
             <div id="figures">
               <p id="comparison" class="comparison"></p>
               <p id="hint" class="hint" hidden></p>
+              <!-- Lo que pasa río abajo: el agua que empuja un muro o el efecto esponja. -->
+              <p id="effect" class="effect" hidden></p>
               <p id="balance" class="balance" hidden></p>
               <p id="upstream" class="upstream" data-i18n="jokoa.emaitza.ibaiHandia" hidden></p>
               <p id="challenge" class="challenge" hidden></p>
               <p id="finding" class="finding" hidden></p>
-              <!-- Tras ganar: el mismo pueblo, más difícil. -->
+              <!-- Tras reducir el agua: las mismas piezas en 2100, de un toque; tras ganar, además, el mismo pueblo más difícil. -->
               <div id="harder" class="harder" role="group" aria-labelledby="harder-title" hidden>
                 <span id="harder-title" data-i18n="jokoa.emaitza.hurrengoa"></span>
+                <button type="button" id="to-2100" class="to-2100" data-i18n="jokoa.emaitza.probatu2100"></button>
                 <button type="button" data-harder="e2050" data-i18n="jokoa.e2050"></button>
                 <button type="button" data-harder="euriJasa" data-i18n="jokoa.euriJasa"></button>
               </div>
@@ -300,11 +306,19 @@
           <div id="result-actions" class="actions">
             <button type="button" id="replay" class="main-button" data-i18n="jokoa.emaitza.berriro"></button>
             <button type="button" id="ura" class="second-button" aria-pressed="false" data-i18n="uraGeruza.erakutsi"></button>
-            <button type="button" id="more" class="link-button" aria-haspopup="dialog" data-i18n="jokoa.emaitza.gehiago"></button>
-            <button type="button" id="share" class="link-button share">
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.6 10.7l6.8-3.9M8.6 13.3l6.8 3.9" stroke="currentColor" stroke-width="2" /><g fill="currentColor"><circle cx="6" cy="12" r="3" /><circle cx="18" cy="5.5" r="3" /><circle cx="18" cy="18.5" r="3" /></g></svg>
-              <span id="share-text" data-i18n="jokoa.partekatu.botoia"></span>
-            </button>
+            <!-- «Gehiago jakin»: un recurso ligado a la partida y, debajo, todos. -->
+            <a id="hook" class="hook" target="_blank" rel="noopener noreferrer">
+              <strong id="hook-question"></strong>
+              <small id="hook-source"></small><span class="sr-only"> (<span data-i18n="iturriak.leihoBerria"></span>)</span>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5h11v11M19 5L5.5 18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </a>
+            <div class="more-row">
+              <button type="button" id="more" class="link-button" aria-haspopup="dialog" data-i18n="jokoa.emaitza.guztiak" data-i18n-aria="jokoa.emaitza.guztiakIzena"></button>
+              <button type="button" id="share" class="link-button share">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.6 10.7l6.8-3.9M8.6 13.3l6.8 3.9" stroke="currentColor" stroke-width="2" /><g fill="currentColor"><circle cx="6" cy="12" r="3" /><circle cx="18" cy="5.5" r="3" /><circle cx="18" cy="18.5" r="3" /></g></svg>
+                <span id="share-text" data-i18n="jokoa.partekatu.botoia"></span>
+              </button>
+            </div>
           </div>
           <!-- Al final, para no empujar los botones: qué miden y qué no los porcentajes. -->
           <p id="scale-note" class="scale-note" data-i18n="jokoa.emaitza.eskala" hidden></p>

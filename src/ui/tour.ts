@@ -12,8 +12,8 @@ const TARGETS: Record<TourStep, string | null> = {
   3: '#guided-next, #straight',
   4: '.bar [data-piece="basoa"]',
   5: null,
-  // En el móvil, la pastilla que lo abre; con sitio de sobra, el selector entero.
-  6: '#scenario-pill, #scenario-panel',
+  // En el móvil, la pastilla que lo abre; en PC, el selector entero, en la barra de abajo.
+  6: '#scenario-pill, .docked #choices',
   7: '#start',
   8: '#views',
 };
@@ -160,7 +160,7 @@ export function createTour(): Tour {
     explored();
   });
   // Basta con abrirlo o tocarlo, aunque no se cambie nada.
-  document.querySelector('#scenario')!.addEventListener('click', () => update({ weather: true }));
+  for (const id of ['#scenario', '#choices']) document.querySelector(id)!.addEventListener('click', () => update({ weather: true }));
   touchScreen.addEventListener('change', () => {
     if (!active || shown === null) return;
     if (touchScreen.matches) explored();

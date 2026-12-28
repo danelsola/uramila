@@ -1,0 +1,196 @@
+/** La tarjeta final en el Chrome instalado (véase `browser.mjs`): río abajo, 2100 de un toque y «Gehiago jakin». */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, before, describe, test } from 'node:test';
+import { launch, PC, PHONE } from './browser.mjs';
+
+const TEXTS = JSON.parse(readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8'));
+const LAPTOP = { viewport: { width: 1280, height: 800 } };
+
+let chrome;
+let missing = false;
+before(async () => {
+  chrome = await launch();
+  if (!chrome) missing = 'No hay Chrome instalado';
+});
+after(() => chrome?.close());
+
+/**
+ * El valle simulado apenas se inunda: aquí el casco pasa del 20 al 14 %. Con muros, además, el agua corre deprisa por
+ * todas partes, como si la empujaran. Y apunta con qué piezas y escenario empieza cada tormenta.
+ */
+const rig = () => {
+  window.starts = [];
+  window.Worker = class extends Worker {
+    constructor(...from) {
+      super(...from);
+      this.addEventListener('message', ({ data }) => {
+        if (data.type !== 'done' && data.type !== 'baseline') return;
+        const cells = data.peak.byteLength / 4;
+        const pushed = data.type === 'done' && window.starts.at(-1).pieces.some(({ type }) => type === 'horma');
+        data.percent = data.type === 'done' ? 14 : 20;
+        new Uint16Array(data.peak, 0, cells).fill(900);
+        // Un byte por eje: 128 es agua parada.
+        new Uint8Array(data.peak, cells * 2).fill(128).forEach((_, k, bytes) => k % 2 === 0 && pushed && (bytes[k] = 250));
+      });
+    }
+    postMessage(message, transfer) {
+      if (message.type === 'start') window.starts.push(structuredClone({ scenario: message.scenario, pieces: message.pieces }));
+      super.postMessage(message, transfer);
+    }
+  };
+};
+const SOFT = [['basoa', 'goikoIbilgua'], ['basoa', 'lautada'], ['lurzorua', 'hirigunea']];
+const WALL = [['horma', 'lautada'], ['basoa', 'goikoIbilgua']];
+
+/** Juega una tormenta entera y espera a la comparación. */
+async function played(options, town, plan, { lang = 'eu', epoch = 'gaur' } = {}) {
+  const visit = await chrome.visit(options, `?herria=${town}`, true, rig);
+  const { page } = visit;
+  await page.waitForFunction(() => !document.querySelector('#start').disabled);
+  await page.evaluate(([lang, epoch]) => {
+    for (const choice of [`[data-lang="${lang}"]`, `[data-epoch="${epoch}"]`, '#straight']) document.querySelector(choice).click();
+  }, [lang, epoch]);
+  await page.waitForTimeout(700); // Recién cambiado de paso, el botón de la lluvia aún no responde.
+  await page.evaluate((plan) => {
+    for (const [type, zone] of plan) {
+      const button = document.querySelector(`.bar [data-piece="${type}"]`);
+      button.click();
+      document.querySelector(`[data-zone="${zone}"]`).click();
+      if (button.getAttribute('aria-pressed') === 'true') button.click();
+    }
+    document.querySelector('#start').click();
+  }, plan);
+  await finish(page);
+  return visit;
+}
+async function finish(page) {
+  await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
+  await page.evaluate(() => document.querySelector('#skip').click());
+  await page.waitForSelector('#app[data-phase="result"]', { state: 'attached', timeout: 60000 });
+  await page.waitForSelector('#views [data-view="without"]:not(:disabled)', { timeout: 60000 });
+}
+const surging = (page) =>
+  page.evaluate(() => {
+    let seen = false;
+    window.ibaiari.scene.traverse((mesh) => (seen ||= mesh.isInstancedMesh && mesh.visible && mesh.count > 0 && mesh.instanceMatrix.count === 40));
+    return seen;
+  });
+/** La tarjeta entera en pantalla, sin desplazarse por dentro ni pisar los botones de arriba. */
+const fits = (page) =>
+  page.evaluate(() => {
+    const card = document.querySelector('#result');
+    const { left, right, top, bottom } = card.getBoundingClientRect();
+    const pill = document.querySelector('#town-pill').getBoundingClientRect();
+    return {
+      inside: left >= 0 && right <= innerWidth && bottom <= innerHeight && top >= pill.bottom,
+      scrolls: card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth,
+      wide: document.documentElement.scrollWidth > innerWidth,
+      height: bottom - top,
+    };
+  });
+const FITS = { inside: true, scrolls: false, wide: false };
+const checkFit = async (page) => {
+  const { height, ...rest } = await fits(page);
+  assert.deepEqual(rest, FITS, `alto ${height}`);
+};
+
+describe('la tarjeta final', { concurrency: 3 }, () => {
+  for (const [name, options, lang] of [['PC', LAPTOP, 'es'], ['móvil', PHONE, 'eu']]) {
+    test(`en ${name}, un muro que empuja el agua lo dice en el interior y se ve en la maqueta unos 3 s`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await played(options, 'tolosa', WALL, { lang });
+      assert.equal(await surging(page), true);
+      assert.equal(await page.textContent('#effect'), TEXTS[lang].jokoa.emaitza.ondorioa.behera);
+      assert.ok(await page.isVisible('#effect'));
+      await checkFit(page);
+      await page.waitForTimeout(4200);
+      assert.equal(await surging(page), false);
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+
+  test('en la costa no se habla del pueblo de abajo', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page } = await played(PC, 'bakio', WALL);
+    assert.equal(await page.isVisible('#effect'), false);
+    assert.equal((await page.textContent('#result')).includes('beheko herrira'), false);
+    await context.close();
+  });
+
+  test('bosque y suelo permeable que llegan al objetivo: efecto esponja, sin empuje', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page } = await played(PHONE, 'tolosa', SOFT, { lang: 'es' });
+    assert.match(await page.textContent('#effect'), /^Efecto esponja/);
+    assert.equal(await surging(page), false);
+    // Una sola línea.
+    const lines = await page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector('#effect'));
+      return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+    });
+    assert.equal(lines, 1);
+    await checkFit(page);
+    await context.close();
+  });
+
+  for (const [name, options] of [['PC', PC], ['móvil', PHONE]]) {
+    test(`en ${name}, «Probatu 2100ean» hace llover de un toque sobre las mismas piezas`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await played(options, 'tolosa', SOFT);
+      const button = page.locator('#to-2100');
+      assert.equal(await button.textContent(), 'Probatu 2100ean');
+      assert.ok((await button.boundingBox()).height >= 40);
+      await button.click();
+      await page.waitForFunction(() => window.starts.length === 2);
+      assert.equal(await page.getAttribute('#app', 'data-phase'), 'rain');
+      const [first, second] = await page.evaluate(() => window.starts);
+      assert.equal(first.pieces.length, 3);
+      assert.deepEqual(second.pieces, first.pieces);
+      assert.deepEqual(second.scenario, { epoch: 'e2100', rain: 'euriJasa' });
+      await finish(page);
+      // Ya se está en 2100: no se vuelve a ofrecer.
+      assert.equal(await button.isVisible(), false);
+      // Y al volver a las piezas, ahí siguen, con 2100 elegido.
+      await page.click('#replay');
+      assert.equal(await page.textContent('#counter'), '3/6');
+      assert.equal(await page.getAttribute('[data-epoch="e2100"]', 'aria-pressed'), 'true');
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+
+  for (const [town, plan, epoch, id] of [
+    ['bakio', SOFT, 'gaur', 'bakio'],
+    ['bergara', WALL, 'e2050', 'deba'],
+    ['tolosa', [['presa', 'goikoIbilgua']], 'gaur', 'oztopoak'],
+    ['tolosa', SOFT, 'e2050', 'bilbo'],
+  ]) {
+    test(`una sola tarjeta de «Gehiago jakin» en ${town}, ${epoch}: ${id}; y debajo, todos`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await played(town === 'bergara' ? LAPTOP : PHONE, town, plan, { epoch });
+      const link = TEXTS.eu.fitxak.estekak.find((one) => one.id === id);
+      assert.equal(await page.locator('#result a:visible').count(), 1);
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const { href, target, rel } = document.querySelector('#hook');
+          return { href, target, rel };
+        }),
+        { href: link.url, target: '_blank', rel: 'noopener noreferrer' },
+      );
+      assert.equal(await page.textContent('#hook-question'), link.galdera);
+      await checkFit(page);
+      const [hook, more] = [await page.locator('#hook').boundingBox(), await page.locator('#more').boundingBox()];
+      assert.ok(more.y >= hook.y + hook.height && more.y < hook.y + hook.height + 24, 'justo debajo');
+      assert.equal(await page.textContent('#more'), 'Ikusi guztiak');
+      await page.click('#more');
+      const all = await page.evaluate(() => [...document.querySelectorAll('#learn[open] .articles a')].map(({ href }) => href));
+      assert.deepEqual(all, TEXTS.eu.fitxak.estekak.map(({ url }) => url));
+      await page.click('#learn-close');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'more');
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+});

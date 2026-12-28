@@ -118,7 +118,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await page.click('.bar [data-piece="basoa"]');
     await step(page, 5, null);
     await tapModel(page);
-    assert.equal(await step(page, 6, 'scenario-panel'), 'Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa "Hacer llover".');
+    assert.equal(await step(page, 6, 'choices'), 'Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa "Hacer llover".');
     await page.click('[data-epoch="gaur"]'); // Basta con tocarlo, aunque ya estuviera elegido.
     assert.match(await step(page, 7, 'start'), /Hacer llover/);
     await page.click('#start');
@@ -139,7 +139,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await context.close();
   });
 
-  for (const [width, height] of [[1440, 900], [1264, 800], [1024, 768]]) test(`en PC a ${width} px, la guía no tapa un nombre de pueblo largo`, async (t) => {
+  for (const [width, height] of [[1440, 900], [1280, 800], [1264, 800], [1024, 768]]) test(`en PC a ${width} px, la guía no tapa un nombre de pueblo largo`, async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, loaded } = await visit({ viewport: { width, height } });
     await page.click('#title-screen [data-lang="es"]');
@@ -158,7 +158,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await page.click('.bar [data-piece="basoa"]');
     await step(page, 5, null);
     await tapModel(page);
-    await step(page, 6, 'scenario-panel');
+    await step(page, 6, 'choices');
     // Al repetir la guía ahí mismo, el paso 1 tampoco toca el año y la lluvia.
     await page.click('#info');
     await page.click('#tour-again');
@@ -271,7 +271,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     // Colocación asistida: la primera zona con sitio.
     await page.focus('#assist button:not([aria-disabled="true"])');
     await page.keyboard.press('Enter');
-    await step(page, 6, 'scenario-panel');
+    await step(page, 6, 'choices');
     await page.focus('[data-epoch="e2050"]');
     await page.keyboard.press('Enter');
     await step(page, 7, 'start');

@@ -229,14 +229,14 @@ export class PieceView {
   }
 
   /**
-   * Recoloca todas las piezas. Devuelve true mientras alguna siga apareciendo. `pulse` destaca una
-   * con una fuerza entre 0 y 1, y `lifeOf` dice qué le hace el agua a cada una.
+   * Recoloca todas las piezas. Devuelve true mientras alguna siga apareciendo. `pulse` destaca
+   * algunas con una fuerza entre 0 y 1, y `lifeOf` dice qué le hace el agua a cada una.
    */
   draw(
     pieces: readonly PlacedPiece[],
     selected: PlacedPiece | null,
     now: number,
-    pulse?: { piece: PlacedPiece; force: number },
+    pulse?: { pieces: readonly PlacedPiece[]; force: number },
     lifeOf: (piece: PlacedPiece) => Life = () => AT_REST,
   ): boolean {
     const still = reducedMotion.matches;
@@ -252,7 +252,7 @@ export class PieceView {
       // Por encima de 1 aclara: la pieza elegida brilla en ámbar.
       if (piece === selected) this.tint.setRGB(2.6, 1.7, 0.5);
       else this.tint.setRGB(1, 1, 1);
-      const force = pulse?.piece === piece ? pulse.force : 0;
+      const force = pulse?.pieces.includes(piece) ? pulse.force : 0;
       if (force > 0) this.tint.setRGB(1 + 1.3 * force, 1 + 0.75 * force, 1 + 0.1 * force);
       const swell = still ? 1 : 1 + 0.16 * force;
       if (type === 'lurzorua') {

@@ -28,7 +28,7 @@ export interface FlowMarks {
 }
 
 /** Dos trazos en ángulo, el de atrás más tenue, con el azul y el halo crema del rótulo del río. Señalan a la derecha. */
-function chevrons(): CanvasTexture {
+export function chevrons(): CanvasTexture {
   const px = 128;
   const canvas = Object.assign(document.createElement('canvas'), { width: px, height: px });
   const ctx = canvas.getContext('2d');

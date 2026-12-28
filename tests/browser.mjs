@@ -62,8 +62,12 @@ export async function launch() {
   const dev = await createServer({ root, server: { port: 0, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
   await dev.listen();
   return {
-    /** `flooded: false`: el mapa oficial no señala nada, como en Elgeta. `script` se ejecuta antes que la página. */
-    visit: (options = PC, query = '', flooded = true, script = null) => visit(browser, dev, options, query, flooded, script),
+    /**
+     * `flooded: false`: el mapa oficial no señala nada, como en Elgeta. `script` se ejecuta antes que la página. `late`: lo que
+     * tarda en llegar una capa, como `{ layer: 'RED_TRANS', ms: 1500 }`.
+     */
+    visit: (options = PC, query = '', flooded = true, script = null, late = null) =>
+      visit(browser, dev, options, query, flooded, script, late),
     close: async () => {
       await browser.close();
       await dev.close();
@@ -71,14 +75,19 @@ export async function launch() {
   };
 }
 
-async function visit(browser, dev, options, query, flooded, script) {
+async function visit(browser, dev, options, query, flooded, script, late) {
   const context = await browser.newContext(options);
   // Con la malla ligera la tormenta se calcula en una fracción del tiempo; la guía es la misma.
   await context.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 }));
   if (script) await context.addInitScript(script);
-  await context.route(/^https:/, (route) =>
-    route.fulfill({ body: layer(route.request().url(), flooded), contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } }),
-  );
+  await context.route(/^https:/, async (route) => {
+    const url = route.request().url();
+    if (late && url.includes(late.layer)) await new Promise((resolve) => setTimeout(resolve, late.ms));
+    // La página puede haberse cerrado mientras tanto.
+    await route
+      .fulfill({ body: layer(url, flooded), contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } })
+      .catch(() => {});
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(40000);
   const errors = [];

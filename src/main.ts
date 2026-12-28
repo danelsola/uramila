@@ -8,6 +8,7 @@ import { createStage, type Stage } from './scene/stage';
 import { loadCatalog, type Catalog } from './town/catalog';
 import { HOME, type Town } from './town/frame';
 import { loadTown, type TownData } from './town/loader';
+import { readyOrLate } from './town/ready';
 import { createWorld, disposeTownGroup, type World } from './town/world';
 import { createCompass } from './ui/compass';
 import { createHud } from './ui/hud';
@@ -39,7 +40,7 @@ function start(stage: Stage, catalog: Catalog): void {
 
   let mounted: { world: World; controller: AbortController } | null = null;
   /** Localidad recién montada que aún no se ha sobrevolado: si está la portada, espera a que se cierre. */
-  let unseen: World | null = null;
+  let unseen: { world: World; housed: Promise<void> } | null = null;
 
   let dirty = true;
   const invalidate = (): void => {
@@ -69,10 +70,10 @@ function start(stage: Stage, catalog: Catalog): void {
     named = goal > named ? Math.min(1, named + step) : Math.max(0, named - step);
     return true;
   };
-  /** Vuelo de bienvenida, una vez por cada localidad que se monta. */
+  /** Vuelo de bienvenida, una vez por cada localidad que se monta. Sale con los edificios ya puestos. */
   const welcome = (): boolean => {
     if (!unseen || titleScreen.isOpen()) return false;
-    rig.flyOver(unseen.route);
+    rig.flyOver(unseen.world.route, unseen.housed);
     unseen = null;
     if (rig.isFlying()) named = 0;
     invalidate();
@@ -172,9 +173,8 @@ function start(stage: Stage, catalog: Catalog): void {
     scene.add(world.root);
     stage.lightFrom(world.view.azimuth);
     rig.frameTown(world.view, glide);
-    unseen = world;
+    unseen = { world, housed: readyOrLate(game.enterTown(world, data)) };
     welcome();
-    game.enterTown(world, data);
     data.showLayers(invalidate);
     refreshShadows();
   };

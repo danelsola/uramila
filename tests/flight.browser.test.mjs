@@ -112,6 +112,42 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
     await context.close();
   });
 
+  /** Cuándo echa a volar y si ya están las casas. Hasta entonces espera en la vista de salida. */
+  const takeOff = () => {
+    let from = null;
+    const look = () => {
+      const { rig, camera, scene } = window.ibaiari ?? {};
+      if (rig?.isFlying()) {
+        from ??= { at: camera.position.clone(), time: performance.now() };
+        if (camera.position.distanceTo(from.at) > 0.02) {
+          let housed = false;
+          scene.traverse(({ geometry }) => (housed ||= Boolean(geometry?.attributes.aState)));
+          return void (window.tookOff = { housed, waited: performance.now() - from.time });
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  };
+  for (const [name, ms, housed] of [['espera a que estén las casas', 2500, true], ['si las casas tardan demasiado, sale igual', 9000, false]]) {
+    test(name, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await chrome.visit(PC, '?herria=tolosa', true, takeOff, { layer: 'RED_TRANS', ms });
+      const seen = await (await page.waitForFunction(() => window.tookOff)).jsonValue();
+      assert.equal(seen.housed, housed);
+      if (!housed) assert.ok(seen.waited > 2000 && seen.waited < 4500, `ha esperado ${seen.waited} ms`);
+      // En los dos casos acaba en su encuadre y las casas terminan por llegar.
+      await page.waitForFunction(() => !window.ibaiari.rig.isFlying());
+      await page.waitForFunction(() => {
+        let there = false;
+        window.ibaiari.scene.traverse(({ geometry }) => (there ||= Boolean(geometry?.attributes.aState)));
+        return there;
+      });
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+
   test('con la portada encima espera, y al cerrarla sale una sola vez, con el pueblo entero a la vista', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors } = await enter(PC, '');

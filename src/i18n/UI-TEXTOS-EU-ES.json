@@ -393,7 +393,14 @@
         "piezarikGabe": "Piezarik gabe",
         "ikuspegia": "Uholdea maketan",
         "berriro": "Berriro probatu",
-        "gehiago": "Zergatik gertatzen da? (Gehiago jakin)",
+        "guztiak": "Ikusi guztiak",
+        "guztiakIzena": "Ikusi guztiak: Gehiago jakin",
+        "probatu2100": "Probatu 2100ean",
+        "ondorioa": {
+          "_oharra": "// Berrikusita (2026-12-28)",
+          "behera": "Hormigoizko hormak ura azkarrago bultzatu du beheko herrira.",
+          "belakia": "Belaki efektua: basoak eta lurzoruak ura xurgatu dute."
+        },
         "puntuak": "{n} puntu"
       },
       "partekatu": {
@@ -447,12 +454,16 @@
       },
       "estekak": [
         {
+          "id": "deba",
+          "galdera": "Nola ari dira Deba ibaia berreskuratzen?",
           "izena": "Deba ibaia berreskuratzeko ahaleginetan",
           "gida": "Erabilerarik gabeko presak kenduta Deba ibaia nola leheneratzen ari diren eta uholde-arriskua nola murrizten den ikusteko.",
           "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/deba-ibaia-berreskuratzeko-ahaleginetan/",
           "iturria": "Teknopolis · bideoa · 2026"
         },
         {
+          "id": "zoruak",
+          "galdera": "Zer gertatzen da lurra asfaltoz estaltzean?",
           "gaia": "Lurzoru iragazkorra",
           "izena": "Zigilatutako zoruak",
           "gida": "Lurzoru iragazkorrari buruz gehiago jakiteko: zer gertatzen den lurra asfaltoz eta hormigoiz zigilatzean, eta nola ireki daitekeen berriz, Bruselako eta Vienako adibideekin.",
@@ -460,36 +471,48 @@
           "iturria": "Teknopolis · bideoa · 2012"
         },
         {
+          "id": "bakio",
+          "galdera": "Nola prestatzen ari da Bakio uholdeetarako?",
           "izena": "Bakiok aurrea hartu dio uholde-arriskuari",
           "gida": "Euskadiko herri bat klima-aldaketara eta uholde-arriskura nola egokitzen ari den ikusteko.",
           "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/bakiok-aurrea-hartu-dio-uholde-arriskuari/",
           "iturria": "Teknopolis · bideoa · 2025"
         },
         {
+          "id": "bilbo",
+          "galdera": "Nola egokitzen ari da Bilbo klima-aldaketara?",
           "izena": "Bilbo klima-aldaketara egokituz",
           "gida": "Hiriak eta herriak euri bortitzetara eta klima-aldaketara egokitzeko zer urrats ematen ari diren ezagutzeko.",
           "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/hiriak-klima-aldaketaren-aurrean/",
           "iturria": "Teknopolis · bideoa · 2025"
         },
         {
+          "id": "valentzia",
+          "galdera": "Zer ikasi dugu Valentziako uholdeetatik?",
           "izena": "Ekosfera - Valentzia: hondamendi baten gaineko gogoeta",
           "gida": "Arturo Elosegiren gogoeta ibaien kudeaketaz, lurralde-antolaketaz eta uholde handien ikasgaiez.",
           "url": "https://zientzia.eus/podcastak/ekosfera/ekosfera-valentzia-hondamendi-baten-gaineko-gogoet/",
           "iturria": "zientzia.eus · podcasta · 2024"
         },
         {
+          "id": "zuhaitzak",
+          "galdera": "Zer egin dezakete zuhaitzek euri bortitzen aurrean?",
           "izena": "Zuhaitzen garrantzia hirietan",
           "gida": "Hirietako zuhaitzek eta lurzoru iragazkorrak euri bortitza xurgatzeko eta kalteak apaltzeko duten rola.",
           "url": "https://aldizkaria.elhuyar.eus/analisiak/zuhaitzen-garrantzia-hirietan/",
           "iturria": "Elhuyar aldizkaria · 2023"
         },
         {
+          "id": "oztopoak",
+          "galdera": "Zergatik kentzen dira ibaietako presa zaharrak?",
           "izena": "Ibaietako oztopoak eraisten",
           "gida": "Erabilerarik gabeko presa txikiak kentzeak ibaiari lekua nola itzultzen dion eta uholde-kalteak nola txikitzen dituen.",
           "url": "https://zientzia.eus/artikuluak/ibaietako-oztopoak-eraisten/",
           "iturria": "Elhuyar Zientzia · 2023"
         },
         {
+          "id": "uholdeak",
+          "galdera": "Hormak ala lekua ibaiari?",
           "izena": "Uholdeak: konponbide berriak betiko arazoari",
           "gida": "Ibaiari lekua uztea zergatik den askotan eraginkorragoa hormak altxatzea edo kanalizatzea baino.",
           "url": "https://zientzia.eus/artikuluak/uholdeak-konponbide-berriak-betiko-arazoari/",
@@ -917,7 +940,13 @@
         "piezarikGabe": "Sin piezas",
         "ikuspegia": "Inundación en la maqueta",
         "berriro": "Volver a intentarlo",
-        "gehiago": "¿Por qué ocurre? (Saber más)",
+        "guztiak": "Ver todos",
+        "guztiakIzena": "Ver todos: Saber más",
+        "probatu2100": "Probar en 2100",
+        "ondorioa": {
+          "behera": "El muro de hormigón ha empujado el agua más rápido hacia el pueblo aguas abajo.",
+          "belakia": "Efecto esponja: el bosque y el suelo absorben agua."
+        },
         "puntuak": "{n} puntos"
       },
       "partekatu": {
@@ -969,12 +998,16 @@
       },
       "estekak": [
         {
+          "id": "deba",
+          "galdera": "¿Cómo se está recuperando el río Deba?",
           "izena": "Deba ibaia berreskuratzeko ahaleginetan",
           "gida": "Cómo se recupera el río Deba retirando presas en desuso para mejorar el ecosistema y reducir el riesgo de inundaciones.",
           "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/deba-ibaia-berreskuratzeko-ahaleginetan/",
           "iturria": "Teknopolis · vídeo · 2026 · en euskera"
         },
         {
+          "id": "zoruak",
+          "galdera": "¿Qué pasa cuando sellamos el suelo con asfalto?",
           "gaia": "Suelo permeable",
           "izena": "Zigilatutako zoruak",
           "gida": "Para saber más sobre el suelo permeable: qué ocurre al sellar la tierra con asfalto y hormigón, y cómo se puede volver a abrir, con ejemplos de Bruselas y Viena.",
@@ -982,36 +1015,48 @@
           "iturria": "Teknopolis · vídeo · 2012 · en euskera"
         },
         {
+          "id": "bakio",
+          "galdera": "¿Cómo se prepara Bakio ante las inundaciones?",
           "izena": "Bakiok aurrea hartu dio uholde-arriskuari",
           "gida": "Cómo se adapta un municipio vasco al riesgo de inundaciones y al cambio climático en la cuenca del Estepona.",
           "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/bakiok-aurrea-hartu-dio-uholde-arriskuari/",
           "iturria": "Teknopolis · vídeo · 2025 · en euskera"
         },
         {
+          "id": "bilbo",
+          "galdera": "¿Cómo se adapta Bilbao al cambio climático?",
           "izena": "Bilbo klima-aldaketara egokituz",
           "gida": "Cómo se preparan ciudades y pueblos vascos para adaptarse a lluvias intensas y al cambio climático.",
           "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/hiriak-klima-aldaketaren-aurrean/",
           "iturria": "Teknopolis · vídeo · 2025 · en euskera"
         },
         {
+          "id": "valentzia",
+          "galdera": "¿Qué hemos aprendido de las inundaciones de Valencia?",
           "izena": "Ekosfera - Valentzia: hondamendi baten gaineko gogoeta",
           "gida": "Reflexión de Arturo Elosegi sobre gestión de ríos, ordenación del territorio y lecciones tras grandes inundaciones.",
           "url": "https://zientzia.eus/podcastak/ekosfera/ekosfera-valentzia-hondamendi-baten-gaineko-gogoet/",
           "iturria": "zientzia.eus · podcast · 2024 · en euskera"
         },
         {
+          "id": "zuhaitzak",
+          "galdera": "¿Qué pueden hacer los árboles ante lluvias intensas?",
           "izena": "Zuhaitzen garrantzia hirietan",
           "gida": "El papel de los árboles y el suelo permeable urbano para absorber lluvias extremas y amortiguar daños.",
           "url": "https://aldizkaria.elhuyar.eus/analisiak/zuhaitzen-garrantzia-hirietan/",
           "iturria": "Elhuyar aldizkaria · 2023 · en euskera"
         },
         {
+          "id": "oztopoak",
+          "galdera": "¿Por qué se retiran las presas viejas de los ríos?",
           "izena": "Ibaietako oztopoak eraisten",
           "gida": "Por qué retirar azudes y presas en desuso devuelve espacio al río y reduce los daños por inundación.",
           "url": "https://zientzia.eus/artikuluak/ibaietako-oztopoak-eraisten/",
           "iturria": "Elhuyar Zientzia · 2023 · en euskera"
         },
         {
+          "id": "uholdeak",
+          "galdera": "¿Muros o espacio para el río?",
           "izena": "Uholdeak: konponbide berriak betiko arazoari",
           "gida": "Por qué devolver espacio al río suele ser más eficaz que encauzarlo o levantar muros.",
           "url": "https://zientzia.eus/artikuluak/uholdeak-konponbide-berriak-betiko-arazoari/",

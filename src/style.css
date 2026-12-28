@@ -1055,6 +1055,11 @@ dialog .credit {
   box-shadow: var(--shadow);
 }
 
+/* En el panel, sus dos filas son del panel. */
+.choices {
+  display: contents;
+}
+
 .choice {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1071,6 +1076,92 @@ dialog .credit {
 .choice button[aria-pressed='true'] {
   background: var(--accent);
   color: #fff;
+}
+
+/*
+ * PC: el año y la lluvia van en la barra de abajo, entre las piezas y el botón de la lluvia (src/ui/dock.ts). Bajo el
+ * título, donde la maqueta deja hueco, quedan el objetivo y, en 2050 y 2100, qué cambia con el clima.
+ */
+.docked .choices {
+  display: grid;
+  gap: 4px;
+  margin: 0 6px 0 0;
+  padding: 0 0 0 10px;
+  border-left: 1px solid rgb(140 106 74 / 0.35);
+}
+
+.docked .choice {
+  gap: 4px;
+  grid-template-columns: repeat(3, auto);
+}
+
+.docked .choice button {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #8c7a63;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.docked .choice button[aria-pressed='true'] {
+  background: var(--accent);
+  box-shadow: none;
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .docked .choice button[aria-pressed='false']:hover {
+    background: #dcebf3;
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+}
+
+/* Con el selector al lado, lo demás se aprieta un poco: a 1280 px, la barra no llega a la brújula. */
+.docked .bar {
+  gap: 4px;
+}
+
+.docked .bar .pieces button {
+  padding-inline: 6px;
+}
+
+.docked .bar .plain {
+  padding: 0 8px;
+}
+
+.docked .bar .main-button {
+  padding: 0 20px;
+}
+
+.docked .scenario {
+  position: absolute;
+  top: calc(114px + env(safe-area-inset-top));
+  left: calc(var(--gap) + env(safe-area-inset-left));
+  max-width: 272px;
+  pointer-events: none;
+}
+
+.docked .scenario-panel {
+  gap: 6px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.docked .marks {
+  order: -1;
+  padding: 0;
+}
+
+.docked .climate {
+  padding: 8px 14px 9px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  text-align: left;
 }
 
 /* --- Casillas superadas y objetivo --- */
@@ -1344,11 +1435,12 @@ dialog .credit {
 }
 
 /*
- * Los pasos 2, 3, 4 y 7 van sobre la barra de abajo, junto al botón que toca. El 1, justo debajo del selector; el 5 y el 6,
- * bajo la barra de arriba, con el río libre y junto al año y la lluvia, igual que cualquiera mientras las zonas de la
- * colocación asistida están abiertas sobre la barra; y el 8, al lado de la tarjeta final.
+ * Los pasos 2, 3, 4 y 7 van sobre la barra de abajo, junto al botón que toca, y en PC también el 6. El 1, justo debajo del
+ * selector de pueblo; el 5 y, en el móvil, el 6, bajo la barra de arriba, con el río libre, igual que cualquiera mientras
+ * las zonas de la colocación asistida están abiertas sobre la barra; y el 8, al lado de la tarjeta final.
  */
-#app:is([data-tour='1'], [data-tour='5'], [data-tour='6'], [data-tour='8']) .tour,
+#app:is([data-tour='1'], [data-tour='5'], [data-tour='8']) .tour,
+#app:where(:not(.docked))[data-tour='6'] .tour,
 #app:has(#assist:focus-within) .tour {
   position: fixed;
 }
@@ -1359,7 +1451,8 @@ dialog .credit {
   max-width: 440px;
 }
 
-#app:is([data-tour='5'], [data-tour='6']) .tour,
+#app[data-tour='5'] .tour,
+#app:where(:not(.docked))[data-tour='6'] .tour,
 #app:has(#assist:focus-within) .tour {
   /* Por debajo también de la pastilla del pueblo: con un nombre largo llega hasta el centro. */
   top: calc(108px + env(safe-area-inset-top));
@@ -1373,18 +1466,6 @@ dialog .credit {
   bottom: calc(20px + env(safe-area-inset-bottom));
   left: calc(var(--gap) + 416px + env(safe-area-inset-left));
   max-width: calc(100vw - 516px);
-}
-
-/* Sin ancho para una sola fila, el año y la lluvia ocupan varias: la pastilla baja con ellos o se queda a su izquierda. */
-@media (min-width: 640px) and (max-width: 1099px) and (min-height: 501px) {
-  #app[data-tour='1'] .tour {
-    max-width: 370px;
-  }
-
-  #app:is([data-tour='5'], [data-tour='6']) .tour,
-  #app:has(#assist:focus-within) .tour {
-    top: calc(184px + env(safe-area-inset-top));
-  }
 }
 
 /* Tableta en vertical: la tarjeta va al centro y la pastilla, arriba. */
@@ -2325,7 +2406,84 @@ dialog .credit {
   border-left: 2px solid #c08a2b;
 }
 
-/* Tras ganar: una línea con uno o dos enlaces, bajos a la vista y con 44 px para el dedo. */
+/* Lo que pasa río abajo: una línea sobria, con el azul del agua o el verde del bosque. */
+.effect {
+  margin: 8px 8px 0 0;
+  padding: 7px 12px;
+  border-left: 3px solid #1f6f93;
+  border-radius: 4px 12px 12px 4px;
+  background: #e6f0f7;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.effect[data-effect='belakia'] {
+  border-left-color: #4f8a4c;
+  background: #e8f1e2;
+}
+
+/* Si no sobra alto, ocupa el sitio del balance: la tarjeta no crece. */
+@media (max-width: 639px), (max-height: 859px) {
+  .effect:not([hidden]) ~ :is(.balance, .upstream) {
+    display: none;
+  }
+}
+
+/* En portátiles bajos, los dos botones en paralelo, como en el móvil: la tarjeta no llega al nombre del pueblo. */
+@media (min-width: 640px) and (min-height: 501px) and (max-height: 859px) {
+  .result .actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .result .actions .second-button {
+    padding: 0 10px;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .result .actions > :is(.hook, .more-row),
+  #app.no-map .actions .main-button {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 639px) {
+  .effect {
+    padding: 7px 8px 7px 10px;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Las mismas piezas en 2100: un toque y a llover. */
+.harder .to-2100 {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.harder .to-2100::after {
+  inset: -2px 0;
+}
+
+#harder-title {
+  flex-basis: 100%;
+  margin: 2px 0 3px;
+}
+
+@media (hover: hover) {
+  .harder .to-2100:hover,
+  .hook:hover {
+    background: #dcebf3;
+  }
+}
+
+/* Tras ganar: uno o dos enlaces más, bajos a la vista y con 44 px para el dedo. */
 .harder {
   display: flex;
   flex-wrap: wrap;
@@ -2426,6 +2584,51 @@ dialog .credit {
 
 .second-button[aria-pressed='true'] {
   background: #dcebf3;
+}
+
+/* «Gehiago jakin»: un solo recurso, el que tiene que ver con lo que acaba de pasar. */
+.hook {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 48px;
+  padding: 7px 14px;
+  border-radius: 16px;
+  background: #e6f0f7;
+  color: var(--accent);
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.hook strong {
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-wrap: pretty;
+}
+
+.hook small {
+  grid-row: 2;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.hook svg {
+  grid-area: 1 / 2 / 3 / 3;
+}
+
+/* Debajo, todos los demás; y compartir, al lado, para no gastar otra fila. */
+.more-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.more-row .link-button {
+  margin: 0;
+  padding: 0 14px;
+  font-size: 0.9375rem;
 }
 
 .link-button {
@@ -2538,13 +2741,6 @@ dialog .credit {
   }
 }
 
-/* Sin sitio para los dos, el explorador ocupa el del selector mientras está abierto. */
-@media (max-width: 1099px) and (min-height: 501px) {
-  #app.exploring .scenario {
-    visibility: hidden;
-  }
-}
-
 /* Móvil apaisado: debajo taparía la maqueta, así que ocupa la cabecera en una franja baja. */
 @media (max-height: 500px) {
   #app.exploring :is(.title, .scenario) {
@@ -2642,9 +2838,13 @@ dialog .credit {
     text-wrap: balance;
   }
 
-  .actions .link-button,
+  .actions > :is(.hook, .more-row),
   #app.no-map .actions .main-button {
     grid-column: 1 / -1;
+  }
+
+  .actions > .hook {
+    margin-top: 6px;
   }
 
   /* Justo encima de la barra, donde la maqueta deja hueco. */
@@ -2779,7 +2979,7 @@ dialog .credit {
     text-wrap: balance;
   }
 
-  .actions .link-button,
+  .actions > :is(.hook, .more-row),
   #app.no-map .actions .main-button {
     grid-column: 1 / -1;
   }
@@ -2829,49 +3029,35 @@ dialog .credit {
   }
 }
 
-/* Con ancho de sobra, época y lluvia van en una sola fila y tapan menos maqueta. */
-@media (min-width: 1100px) and (min-height: 501px) {
-  .scenario-panel {
-    grid-template-columns: auto auto;
-    column-gap: 13px;
+/* En ventanas medianas la barra se parte en dos: arriba las piezas; debajo, el año, la lluvia y el botón. */
+@media (min-width: 640px) and (max-width: 1279px) and (min-height: 501px) {
+  .docked .bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: min(100%, 780px);
   }
 
-  .climate {
-    grid-column: 1 / -1;
-    padding: 2px 14px 6px;
-  }
-
-  .choice {
-    grid-template-columns: repeat(3, auto);
-  }
-
-  .choice button {
-    padding: 0 13px;
-    white-space: nowrap;
-  }
-
-  .choice + .choice {
-    position: relative;
-  }
-
-  .choice + .choice::before {
+  .docked .bar::before {
     content: '';
-    position: absolute;
-    inset: 10px auto 10px -7px;
-    width: 1px;
-    background: rgb(140 106 74 / 0.35);
+    order: 1;
+    flex-basis: 100%;
   }
 
-  /* El objetivo va bajo el título, donde la maqueta deja hueco, y no sobre la montaña. */
-  .scenario {
-    position: static;
+  .docked .choices,
+  .docked .bar .main-button {
+    order: 2;
   }
 
-  .marks {
-    position: absolute;
-    top: calc(114px + env(safe-area-inset-top));
-    left: calc(var(--gap) + env(safe-area-inset-left));
-    padding: 0;
+  .docked .choices {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (min-width: 840px) and (max-width: 1279px) and (min-height: 501px) {
+  .docked .choices {
+    grid-template-columns: auto auto;
+    column-gap: 16px;
   }
 }
 
@@ -2916,13 +3102,6 @@ dialog .credit {
     display: none;
   }
 
-}
-
-/* Tableta en vertical: por debajo del panel de escenarios. */
-@media (min-width: 640px) and (max-width: 899px) and (min-height: 501px) {
-  .town-card {
-    top: calc(172px + env(safe-area-inset-top));
-  }
 }
 
 
@@ -3185,13 +3364,6 @@ dialog .credit {
 @media (min-width: 900px) and (max-width: 1239px) and (min-height: 501px) {
   .hud-top .brand p {
     display: none;
-  }
-}
-
-/* Con la nota climática el selector crece: la ficha del municipio baja para no taparla. */
-@media (min-width: 640px) and (max-width: 1099px) and (min-height: 501px) {
-  #app:has(#climate:not([hidden])) .town-card {
-    top: calc(236px + env(safe-area-inset-top));
   }
 }
 

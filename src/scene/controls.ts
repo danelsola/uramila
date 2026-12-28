@@ -111,9 +111,10 @@ export interface CameraRig {
   frameTown: (view: View, glide: boolean) => void;
   /**
    * Vuelo de bienvenida sobre la localidad recién encuadrada: del pueblo entero a la cabecera, río abajo y de vuelta a su
-   * encuadre. Cualquier gesto lo corta. Con movimiento reducido no hay.
+   * encuadre. Cualquier gesto lo corta. Con movimiento reducido no hay. Con `ready`, espera a que se cumpla en la vista
+   * de salida.
    */
-  flyOver: (route: Route) => void;
+  flyOver: (route: Route, ready?: Promise<void>) => void;
   isFlying: () => boolean;
   /**
    * Cámara narrativa: deja que el juego lleve la cámara mientras llueve. Devuelve false si no puede ser, como con
@@ -186,8 +187,8 @@ export function createCameraRig(
   /** Movimiento en curso. */
   let glide: Glide | null = null;
 
-  /** Vuelo de bienvenida en curso; `time` va de 0 a 1. */
-  let flight: { path: Flight; route: Route; time: number } | null = null;
+  /** Vuelo de bienvenida en curso; `time` va de 0 a 1. `waiting`: aún espera en la salida. */
+  let flight: { path: Flight; route: Route; time: number; waiting: boolean } | null = null;
   /** El vuelo se ha cortado sobre la maqueta: si el gesto acaba sin moverla, era un toque y se aterriza. */
   let halted = false;
   /** Movimiento breve con el que acaba un vuelo cortado: las teclas de cámara tampoco lo esperan. */
@@ -479,8 +480,8 @@ export function createCameraRig(
   /** Un paso del vuelo de bienvenida. Acaba justo en el encuadre, como si se hubiera entrado en él. */
   const stepFlight = (dt: number): boolean => {
     if (!flight) return false;
-    const { path } = flight;
-    flight.time += dt / path.seconds;
+    const { path, waiting } = flight;
+    if (!waiting) flight.time += dt / path.seconds;
     if (flight.time >= 1) {
       flight = null;
       reset();
@@ -489,7 +490,7 @@ export function createCameraRig(
     const { turn, tilt, radius, x, z } = path.at(flight.time);
     controls.target.set(x, TARGET.y, z);
     camera.position.copy(controls.target).add(offset.setFromSphericalCoords(radius, Math.PI / 2 - tilt, turn));
-    return true;
+    return !waiting;
   };
 
   /** Un paso de la portada: gira y se va poniendo a la altura y la distancia de la portada. */
@@ -551,10 +552,12 @@ export function createCameraRig(
       glide = { from, to: camera.position.clone().sub(TARGET), target, goal: TARGET, seconds: REFRAME_SECONDS, time: 0 };
       stepGlide(0);
     },
-    flyOver: (route) => {
+    flyOver: (route, ready) => {
       if (reducedMotion.matches || drifting) return;
       stopInertia();
-      flight = { path: planFlight(route, landingSpot()), route, time: 0 };
+      const next = { path: planFlight(route, landingSpot()), route, time: 0, waiting: ready !== undefined };
+      flight = next;
+      void ready?.then(() => (next.waiting = false));
       glide = null;
       touched = adrift = false;
       stepFlight(0);
