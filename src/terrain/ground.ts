@@ -1,5 +1,6 @@
 import { Vector3, type Ray } from 'three';
 import { MODEL_SIZE } from '../config/app';
+import type { Grid } from '../sim/pieces';
 import type { Scale } from '../town/scale';
 
 /** Punto de la maqueta en fracción del lado: x hacia el este, y hacia el sur. */
@@ -30,6 +31,11 @@ export class GroundSurface {
     this.heights = heights;
     this.segments = segments;
     this.top = heights.reduce((a, b) => Math.max(a, b), 0) * yPerMetre;
+  }
+
+  /** La misma rejilla que usa el motor. */
+  get grid(): Grid {
+    return { n: this.segments, sideM: this.sideM, wide: this.wide };
   }
 
   /** Altura en metros. */

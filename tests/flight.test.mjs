@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { CLEARANCE, easeInOutCubic, eyeOf, mainCourse, planFlight, RISE, toEdges } from '../src/scene/flight.ts';
+import { CLEARANCE, easeInOutCubic, eyeOf, LEAD, mainCourse, planFlight, RISE, toEdges } from '../src/scene/flight.ts';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const rivers = read('../src/data/ibai-bideak.json');
@@ -13,6 +13,10 @@ const RAD = Math.PI / 180;
 const PC = { turn: 0.7, tilt: 42 * RAD, radius: 19, aspect: 1.6 };
 const PHONE = { ...PC, radius: 48, aspect: 390 / 844 };
 const STEPS = Array.from({ length: 241 }, (_, k) => k / 240);
+/** El vuelo desde que está sobre la cabecera, con `u` de 0 a 1 en el tramo del río: antes van la vista general y el zoom. */
+const along = ({ seconds, at }) => (u) => at((LEAD + u * (seconds - LEAD)) / seconds);
+/** Fin del acercamiento, medido en ese tramo. */
+const OVER = 0.09;
 const near = (a, b, margin = 1e-9) => assert.ok(Math.abs(a - b) <= margin, `${a} no es ${b}`);
 const flat = () => 0.2;
 /** Laderas empinadas a los dos lados de un río que va de oeste a este por el centro. */
@@ -62,9 +66,9 @@ test('la curva es cúbica, simétrica y acaba quieta', () => {
 test('va sobre el cauce, río abajo y mirando a un tramo de más adelante', () => {
   const course = [[0.05, 0.5], [0.3, 0.44], [0.55, 0.55], [0.75, 0.47], [0.97, 0.5]];
   for (const [end, reach] of [[{ ...PC, turn: -Math.PI / 2 }, 1.2], [{ ...PHONE, turn: -Math.PI / 2 }, 0.2]]) {
-    const { at } = planFlight({ course, top: 1, heightAt: flat }, end);
+    const at = along(planFlight({ course, top: 1, heightAt: flat }, end));
     let last = -Infinity;
-    for (const t of STEPS.filter((t) => t < RISE)) {
+    for (const t of STEPS.filter((t) => t > OVER && t < RISE)) {
       const pose = at(t);
       const eye = eyeOf(pose);
       assert.ok(awayFrom(course, eye) < 0.9, `a ${awayFrom(course, eye)} del río en ${t}`);
@@ -72,7 +76,7 @@ test('va sobre el cauce, río abajo y mirando a un tramo de más adelante', () =
       assert.ok(eye.x > last - 1e-6 && pose.x > eye.x + 1.5, `no avanza hacia delante en ${t}`);
       last = eye.x;
     }
-    assert.ok(eyeOf(at(0)).x < -4 && last > reach, `recorre el valle: hasta ${last}`);
+    assert.ok(eyeOf(at(OVER)).x < -3.2 && last > reach, `recorre el valle: hasta ${last}`);
   }
 });
 
@@ -90,12 +94,12 @@ test('se adapta al relieve: ni toca las laderas ni baja a ras del agua', () => {
       }
     }
   }
-  const [low, high] = [0.2, 1.4].map((height) => eyeOf(planFlight({ course: [[0, 0.5], [1, 0.5]], top: 2, heightAt: () => height }, PC).at(0.3)).y);
+  const [low, high] = [0.2, 1.4].map((height) => eyeOf(along(planFlight({ course: [[0, 0.5], [1, 0.5]], top: 2, heightAt: () => height }, PC))(0.3)).y);
   near(high - low, 1.2, 0.01);
 });
 
 test('en el último tramo se eleva y se abre hasta el encuadre', () => {
-  const { at } = planFlight({ course: [[0, 0.5], [1, 0.5]], top: 1, heightAt: flat }, PC);
+  const at = along(planFlight({ course: [[0, 0.5], [1, 0.5]], top: 1, heightAt: flat }, PC));
   assert.ok(RISE >= 0.7 && RISE <= 0.75);
   const low = at(RISE);
   assert.ok(low.radius < 6, `sigue bajo hasta el despegue: ${low.radius}`);
@@ -116,7 +120,7 @@ test('en los 252 municipios, en PC y móvil: duración, suavidad y aterrizaje ex
       const course = mainCourse(rivers[id] ?? [], doors, ({ x, y }) => 500 + slope * 300 * (x + 0.37 * y), 3800);
       for (const end of [PC, PHONE]) {
         const { seconds, at } = planFlight({ course: course && toEdges(course, doors), top: 2.4, heightAt }, end);
-        assert.ok(seconds >= 3.5 && seconds <= 4, `${id}: ${seconds} s`);
+        assert.ok(seconds >= 4 && seconds <= 4.5, `${id}: ${seconds} s`);
         let last = at(0);
         for (const t of STEPS.slice(1)) {
           const pose = at(t);
@@ -124,7 +128,7 @@ test('en los 252 municipios, en PC y móvil: duración, suavidad y aterrizaje ex
           assert.ok(degrees < 145, `${id}: gira a ${degrees}° por segundo`);
           assert.ok(pose.tilt > 20 * RAD && pose.tilt < 80 * RAD, `${id}: inclinación de ${pose.tilt / RAD}°`);
           assert.ok(Math.max(Math.abs(pose.x), Math.abs(pose.z)) < 5.9, `${id}: mira fuera de la maqueta`);
-          assert.ok(pose.radius <= end.radius + 1e-6 && Math.abs(pose.radius / last.radius - 1) < 0.05, `${id}: salto de distancia`);
+          assert.ok(pose.radius <= 1.1 * end.radius + 1e-6 && Math.abs(pose.radius / last.radius - 1) < 0.06, `${id}: salto de distancia`);
           last = pose;
         }
         near(Math.cos(last.turn), Math.cos(end.turn));
@@ -140,11 +144,48 @@ test('en los 252 municipios, en PC y móvil: duración, suavidad y aterrizaje ex
 
 test('sin río claro, el barrido suave sobre el valle, lejos del suelo', () => {
   const { seconds, at } = planFlight({ course: null, top: 9, heightAt: () => 9 }, PC);
-  assert.ok(seconds >= 3.5 && seconds <= 4);
+  assert.ok(seconds >= 4 && seconds <= 4.5);
   near((at(0).turn - PC.turn) / RAD, 55, 1e-6);
   for (const t of STEPS) {
     assert.ok(eyeOf(at(t)).y >= 12.6);
     assert.deepEqual([at(t).x, at(t).z], [0, 0]);
   }
-  assert.ok(planFlight({ course: null, top: 1, heightAt: () => 1 }, { ...PC, radius: 13 }).at(0).radius >= 12);
+  const low = planFlight({ course: null, top: 1, heightAt: () => 1 }, { ...PC, radius: 13 });
+  assert.ok(STEPS.every((t) => low.at(t).radius >= 12 - 1e-9));
+});
+
+test('arranca con el pueblo entero a la vista, quieto, y baja a la cabecera antes de seguir el río', () => {
+  const course = [[0.05, 0.5], [0.3, 0.44], [0.55, 0.55], [0.75, 0.47], [0.97, 0.5]];
+  for (const base of [PC, PHONE]) {
+    // Con el encuadre mirando río abajo, de lado y a contracorriente.
+    for (const turn of [-Math.PI / 2, 0.4, Math.PI / 2]) {
+      const end = { ...base, turn };
+      const { seconds, at } = planFlight({ course, top: 1, heightAt: flat }, end);
+      const first = at(0);
+      assert.deepEqual([first.x, first.z], [0, 0], 'mira al centro de la maqueta');
+      assert.ok(first.radius >= end.radius && first.radius <= 1.2 * end.radius, 'tan lejos como el encuadre, o algo más');
+      near(first.tilt, end.tilt);
+      for (const t of STEPS.filter((t) => t * seconds < 0.39)) {
+        const [a, b] = [eyeOf(first), eyeOf(at(t))];
+        assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-6, `se mueve a los ${t * seconds} s`);
+      }
+      // Se acerca siempre, sin rebotes, y a los 1,4 s está baja y sobre la cabecera.
+      let last = first;
+      for (const t of STEPS.filter((t) => t * seconds >= 0.4 && t * seconds <= 1.35)) {
+        assert.ok(at(t).radius <= last.radius + 1e-6, `se aleja a los ${t * seconds} s`);
+        last = at(t);
+      }
+      const low = at(1.4 / seconds);
+      assert.ok(low.radius < 0.45 * first.radius, `queda a ${low.radius}`);
+      assert.ok(eyeOf(low).x < -3 && awayFrom(course, eyeOf(low)) < 0.9, 'está sobre la cabecera');
+    }
+  }
+});
+
+test('del acercamiento al río no hay parón ni tirón', () => {
+  const plan = planFlight({ course: [[0, 0.5], [1, 0.5]], top: 1, heightAt: flat }, { ...PC, turn: -Math.PI / 2 });
+  const speed = (seconds) => (eyeOf(plan.at((seconds + 0.02) / plan.seconds)).x - eyeOf(plan.at((seconds - 0.02) / plan.seconds)).x) / 0.04;
+  const cruise = speed(2);
+  assert.ok(cruise > 1);
+  for (let s = 1.3; s < 2; s += 0.05) assert.ok(speed(s) > 0.6 * cruise && speed(s) < 2.5 * cruise, `${speed(s)} a los ${s} s`);
 });

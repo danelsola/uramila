@@ -4,8 +4,10 @@ import {
   Color,
   ConeGeometry,
   CylinderGeometry,
+  DynamicDrawUsage,
   Group,
   IcosahedronGeometry,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
@@ -17,6 +19,11 @@ import { MODEL_SIZE, QUALITY, reducedMotion } from '../config/app';
 import { MAX_PIECES, PIECES, pieceSpec, type PieceType } from '../sim/config';
 import type { Piece } from '../sim/pieces';
 import type { GroundSurface } from '../terrain/ground';
+import { waterClock } from '../water/sea';
+import { AT_REST, type Life } from './alive';
+import { DUST_SECONDS, dropHeight, isGrowing, LANDING, shrubSize, spread, treeSize } from './birth';
+import { createDust, type Dust } from './dust';
+import { createFoam, type Foam } from './foam';
 import { createPaving, type PavedSpot, type Paving } from './paving';
 
 /** Largo dibujado respecto al real: la presa va a escala; el muro es tan fino que necesita más. */
@@ -36,7 +43,14 @@ const SHRUBS = [
 ] as const;
 const WALL_HEIGHT = 0.18;
 const TREES = 15;
-const POP_SECONDS = 0.38;
+/** Balanceo de las copas con la corriente: lo que se tumban y lo que oscilan, en unidades de escena por árbol. */
+const LEAN = 0.03;
+const ROCK = 0.018;
+/** Alto de la espuma contra el muro y ancho de la que derrama la presa. */
+const SPLASH = 0.085;
+const SPILL = 0.034;
+/** Color por el que se multiplica el suelo permeable ya empapado: medio tono más oscuro. */
+const SOAKED = new Color(0.62, 0.7, 0.72);
 
 function tinted(geometry: BufferGeometry, color: string): BufferGeometry {
   const plain = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -137,11 +151,28 @@ function shapes(): Record<Shape, { geometry: BufferGeometry; count: number }> {
   };
 }
 
-/** Rebote al aparecer. */
-function pop(age: number): number {
-  if (reducedMotion.matches || age >= POP_SECONDS) return 1;
-  const t = Math.max(0, age / POP_SECONDS) - 1;
-  return Math.max(0.01, 1 + 2.9 * t * t * t + 1.9 * t * t);
+/** Las copas se mecen con el agua y los troncos no se mueven de su sitio: lo hace la GPU con lo que empuja a cada árbol. */
+function swaying(material: MeshStandardMaterial, geometry: BufferGeometry, capacity: number): InstancedBufferAttribute {
+  const push = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+  push.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('push', push);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = waterClock;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        uniform float uTime;
+        attribute vec2 push;`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float bend = clamp(position.y / 0.17, 0.0, 1.0);
+        float beat = sin(uTime * 3.1 + instanceMatrix[3].x * 9.0 + instanceMatrix[3].z * 7.0);
+        vec3 blown = vec3(push.x, 0.0, push.y) * bend * bend * (${LEAN} + ${ROCK} * beat);
+        // De la escena al árbol, que va girado y a escala.
+        transformed += blown * mat3(instanceMatrix) / max(1e-6, dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz));`,
+      );
+  };
+  return push;
 }
 
 export interface PlacedPiece extends Piece {
@@ -154,9 +185,15 @@ export class PieceView {
   readonly group = new Group();
   private readonly meshes: Record<Shape, InstancedMesh<BufferGeometry, MeshStandardMaterial>>;
   private readonly paving: Paving;
+  private readonly push: InstancedBufferAttribute;
+  private readonly foam: Foam | null;
+  private readonly dust: Dust | null;
+  /** La última pieza que levantó polvo. */
+  private dusty: PlacedPiece | null = null;
   private readonly ground: GroundSurface;
   private readonly helper = new Object3D();
   private readonly tint = new Color();
+  private readonly shade = new Color();
 
   /** `terrain` es la malla del relieve: el pavimento se pinta sobre ella. */
   constructor(ground: GroundSurface, terrain: BufferGeometry, ghost: boolean) {
@@ -184,38 +221,57 @@ export class PieceView {
         return [type, mesh];
       }),
     ) as unknown as Record<Shape, InstancedMesh<BufferGeometry, MeshStandardMaterial>>;
+    const { geometry, material } = this.meshes.basoa;
+    this.push = swaying(material, geometry, TREES * capacity);
+    this.foam = ghost ? null : createFoam();
+    this.dust = ghost ? null : createDust(ground);
+    if (this.foam && this.dust) this.group.add(this.foam.mesh, this.dust.mesh);
   }
 
   /**
    * Recoloca todas las piezas. Devuelve true mientras alguna siga apareciendo. `pulse` destaca una
-   * con una fuerza entre 0 y 1.
+   * con una fuerza entre 0 y 1, y `lifeOf` dice qué le hace el agua a cada una.
    */
   draw(
     pieces: readonly PlacedPiece[],
     selected: PlacedPiece | null,
     now: number,
     pulse?: { piece: PlacedPiece; force: number },
+    lifeOf: (piece: PlacedPiece) => Life = () => AT_REST,
   ): boolean {
+    const still = reducedMotion.matches;
     let growing = false;
+    this.foam?.clear();
     const paved: PavedSpot[] = [];
     const next = Object.fromEntries(SHAPES.map((shape) => [shape, 0])) as Record<Shape, number>;
     for (const piece of pieces) {
       const { type } = piece;
       const age = (now - piece.bornAt) / 1000;
-      growing ||= age < POP_SECONDS && !reducedMotion.matches;
+      growing ||= isGrowing(type, age, still);
+      const life = lifeOf(piece);
       // Por encima de 1 aclara: la pieza elegida brilla en ámbar.
       if (piece === selected) this.tint.setRGB(2.6, 1.7, 0.5);
       else this.tint.setRGB(1, 1, 1);
       const force = pulse?.piece === piece ? pulse.force : 0;
       if (force > 0) this.tint.setRGB(1 + 1.3 * force, 1 + 0.75 * force, 1 + 0.1 * force);
-      const swell = reducedMotion.matches ? 1 : 1 + 0.16 * force;
+      const swell = still ? 1 : 1 + 0.16 * force;
       if (type === 'lurzorua') {
-        const radiusM = pieceSpec(type, this.ground.wide).radius! * pop(age);
-        paved.push({ x: piece.x, y: piece.y, radiusM, tint: this.tint.clone() });
+        const { radius, wave } = spread(age, still);
+        const radiusM = pieceSpec(type, this.ground.wide).radius! * radius;
+        const tint = this.tint.clone().multiply(this.shade.setRGB(1, 1, 1).lerp(SOAKED, life.force));
+        paved.push({ x: piece.x, y: piece.y, radiusM, tint, wave });
         continue;
       }
+      if (type !== 'basoa') {
+        this.lather(piece, type, life.force);
+        growing = this.puff(piece, type, age, still) || growing;
+      }
       for (const shape of shapesOf(type)) {
-        for (const matrix of this.parts(piece, shape, pop(age) * swell)) {
+        for (const matrix of this.parts(piece, shape, swell, age, still)) {
+          if (shape === 'basoa') {
+            const push = still ? 0 : life.force;
+            this.push.setXY(next[shape], life.east * push, life.south * push);
+          }
           this.meshes[shape].setMatrixAt(next[shape], matrix);
           this.meshes[shape].setColorAt(next[shape], this.tint);
           next[shape]++;
@@ -228,6 +284,9 @@ export class PieceView {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    this.push.needsUpdate = true;
+    // Quitada con el polvo aún en el aire: se va con ella.
+    if (this.dusty && this.dust && !pieces.includes(this.dusty)) this.dust.mesh.visible = false;
     this.paving.show(paved);
     return growing;
   }
@@ -242,25 +301,65 @@ export class PieceView {
     }
   }
 
-  private parts(piece: Piece, shape: Shape, scale: number): Matrix4[] {
+  /** Halo de polvo de la presa o el muro que acaba de caer. Devuelve true mientras quede. */
+  private puff(piece: PlacedPiece, type: 'presa' | 'horma', age: number, still: boolean): boolean {
+    if (!this.dust || still || age >= LANDING + DUST_SECONDS) {
+      if (this.dusty === piece && this.dust) this.dust.mesh.visible = false;
+      return false;
+    }
+    if (this.dusty !== piece) this.dust.raise(piece, spanOf(type));
+    this.dusty = piece;
+    return this.dust.show(age);
+  }
+
+  /** Espuma de una presa que rebosa, por los dos lados de su coronación, o del agua que choca con un muro. */
+  private lather(piece: PlacedPiece, type: 'presa' | 'horma', force: number): void {
+    if (!this.foam || force === 0) return;
+    const { helper, ground } = this;
+    ground.place(piece, helper.position);
+    if (type === 'horma') {
+      const away = piece.side * 0.034;
+      helper.position.x -= Math.sin(piece.angle) * away;
+      helper.position.z += Math.cos(piece.angle) * away;
+      helper.rotation.set(0, -piece.angle, 0);
+      helper.scale.set(spanOf(type), SPLASH, 1);
+      helper.updateMatrix();
+      this.foam.add(helper.matrix, force);
+      return;
+    }
+    helper.position.y += LOGS[2].y + LOGS[2].radius + 0.002;
+    helper.scale.set(spanOf(type) * 0.92, SPILL, 1);
+    for (const side of [-1, 1]) {
+      // Tumbada sobre el tronco y algo caída hacia fuera.
+      helper.rotation.set((side * Math.PI) / 1.7, -piece.angle, 0, 'YXZ');
+      helper.updateMatrix();
+      this.foam.add(helper.matrix, force);
+    }
+    helper.rotation.order = 'XYZ';
+  }
+
+  private parts(piece: Piece, shape: Shape, scale: number, age: number, still: boolean): Matrix4[] {
     const { helper, ground } = this;
     helper.rotation.set(0, 0, 0);
-    if (shape === 'sastraka') return this.shrubs(piece, scale);
+    if (shape === 'sastraka') return this.shrubs(piece, scale * shrubSize(age, still));
     if (shape === 'presa' || shape === 'horma') {
       ground.place(piece, helper.position);
+      helper.position.y += dropHeight(age, still);
       helper.rotation.y = -piece.angle;
       helper.scale.set(scale, scale, scale);
       helper.updateMatrix();
       return [helper.matrix.clone()];
     }
     const out: Matrix4[] = [];
-    for (const { dx, dy, size, turn } of grove(groveRadius(ground))) {
+    for (const [k, { dx, dy, size, turn }] of grove(groveRadius(ground)).entries()) {
+      const grown = treeSize(k, TREES, age, still);
+      if (grown === 0) continue;
       const spot = { x: piece.x + dx, y: piece.y + dy };
       if (Math.min(spot.x, spot.y) < 0 || Math.max(spot.x, spot.y) > 1) continue;
       if (ground.metresAt(spot) <= 0) continue; // Nada crece dentro del agua.
       ground.place(spot, helper.position);
       helper.rotation.set(0, turn, 0);
-      helper.scale.setScalar(size * scale);
+      helper.scale.setScalar(size * scale * grown);
       helper.updateMatrix();
       out.push(helper.matrix.clone());
     }

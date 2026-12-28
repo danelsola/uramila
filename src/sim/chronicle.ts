@@ -99,6 +99,11 @@ export class Chronicle {
     return store.reduce((sum, cell) => sum + this.engine.soaked(cell), 0) / Math.max(1, store.length);
   }
 
+  /** Lámina media que ha absorbido cada pieza hasta ahora, en metros: con ella se oscurece el suelo permeable. */
+  soak(): number[] {
+    return this.watched.map((item) => this.soaked(item));
+  }
+
   /** Pieza lejos del agua: ni frenó una crecida ni absorbió mucho más de lo que llovió sobre ella. */
   private isDry(item: Watched): boolean {
     const { type } = item.piece;

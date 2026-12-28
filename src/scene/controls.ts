@@ -110,8 +110,8 @@ export interface CameraRig {
   /** Lleva la cámara al punto de vista de una localidad, con un movimiento breve si se pide. */
   frameTown: (view: View, glide: boolean) => void;
   /**
-   * Vuelo de bienvenida río abajo sobre la localidad recién encuadrada, hasta su encuadre. Empieza de cero, sobre la
-   * cabecera. Cualquier gesto lo corta. Con movimiento reducido no hay.
+   * Vuelo de bienvenida sobre la localidad recién encuadrada: del pueblo entero a la cabecera, río abajo y de vuelta a su
+   * encuadre. Cualquier gesto lo corta. Con movimiento reducido no hay.
    */
   flyOver: (route: Route) => void;
   isFlying: () => boolean;

@@ -7,6 +7,8 @@ export interface PavedSpot {
   y: number;
   radiusM: number;
   tint: Color;
+  /** Fuerza, de 0 a 1, de la onda clara que lleva en el borde mientras se despliega. */
+  wave: number;
 }
 
 export interface Paving {
@@ -28,6 +30,8 @@ const BAR_M = 2.6;
 /** Ancho del borde que cierra cada pieza, en metros. Nunca baja de `RIM_PX` píxeles. */
 const RIM_M = 13;
 const RIM_PX = 2.4;
+/** Ancho de la onda con la que se despliega, en metros. */
+const WAVE_M = 90;
 const glsl = (value: number): string => value.toFixed(2);
 
 /**
@@ -92,6 +96,7 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
         if (vSpot.z <= 0.0) discard;
         float cover = 0.0;
         float rim = 0.0;
+        float wave = 0.0;
         vec3 glow = vec3(1.0);
         float rimWidth = max(${glsl(RIM_M)}, pixel * ${glsl(RIM_PX)});
         for (int i = 0; i < uCount; i++) {
@@ -104,6 +109,7 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
           if (cover == 0.0 || edge > rim) glow = uTints[i];
           rim = max(rim, edge);
           cover = max(cover, within);
+          wave = max(wave, uSpots[i].w * within * (1.0 - smoothstep(0.0, ${glsl(WAVE_M)}, inside)));
         }
         if (cover < 0.01) discard;
         // La rejilla va fija al mapa, así que casa entre piezas vecinas.
@@ -112,7 +118,8 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
         float bar = 1.0 - smoothstep(${glsl(BAR_M)} - 0.5 * pixel, ${glsl(BAR_M)} + 0.5 * pixel, near);
         // De lejos las barras son más finas que un píxel: se funden en vez de centellear.
         bar = mix(bar, ${glsl((4 * BAR_M) / CELL_M)}, smoothstep(${glsl(CELL_M * 0.25)}, ${glsl(CELL_M * 0.6)}, pixel));
-        diffuseColor.rgb *= mix(mix(uFill, uBar, bar), uRim, rim) * glow;
+        diffuseColor.rgb *= mix(mix(uFill, uBar, bar), uRim, rim * (1.0 - wave)) * glow;
+        diffuseColor.rgb = mix(diffuseColor.rgb, uFill * 1.25, 0.7 * wave);
         // El fondo deja ver algo el terreno, para que siga pareciendo parte de la maqueta.
         diffuseColor.a *= cover * mix(0.82, 1.0, max(bar, rim));`,
       );
@@ -131,8 +138,8 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
     show: (shown) => {
       count.value = Math.min(MAX_PIECES, shown.length);
       mesh.visible = count.value > 0;
-      shown.slice(0, MAX_PIECES).forEach(({ x, y, radiusM, tint }, i) => {
-        spots.value[i].set(x, y, radiusM, 0);
+      shown.slice(0, MAX_PIECES).forEach(({ x, y, radiusM, tint, wave }, i) => {
+        spots.value[i].set(x, y, radiusM, wave);
         tints.value[i].copy(tint);
       });
     },

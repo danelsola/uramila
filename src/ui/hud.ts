@@ -8,6 +8,7 @@ import type { Epoch, PieceType, Rain, Scenario } from '../sim/config';
 import type { Town } from '../town/frame';
 import { createDialog, learnContent, sourcesContent } from './dialog';
 import { covering } from './titleScreen';
+import { connectHold, createHoldView } from './holdView';
 import { announce } from './live';
 import { makeMovable } from './movable';
 import { shareTown } from './share';
@@ -79,7 +80,8 @@ export interface HudHandlers {
   /** Vuelve a las piezas, en la misma localidad, con otra época o lluvia. */
   onHarder: (change: Partial<Scenario>) => void;
   onPause: () => void;
-  onView: (withPieces: boolean) => void;
+  /** `peeking`: mientras se mantiene pulsado «sin piezas»; tiene que verse al instante. */
+  onView: (withPieces: boolean, peeking?: boolean) => void;
   /** Pide el mapa oficial hasta un escalón, de 1 a 3; 0 lo cierra. */
   onUra: (steps: number) => void;
   /** Termina la entrada guiada y pasa a colocar piezas. */
@@ -717,14 +719,17 @@ export function createHud(tour: Tour): Hud {
       }
       byId('pause').addEventListener('click', handlers.onPause);
       for (const button of viewButtons) {
-        button.addEventListener('click', () => {
+        const fix = (): void => {
           handlers.onView(button.dataset.view === 'with');
           // Se pulsa para mirar la maqueta: la tarjeta se aparta sola.
           foldedForUra = false;
           setFold(false);
           announce(button.querySelector('span')!.textContent, floodedText());
           tour.finish();
-        });
+        };
+        if (button.dataset.view === 'with') button.addEventListener('click', fix);
+        // Mantenido, enseña el antes sin mover la tarjeta, para que el botón no se vaya de debajo del dedo.
+        else connectHold(button, createHoldView((withPieces) => handlers.onView(withPieces, true), fix));
       }
       // Arriba se empieza por el riesgo más alto; desde la tarjeta se compara con el mapa entero.
       uraTop.addEventListener('click', () => handlers.onUra(uraSteps > 0 ? 0 : 1));

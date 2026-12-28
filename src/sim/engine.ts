@@ -14,12 +14,15 @@ import {
 import { inflow, rainRate } from './hydrograph.ts';
 import { createKernel, fieldOffset, memoryPages, type Field, type Kernel } from './kernel.ts';
 import { buildFields, footprint, storeCells, type Piece, type PieceFields } from './pieces.ts';
+import { FASTEST, STILL } from './wire.ts';
 
 /** Pasos entre dos ajustes de la saturación del suelo: un cuarto de segundo de juego. */
 const SOAK_STEPS = STEPS_PER_SECOND / 4;
 
 /** Una milésima de micra por subpaso: seca los restos y evita números desnormalizados. */
 const DRY = 1e-9;
+/** Con menos calado, en metros, la velocidad no dice nada: se da por quieta. */
+const SHALLOW = 0.03;
 
 export interface Terrain {
   n: number;
@@ -396,6 +399,37 @@ export class WaterEngine {
       for (let p = this.pad(row, 0), end = p + n; p < end; p++, i++) {
         const depth = Math.max(0, source[p] - this.seaDepth[p]);
         out[i] = Math.min(65535, (this.seaDepth[p] > 0 && depth < 0.1 ? 0 : depth) * 1000);
+      }
+    }
+  }
+
+  /**
+   * Velocidad media de cada celda, solo para dibujarla: no cambia las cuentas. Va en dos bytes, hacia el este y hacia el
+   * sur (véase `wire.ts`). Con `strongest`, solo cambian las celdas por las que pasa más agua que nunca: queda la
+   * corriente de la crecida, que es la que va con el calado máximo.
+   */
+  writeCurrent(out: Uint8Array, strongest?: Float32Array): void {
+    const { h, fL, fR, fT, fB, w } = this;
+    const { n, sideM } = this.terrain;
+    const width = (2 * sideM) / n;
+    for (let row = 0, i = 0; row < n; row++) {
+      for (let p = this.pad(row, 0), end = p + n; p < end; p++, i++) {
+        const depth = h[p];
+        if (depth < SHALLOW) {
+          if (!strongest) out[i * 2] = out[i * 2 + 1] = STILL;
+          continue;
+        }
+        // Lo que cruza las dos caras de la celda en cada dirección, por metro de ancho.
+        const east = (fR[p - 1] - fL[p] + fR[p] - fL[p + 1]) / width;
+        const south = (fB[p - w] - fT[p] + fB[p] - fT[p + w]) / width;
+        const passing = Math.sqrt(east * east + south * south);
+        if (strongest) {
+          if (passing <= strongest[i]) continue;
+          strongest[i] = passing;
+        }
+        const scale = 127 / Math.max(FASTEST, passing / depth) / depth;
+        out[i * 2] = Math.round(STILL + east * scale);
+        out[i * 2 + 1] = Math.round(STILL + south * scale);
       }
     }
   }

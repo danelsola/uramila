@@ -87,8 +87,8 @@ export function createWorld({ town, frame, relief }: TownData): World {
   const skirt = new Mesh(skirtGeometry(geometry, n), woodMaterial());
   for (const mesh of [terrain, skirt]) mesh.castShadow = mesh.receiveShadow = true;
   const sea = coastal ? createSea(cells, n, scale) : null;
-  const flood = createFlood(geometry, n, scale.yPerMetre, sea?.mesh ?? null);
   const ground = new GroundSurface(heights, n, scale, !manual);
+  const flood = createFlood(geometry, ground, n, sea?.mesh ?? null);
 
   const course = mainCourse(RIVERS[town.id] ?? [], inlets, (point) => ground.metresAt(point), frame.sideM);
 

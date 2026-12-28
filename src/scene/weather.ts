@@ -58,6 +58,12 @@ export const MOODS: Record<Rain, Mood> = {
 
 /** Lo que tarda en cambiar el cielo, en segundos. */
 export const SKY_SECONDS = 2.2;
+/** Lo que tarda en volver el sol al acabar la tormenta. */
+export const CLEAR_SECONDS = 2;
+/** Por el camino, el sol sale algo más cálido y más fuerte que la luz de siempre, y se queda en ella. */
+export const SUNBREAK = { sun: '#FFD9A0', tint: 0.65, power: 0.22 };
+/** Fuerza de ese sol, de 0 a 1, según lo que lleva despejado: nada al empezar y nada al acabar. */
+export const sunbreakAt = (cleared: number): number => (cleared <= 0 || cleared >= 1 ? 0 : Math.sin(Math.PI * cleared ** 1.4));
 
 /**
  * Relámpagos, por parte de la tormenta ya vista: dos en toda la Euri-jasa y ninguno en las demás. A velocidad doble

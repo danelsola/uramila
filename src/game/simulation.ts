@@ -2,14 +2,16 @@ import type { Scenario } from '../sim/config';
 import type { StormEvent, StormReport } from '../sim/chronicle';
 import type { Terrain } from '../sim/engine';
 import type { Piece } from '../sim/pieces';
+import { waterIn, type Water } from '../sim/wire';
 import type { FromWorker, ToWorker } from '../sim/worker';
 import { cellKey as scenarioKey } from './progress';
 
 export interface SimulationEvents {
-  onFrame: (time: number, depths: Uint16Array) => void;
+  /** `soak`: lo que ha absorbido cada pieza, en metros. */
+  onFrame: (time: number, water: Water, soak: readonly number[]) => void;
   /** Algo digno de contar durante la lluvia, con el número de la pieza que lo provoca. */
   onEvent: (event: StormEvent, piece: number | null) => void;
-  onDone: (percent: number | null, peak: Uint16Array, report: StormReport) => void;
+  onDone: (percent: number | null, peak: Water, report: StormReport, soak: readonly number[]) => void;
   /** Ya se conoce el resultado sin piezas de un escenario. */
   onBaseline: () => void;
   onError: () => void;
@@ -17,7 +19,7 @@ export interface SimulationEvents {
 
 interface Unaided {
   percent: number | null;
-  peak: Uint16Array;
+  peak: Water;
 }
 
 const plain = ({ type, x, y, angle, side }: Piece): Piece => ({ type, x, y, angle, side });
@@ -39,7 +41,7 @@ export class Simulation {
       const current = data.town === this.town && this.ready;
       switch (data.type) {
         case 'frame':
-          if (current) events.onFrame(data.time, new Uint16Array(data.buffer));
+          if (current) events.onFrame(data.time, waterIn(data.buffer), data.soak);
           this.send({ type: 'recycle', buffer: data.buffer }, [data.buffer]);
           break;
         case 'event':
@@ -47,14 +49,14 @@ export class Simulation {
           break;
         case 'done': {
           if (!current) break;
-          const peak = new Uint16Array(data.peak);
+          const peak = waterIn(data.peak);
           if (this.unaided) this.known.set(this.unaided, { percent: data.percent, peak });
-          events.onDone(data.percent, peak, data.report);
+          events.onDone(data.percent, peak, data.report, data.soak);
           break;
         }
         case 'baseline':
           if (!current) break;
-          this.known.set(data.key, { percent: data.percent, peak: new Uint16Array(data.peak) });
+          this.known.set(data.key, { percent: data.percent, peak: waterIn(data.peak) });
           this.running = null;
           events.onBaseline();
           break;
@@ -88,8 +90,8 @@ export class Simulation {
     return known && known.percent;
   }
 
-  /** Hasta dónde llega el agua sin piezas, en milímetros. */
-  baselinePeak(scenario: Scenario): Uint16Array | undefined {
+  /** Hasta dónde llega el agua sin piezas. */
+  baselinePeak(scenario: Scenario): Water | undefined {
     return this.known.get(scenarioKey(scenario))?.peak;
   }
 

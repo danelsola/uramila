@@ -21,7 +21,7 @@ import { waterClock } from './water/sea';
 const IDLE_FRAME_MS = 32;
 /** Lo que tardan los topónimos en irse y volver, y la maqueta en aparecer al empezar el vuelo desde la portada. */
 const NAMES_SECONDS = 0.5;
-const DISSOLVE_MS = 500;
+const DISSOLVE_MS = 250;
 const CATALOG_URL = `${import.meta.env.BASE_URL}data/municipios-euskadi.json`;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#maketa')!;

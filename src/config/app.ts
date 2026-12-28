@@ -33,14 +33,19 @@ export const COLORS = {
   urban: '#A68B6B',
   streets: '#A68B6B',
   river: '#4FA3C7',
+  /** Agua simulada: remansada, con prisa y su espuma. Ocre mineral y translúcido, nunca barro. */
+  waterCalm: '#7FD3DC',
+  waterRiver: '#2F93B4',
+  waterClear: '#86DCCB',
+  waterMineral: '#D6A44E',
+  foam: '#FBFDFB',
   wall: '#EFE6D5',
   roof: '#C99573',
   /** Edificios a los que llega el agua. */
   floodedWall: '#B83232',
   floodedRoof: '#D63B3B',
-  /** Realce de los edificios salvados: de verde a dorado. */
-  savedStart: '#45CF74',
-  savedEnd: '#FFD35C',
+  /** Ola de los edificios salvados. */
+  saved: '#FFC83D',
   label: '#3D352B',
   riverLabel: '#1F6F93',
   halo: '#FFF8EA',
@@ -56,8 +61,8 @@ const isMobile =
 /** Escritorio: pantalla ancha que no es táctil (un móvil girado puede superar los 900 px). */
 export const isDesktopView = (width: number): boolean => !isMobile && width >= 900;
 export const QUALITY = isMobile
-  ? { segments: GRID.mobile.size, dtSim: GRID.mobile.dtSim, maxPixelRatio: 1.5, shadowMap: 1024, raindrops: 600 }
-  : { segments: GRID.desktop.size, dtSim: GRID.desktop.dtSim, maxPixelRatio: 2, shadowMap: 2048, raindrops: 1500 };
+  ? { segments: GRID.mobile.size, dtSim: GRID.mobile.dtSim, maxPixelRatio: 1.5, shadowMap: 1024, raindrops: 600, streaks: 80 }
+  : { segments: GRID.desktop.size, dtSim: GRID.desktop.dtSim, maxPixelRatio: 2, shadowMap: 2048, raindrops: 1500, streaks: 170 };
 
 /** Pantalla táctil: cambia los gestos de la cámara, la colocación con el dedo y la brújula. */
 export const touchScreen = matchMedia('(pointer: coarse)');

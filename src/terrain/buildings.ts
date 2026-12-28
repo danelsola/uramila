@@ -13,6 +13,7 @@ import type { Footprint } from '../overlays/overlays';
 import { packBlocks, type Block } from './blocks';
 import { floodedBuildings } from './flooded';
 import type { GroundSurface, MapPoint } from './ground';
+import { glowAt, savedBuildings, WAVE_SECONDS, waveStarts } from './saved';
 
 export interface Buildings {
   mesh: InstancedMesh;
@@ -23,8 +24,13 @@ export interface Buildings {
    * mantenerse un momento y los que ya están pintados siguen así.
    */
   wet: (depths: Uint16Array | null, keep?: boolean) => void;
-  /** Realce verde y dorado en los edificios secos con `mine` que se habrían mojado con `without`. */
-  flashSaved: (mine: Uint16Array, without: Uint16Array) => void;
+  /** Compara dos resultados: pinta al instante los edificios inundados, sin transición. */
+  peek: (depths: Uint16Array) => void;
+  /**
+   * Ola dorada por los edificios secos con `mine` que se habrían mojado con `without`. `along` crece río abajo. Con
+   * movimiento reducido no hay.
+   */
+  flashSaved: (mine: Uint16Array, without: Uint16Array, along: (point: MapPoint) => number) => void;
   /** Hunde los edificios en el suelo: 0 los esconde del todo y 1 los deja en su sitio. */
   rise: (amount: number) => void;
   /** Avanza las transiciones. Devuelve true mientras quede alguna. */
@@ -35,7 +41,6 @@ export interface Buildings {
 const CHECK_EVERY = 5;
 /** Miradas seguidas con agua para dar un edificio por inundado: un tercio de segundo. */
 const CHECKS_HELD = 3;
-const GLOW_SECONDS = 1.4;
 /** Metros que bajan los edificios para quedar enterrados, también en las laderas. */
 const BURIED_M = 40;
 
@@ -112,7 +117,7 @@ export function createBuildings(
     );
     helper.updateMatrix();
     return [
-      { ...map, margin: block.halfDepth / size, matrix: helper.matrix.clone(), points, held: 0, wet: 0, goal: 0, saved: false },
+      { ...map, margin: block.halfDepth / size, matrix: helper.matrix.clone(), points, held: 0, wet: 0, goal: 0 },
     ];
   });
 
@@ -121,26 +126,22 @@ export function createBuildings(
   const geometry = prism();
   const state = new InstancedBufferAttribute(new Float32Array(Math.max(1, placed.length) * 2), 2);
   geometry.setAttribute('aState', state);
-  /** Avance del realce, de 0 a 1. */
-  const glowPhase = { value: 0 };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uFloodedWall: { value: new Color(COLORS.floodedWall) },
       uFloodedRoof: { value: new Color(COLORS.floodedRoof) },
-      uSavedStart: { value: new Color(COLORS.savedStart) },
-      uSavedEnd: { value: new Color(COLORS.savedEnd) },
-      uGlowPhase: glowPhase,
+      // Algo por encima de su color: brilla sin necesidad de otra luz.
+      uSaved: { value: new Color(COLORS.saved).multiplyScalar(1.25) },
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 uFloodedWall, uFloodedRoof, uSavedStart, uSavedEnd;
-        uniform float uGlowPhase;
+        uniform vec3 uFloodedWall, uFloodedRoof, uSaved;
         attribute vec2 aState;`)
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
         vColor.rgb = mix(vColor.rgb, normal.y > 0.5 ? uFloodedRoof : uFloodedWall, aState.x);
-        vColor.rgb = mix(vColor.rgb, mix(uSavedStart, uSavedEnd, uGlowPhase), aState.y);`,
+        vColor.rgb = mix(vColor.rgb, uSaved, aState.y);`,
       );
   };
   const mesh = new InstancedMesh(geometry, material, Math.max(1, placed.length));
@@ -149,16 +150,22 @@ export function createBuildings(
   mesh.frustumCulled = false;
   /** Edificio que ocupa cada copia dibujada. */
   let shown: typeof placed = [];
-  let glowAge = GLOW_SECONDS;
+  /** Segundos que lleva la ola dorada y cuándo le toca a cada edificio. */
+  let wave = WAVE_SECONDS;
+  let starts = new Map<(typeof placed)[number], number>();
   const paint = (): void => {
-    const t = glowAge / GLOW_SECONDS;
-    const glow = t >= 1 ? 0 : reducedMotion.matches ? 0.7 : 0.95 * Math.sqrt(Math.sin(Math.PI * t));
-    glowPhase.value = Math.min(1, t);
-    shown.forEach(({ wet, saved }, slot) => state.setXY(slot, wet, saved ? glow : 0));
+    shown.forEach((building, slot) => state.setXY(slot, building.wet, 0.95 * glowAt(starts.get(building) ?? null, wave)));
     state.needsUpdate = true;
   };
   const outlines = placed.map(({ points }) => points);
   const flooded = (depths: Uint16Array): boolean[] => floodedBuildings(outlines, depths, n, source);
+  /** Los dos resultados que se comparan no cambian: basta con mirarlos una vez. */
+  const results = new WeakMap<Uint16Array, boolean[]>();
+  const resultOf = (depths: Uint16Array): boolean[] => {
+    const known = results.get(depths) ?? flooded(depths);
+    results.set(depths, known);
+    return known;
+  };
   let frames = 0;
 
   const tint = new Color();
@@ -195,26 +202,34 @@ export function createBuildings(
         });
         return;
       }
-      const now = depths && flooded(depths);
+      const now = depths && resultOf(depths);
       placed.forEach((building, k) => {
         building.held = 0;
         building.goal = now?.[k] ? 1 : 0;
       });
-      // Al cambiar de vista se corta el realce.
-      glowAge = GLOW_SECONDS;
+      // Al cambiar de vista se corta la ola.
+      wave = WAVE_SECONDS;
       paint();
     },
-    flashSaved: (mine, without) => {
-      const before = flooded(without);
-      const after = flooded(mine);
+    peek: (depths) => {
+      const now = resultOf(depths);
       placed.forEach((building, k) => {
-        building.saved = before[k] && !after[k];
+        building.held = 0;
+        building.wet = building.goal = now[k] ? 1 : 0;
       });
-      glowAge = 0;
+      wave = WAVE_SECONDS;
+      paint();
+    },
+    flashSaved: (mine, without, along) => {
+      if (reducedMotion.matches) return;
+      const saved = savedBuildings(resultOf(without), resultOf(mine));
+      const when = waveStarts(saved, placed.map(along));
+      starts = new Map(placed.flatMap((building, k) => (when[k] === null ? [] : [[building, when[k]] as const])));
+      if (starts.size > 0) wave = 0;
     },
     update: (dt) => {
-      let busy = glowAge < GLOW_SECONDS;
-      if (busy) glowAge += dt;
+      let busy = wave < WAVE_SECONDS;
+      if (busy) wave += dt;
       for (const building of placed) {
         if (building.wet === building.goal) continue;
         const step = dt / 0.6;

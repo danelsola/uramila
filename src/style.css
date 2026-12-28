@@ -2380,6 +2380,14 @@ dialog .credit {
   font-size: 0.9375rem;
 }
 
+/* Se puede mantener pulsado: ni desplaza la tarjeta ni selecciona el texto. */
+.views button[data-view='without'] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .views button[aria-pressed='true'] {
   background: #fff;
   color: var(--accent);

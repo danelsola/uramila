@@ -2,6 +2,7 @@ import { playbackRate, STEPS_PER_SECOND, STORM_SECONDS, type Scenario } from './
 import { Chronicle, type StormEvent, type StormReport } from './chronicle.ts';
 import { EngineMemory, WaterEngine, type Terrain } from './engine.ts';
 import type { Piece } from './pieces.ts';
+import { currentIn, depthsIn, frameBytes, STILL } from './wire.ts';
 
 export type ToWorker =
   | { type: 'INIT_TOWN'; town: number; terrain: Terrain }
@@ -17,9 +18,11 @@ export type ToWorker =
 
 /** Todo lo que sale lleva el número de localidad, para poder ignorar lo que llegue de la anterior. */
 export type FromWorker = { town: number } & (
-  | { type: 'frame'; time: number; buffer: ArrayBuffer }
+  /** Calados y corriente, uno detrás de otro (véase `wire.ts`), y lo que ha absorbido cada pieza. */
+  | { type: 'frame'; time: number; buffer: ArrayBuffer; soak: number[] }
   | { type: 'event'; event: StormEvent; piece: number | null }
-  | { type: 'done'; percent: number | null; peak: ArrayBuffer; report: StormReport }
+  /** `peak`: calado máximo de cada celda y la corriente que llevaba la crecida. */
+  | { type: 'done'; percent: number | null; peak: ArrayBuffer; report: StormReport; soak: number[] }
   | { type: 'baseline'; key: string; percent: number | null; peak: ArrayBuffer }
 );
 type Message = FromWorker extends infer M ? (M extends unknown ? Omit<M, 'town'> : never) : never;
@@ -44,6 +47,8 @@ const MAX_EVENTS = 4;
 const EVENT_GAP_MS = 4000;
 /** La crónica mira el motor unas ocho veces por segundo de juego. */
 const WATCH_STEPS = 8;
+/** Cada cuánto se apunta la corriente de la crecida: cuatro veces por segundo de juego. */
+const CURRENT_STEPS = STEPS_PER_SECOND / 4;
 
 let town = 0;
 let terrain: Terrain | null = null;
@@ -52,8 +57,25 @@ let stores: { game: EngineMemory; baseline: EngineMemory } | null = null;
 let buffers: ArrayBuffer[] = [];
 let timer = 0;
 
+/** La corriente más fuerte que ha pasado por cada celda. Solo se lee del motor. */
+class Surge {
+  readonly current: Uint8Array;
+  private readonly strongest: Float32Array;
+  private steps = 0;
+
+  constructor(n: number) {
+    this.current = new Uint8Array(n * n * 2).fill(STILL);
+    this.strongest = new Float32Array(n * n);
+  }
+
+  /** Después de cada paso del motor. */
+  follow(engine: WaterEngine): void {
+    if (++this.steps % CURRENT_STEPS === 0) engine.writeCurrent(this.current, this.strongest);
+  }
+}
+
 /** Partida en curso. */
-let game: { engine: WaterEngine; chronicle: Chronicle } | null = null;
+let game: { engine: WaterEngine; chronicle: Chronicle; surge: Surge } | null = null;
 let pending: { event: StormEvent; piece: number | null }[] = [];
 let told = new Set<string>();
 let lastTold = 0;
@@ -66,7 +88,7 @@ let owed = 0;
 let lastFrame = 0;
 
 /** La misma tormenta sin piezas: se calcula antes de jugar o en los huecos de la partida. */
-let baseline: { engine: WaterEngine; key: string } | null = null;
+let baseline: { engine: WaterEngine; key: string; surge: Surge } | null = null;
 
 const send = (message: Message, transfer: Transferable[]): void =>
   scope.postMessage({ ...message, town } as FromWorker, transfer);
@@ -92,7 +114,7 @@ function tick(): void {
 
 function playGame(): void {
   if (!game) return;
-  const { engine, chronicle } = game;
+  const { engine, chronicle, surge } = game;
   const now = performance.now();
   // Si el equipo no llega, el juego va algo más lento en lugar de acumular retraso.
   const rate = speed * playbackRate(engine.time);
@@ -101,27 +123,32 @@ function playGame(): void {
 
   while (engine.time < STORM_SECONDS && (skipping || owed >= STEP)) {
     engine.step();
+    surge.follow(engine);
     owed -= STEP;
     if (++steps % WATCH_STEPS === 0) pending.push(...chronicle.check());
     if (performance.now() - now > (skipping ? FLAT_OUT_SLICE_MS : SLICE_MS)) break;
   }
   if (engine.time >= STORM_SECONDS - STEP / 2) {
-    const peak = peakOf(engine);
-    send({ type: 'done', percent: engine.affectedPercent(), peak, report: chronicle.report() }, [peak]);
+    const peak = peakOf(engine, surge);
+    const [report, soak] = [chronicle.report(), chronicle.soak()];
+    send({ type: 'done', percent: engine.affectedPercent(), peak, report, soak }, [peak]);
     game = null;
     return;
   }
   if (!skipping) tell(now);
-  if (now - lastFrame >= FRAME_MS - 4) sendFrame(engine);
+  if (now - lastFrame >= FRAME_MS - 4) sendFrame(engine, chronicle);
 }
 
 function advanceBaseline(slice: number): void {
   if (!baseline) return;
-  const { engine, key } = baseline;
+  const { engine, key, surge } = baseline;
   const from = performance.now();
-  while (engine.time < STORM_SECONDS && performance.now() - from < slice) engine.step();
+  while (engine.time < STORM_SECONDS && performance.now() - from < slice) {
+    engine.step();
+    surge.follow(engine);
+  }
   if (engine.time < STORM_SECONDS - STEP / 2) return;
-  const peak = peakOf(engine);
+  const peak = peakOf(engine, surge);
   send({ type: 'baseline', key, percent: engine.affectedPercent(), peak }, [peak]);
   baseline = null;
 }
@@ -137,18 +164,20 @@ function tell(now: number): void {
   send({ type: 'event', ...next }, []);
 }
 
-function sendFrame(engine: WaterEngine): void {
+function sendFrame(engine: WaterEngine, chronicle: Chronicle): void {
   const buffer = buffers.pop();
   if (!buffer) return; // El hilo principal aún usa los dos: se salta este fotograma.
   lastFrame = performance.now();
-  engine.writeMillimetres(new Uint16Array(buffer), false);
-  send({ type: 'frame', time: engine.time, buffer }, [buffer]);
+  engine.writeMillimetres(depthsIn(buffer), false);
+  engine.writeCurrent(currentIn(buffer));
+  send({ type: 'frame', time: engine.time, buffer, soak: chronicle.soak() }, [buffer]);
 }
 
-function peakOf(engine: WaterEngine): ArrayBuffer {
-  const peak = new Uint16Array(terrain!.n ** 2);
-  engine.writeMillimetres(peak, true);
-  return peak.buffer;
+function peakOf(engine: WaterEngine, surge: Surge): ArrayBuffer {
+  const peak = new ArrayBuffer(frameBytes(terrain!.n));
+  engine.writeMillimetres(depthsIn(peak), true);
+  currentIn(peak).set(surge.current);
+  return peak;
 }
 
 scope.onmessage = ({ data }) => {
@@ -160,14 +189,18 @@ scope.onmessage = ({ data }) => {
       terrain = data.terrain;
       if (stores?.game.n !== n) {
         stores = { game: new EngineMemory(n), baseline: new EngineMemory(n) };
-        buffers = [0, 1].map(() => new ArrayBuffer(n ** 2 * 2));
+        buffers = [0, 1].map(() => new ArrayBuffer(frameBytes(n)));
       }
       break;
     }
     case 'start': {
       if (!terrain || !stores) break;
       const engine = new WaterEngine(terrain, data.scenario, data.pieces, stores.game);
-      game = { engine, chronicle: new Chronicle(engine, terrain, data.scenario, data.pieces) };
+      game = {
+        engine,
+        chronicle: new Chronicle(engine, terrain, data.scenario, data.pieces),
+        surge: new Surge(terrain.n),
+      };
       pending = [];
       told = new Set();
       lastTold = -Infinity;
@@ -180,7 +213,11 @@ scope.onmessage = ({ data }) => {
     }
     case 'baseline':
       if (!terrain || !stores) break;
-      baseline = { engine: new WaterEngine(terrain, data.scenario, [], stores.baseline), key: data.key };
+      baseline = {
+        engine: new WaterEngine(terrain, data.scenario, [], stores.baseline),
+        key: data.key,
+        surge: new Surge(terrain.n),
+      };
       wake();
       break;
     case 'dropBaseline':
@@ -204,7 +241,7 @@ scope.onmessage = ({ data }) => {
       break;
     case 'recycle':
       // Tras cambiar de rejilla puede volver un búfer del tamaño antiguo.
-      if (terrain && data.buffer.byteLength === terrain.n ** 2 * 2) buffers.push(data.buffer);
+      if (terrain && data.buffer.byteLength === frameBytes(terrain.n)) buffers.push(data.buffer);
       break;
   }
 };

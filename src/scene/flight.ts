@@ -9,16 +9,27 @@ const SIDE = 10;
 /** Altura del centro de giro de la cámara: el plano del suelo en el que se apoyan las poses. */
 const FLOOR = -0.1;
 
-/** Duración en segundos: algo más cuanto más río hay. */
-const SECONDS = { least: 3.5, most: 4 };
-/** Largo de río, en unidades de escena, a partir del que el vuelo dura lo máximo. */
+/**
+ * Arranque, en segundos: un respiro con el pueblo entero a la vista y el acercamiento a la cabecera. El vuelo sobre el río
+ * echa a andar en el último tramo del acercamiento (`runUp`), así que no hay parón entre uno y otro.
+ */
+const OPENING = { hold: 0.4, zoom: 0.95, runUp: 0.55 };
+/** Lo que alarga el arranque la duración del vuelo sobre el río. */
+export const LEAD = OPENING.hold + OPENING.zoom - OPENING.runUp / 2;
+/** La vista general, algo más abierta que el encuadre de juego. */
+const WIDER = 1.1;
+/** Lo que gira como mucho al acercarse: si el río mira al otro lado, la vista general ya sale algo girada. */
+const SWING = 60 * RAD;
+/** Duración del tramo sobre el río, en segundos: algo más cuanto más río hay. */
+const SECONDS = { least: 3.05, most: 3.4 };
+/** Largo de río, en unidades de escena, a partir del que dura lo máximo. */
 const LONG = 11;
-/** Parte del vuelo en la que se sigue el río; después la cámara se eleva y se abre hasta el encuadre. */
+/** Parte del tramo sobre el río en la que se sigue el cauce; después la cámara se eleva y se abre hasta el encuadre. */
 export const RISE = 0.72;
 /** Hasta aquí se sigue avanzando sobre el río, ya frenando: el despegue no arranca en parado. */
 const GLIDE_END = 0.9;
 /** Donde el encuadre mira valle arriba hay que dar la vuelta: cuanto mayor es, antes empieza, y así no marea. */
-const EARLIER = 0.4;
+const EARLIER = 0.68;
 /**
  * La cámara mira al río así de inclinada y a esta distancia. En vertical, más lejos, porque la pantalla es estrecha, y más
  * inclinada, porque es alta: si no, media pantalla quedaría más allá de la maqueta.
@@ -320,7 +331,7 @@ function cruiseOver(river: River, { heightAt }: Route, ahead: number, above: num
 }
 
 /**
- * Vuelo río abajo: la cámara va sobre el cauce, de la cabecera a la salida, mirando a un tramo de más adelante. Al final
+ * Vuelo río abajo: del pueblo entero, la cámara baja a la cabecera y va sobre el cauce hasta la salida, mirando a un tramo de más adelante. Al final
  * se eleva y se abre hasta el encuadre `end`. Si hay que dar la vuelta, gira alrededor de lo que mira, sin perderlo.
  */
 function followRiver(course: readonly Spot[], route: Route, end: Landing): Flight {
@@ -352,11 +363,45 @@ function followRiver(course: readonly Spot[], route: Route, end: Landing): Fligh
     };
   });
 
-  const needs = opened.map((pose) => Math.max(0, lowestEye(route, pose) - eyeOf(pose).y));
-  const frames = envelope(needs, Math.round(FRAMES * 0.07)).map((lift, k): Pose => {
-    const pose = opened[k];
+  return overTerrain(route, fromAbove({ seconds, at: between(opened) }, end, SWING));
+}
+
+/** Pone delante de un vuelo la vista general y el acercamiento hasta donde empieza. */
+function fromAbove(flight: Flight, end: Landing, swing: number): Flight {
+  const { hold, zoom, runUp } = OPENING;
+  const seconds = LEAD + flight.seconds;
+  const start = flight.at(0).turn;
+  const above = {
+    turn: start + clamp(wrap(end.turn - start), -swing, swing),
+    tilt: end.tilt,
+    radius: WIDER * end.radius,
+  };
+  return {
+    seconds,
+    at: (t) => {
+      const now = clamp(t) * seconds;
+      // El reloj del vuelo arranca poco a poco: al acabar el acercamiento ya lleva su velocidad.
+      const since = Math.max(0, now - (hold + zoom - runUp));
+      const flown = since < runUp ? since ** 2 / (2 * runUp) : since - runUp / 2;
+      const pose = flight.at(flown / flight.seconds);
+      const w = step(hold, hold + zoom, now);
+      if (w === 1) return pose;
+      const radius = above.radius * (pose.radius / above.radius) ** w;
+      // El punto al que se va se acerca al centro al ritmo del zoom, como al acercar un mapa.
+      const near = (above.radius - radius) / (above.radius - pose.radius);
+      return { turn: mix(above.turn, pose.turn, w), tilt: mix(above.tilt, pose.tilt, w), radius, x: near * pose.x, z: near * pose.z };
+    },
+  };
+}
+
+/** Sube la cámara lo justo donde rozaría el terreno o una ladera taparía lo que mira. */
+function overTerrain(route: Route, { seconds, at }: Flight): Flight {
+  const poses = TIMES.map(at);
+  const needs = poses.map((pose) => Math.max(0, lowestEye(route, pose) - eyeOf(pose).y));
+  const frames = envelope(needs, Math.round(FRAMES * 0.055)).map((lift, k): Pose => {
+    const pose = poses[k];
     const flat = pose.radius * Math.cos(pose.tilt);
-    const height = pose.radius * Math.sin(pose.tilt) + lift * (1 - step(0.88, 1, TIMES[k]));
+    const height = pose.radius * Math.sin(pose.tilt) + lift * (1 - step(0.91, 1, TIMES[k]));
     return { ...pose, tilt: Math.atan2(height, flat), radius: Math.hypot(height, flat) };
   });
   return { seconds, at: between(frames) };
@@ -365,19 +410,12 @@ function followRiver(course: readonly Spot[], route: Route, end: Landing): Fligh
 /** Sin río claro: barrido suave alrededor del valle, desde algo más cerca y más alto. */
 function sweepOver({ top }: Route, end: Landing): Flight {
   const near = Math.min(end.radius, Math.max(CLOSER * end.radius, NEAREST, (top + ABOVE) / Math.sin(end.tilt)));
-  return {
-    seconds: SECONDS.least,
-    at: (t) => {
-      const e = easeInOutCubic(clamp(t));
-      return {
-        turn: end.turn + SWEEP * (1 - e),
-        tilt: end.tilt + HIGHER * (1 - e),
-        radius: mix(near, end.radius, e),
-        x: 0,
-        z: 0,
-      };
-    },
+  const sweep = (t: number): Pose => {
+    const e = easeInOutCubic(clamp(t));
+    return { turn: end.turn + SWEEP * (1 - e), tilt: end.tilt + HIGHER * (1 - e), radius: mix(near, end.radius, e), x: 0, z: 0 };
   };
+  // La vista general ya sale desde donde empieza el barrido: así solo se gira hacia un lado.
+  return fromAbove({ seconds: SECONDS.least, at: sweep }, end, 0);
 }
 
 export const planFlight = (route: Route, end: Landing): Flight =>

@@ -19,7 +19,19 @@ import {
 import { BASE_Y, MODEL_SIZE, QUALITY, isDesktopView, isLowView, reducedMotion } from '../config/app';
 import type { Rain } from '../sim/config';
 import { HOME_AZIMUTH } from '../town/scale';
-import { CLEAR_SKY, FLASH_GAP, FLASH_POWER, FLASH_SECONDS, flashAt, MOODS, SKY_SECONDS, type Mood } from './weather';
+import {
+  CLEAR_SECONDS,
+  CLEAR_SKY,
+  FLASH_GAP,
+  FLASH_POWER,
+  FLASH_SECONDS,
+  flashAt,
+  MOODS,
+  SKY_SECONDS,
+  SUNBREAK,
+  sunbreakAt,
+  type Mood,
+} from './weather';
 
 /** La vista sube unos píxeles para dejar sitio al botón inferior. */
 export const VIEW_SHIFT_PX = 28;
@@ -80,7 +92,7 @@ export interface Stage {
    * vertical y hacia un lado en el móvil apaisado.
    */
   setCover: (card: Cover | null) => void;
-  /** Cielo y luz de la lluvia que cae; con null, poco a poco, los claros de siempre. */
+  /** Cielo y luz de la lluvia que cae; con null sale el sol y vuelven los de siempre: con movimiento reducido, de golpe. */
   setWeather: (rain: Rain | null) => void;
   /** Un relámpago suave en la luz ambiental. Con movimiento reducido no hay. */
   flash: () => void;
@@ -144,11 +156,12 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   /** Segundos desde el último relámpago. */
   let sinceFlash = Infinity;
   const WHITE = new Color('#FFFFFF');
+  const WARM = new Color(SUNBREAK.sun);
   const stepWeather = (dt: number): boolean => {
     const flashing = sinceFlash < FLASH_SECONDS;
     sinceFlash += dt;
     if (turned === 1 && !flashing) return false;
-    turned = Math.min(1, turned + dt / SKY_SECONDS);
+    turned = Math.min(1, turned + dt / (weather ? SKY_SECONDS : reducedMotion.matches ? 1e-3 : CLEAR_SECONDS));
     const t = MathUtils.smoothstep(turned, 0, 1);
     now.colors.forEach((color, k) => color.lerpColors(from.colors[k], to.colors[k], t));
     now.powers.forEach((_, k) => (now.powers[k] = MathUtils.lerp(from.powers[k], to.powers[k], t)));
@@ -157,9 +170,10 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     studio.lerpColors(background, WHITE, flash * FLASH_POWER.studio);
     sky.color.copy(above);
     sky.groundColor.copy(below);
-    sun.color.copy(light);
+    const sunbreak = weather ? 0 : sunbreakAt(turned);
+    sun.color.copy(light).lerp(WARM, SUNBREAK.tint * sunbreak);
     sky.intensity = now.powers[0] * (1 + flash * FLASH_POWER.sky);
-    sun.intensity = now.powers[1];
+    sun.intensity = now.powers[1] * (1 + SUNBREAK.power * sunbreak);
     fill.intensity = now.powers[2];
     return true;
   };

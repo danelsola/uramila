@@ -112,15 +112,15 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
     await context.close();
   });
 
-  test('con la portada encima espera, y al cerrarla sale una sola vez, sobre la cabecera del río', async (t) => {
+  test('con la portada encima espera, y al cerrarla sale una sola vez, con el pueblo entero a la vista', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors } = await enter(PC, '');
     await page.waitForTimeout(600);
     assert.deepEqual(await flights(page), [0, 0]);
     await page.click('#play');
     await flying(page);
-    const [x, y, z] = (await look(page)).at;
-    assert.ok(Math.abs(x) < HALF && Math.abs(z) < HALF && y < 6, `empieza bajo, sobre la maqueta: ${[x, y, z]}`);
+    const start = await look(page);
+    assert.ok(start.at[1] > 6 && start.far > 2 * HALF, `empieza en la vista general: ${start.at}`);
     // La guía sigue su curso mientras tanto.
     await page.waitForSelector('#app[data-tour="1"]', { state: 'attached' });
     await landed(page);
@@ -225,10 +225,13 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
     await page.waitForFunction(() => !document.querySelector('#start').disabled);
     await page.tap('#start');
     await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
-    await still(page);
-    const storm = await look(page);
-    near(storm.tilt, 39);
-    near(storm.turn, board.turn);
+    // Se mide en cuanto llega: medio segundo después sale la cámara narrativa, que va a 40°.
+    const turn = await (await page.waitForFunction(() => {
+      const { camera, rig } = window.ibaiari;
+      const tilt = (Math.asin(-camera.getWorldDirection(camera.position.clone()).y) * 180) / Math.PI;
+      return Math.abs(tilt - 39) < 0.3 && { turn: (rig.bearing() * 180) / Math.PI };
+    })).jsonValue();
+    near(turn.turn, board.turn);
     near(board.turn, (await framed(page)).turn);
     assert.deepEqual(await flights(page), [1, 0]);
     assert.deepEqual(errors, []);
@@ -254,7 +257,7 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
     await context.close();
   });
 
-  for (const [held, options] of [['PC', PC], ['móvil', PHONE]]) test(`en ${held} baja el valle por encima del río, sin tocar el terreno, y al final se eleva`, async (t) => {
+  for (const [held, options] of [['PC', PC], ['móvil', PHONE]]) test(`en ${held} va del pueblo entero a la cabecera, baja el valle por encima del río, sin tocar el terreno, y al final se eleva`, async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors } = await enter(options, '?herria=tolosa');
     await landed(page);
@@ -274,11 +277,14 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
       return seen;
     });
     const { t: seconds } = path.at(-1);
-    assert.ok(seconds > 3.4 && seconds < 4.6, `dura ${seconds} s`);
+    assert.ok(seconds > 3.9 && seconds < 4.8, `dura ${seconds} s`);
     assert.ok(Math.min(...path.map(({ air }) => air)) > 0.85, 'sin tocar el terreno');
-    const first = path.filter(({ t }) => t < 0.3 * seconds);
-    assert.ok(Math.max(...first.map(({ away }) => away)) < 2, 'va sobre el río');
-    assert.ok(path.at(-1).y > 2 * first[0].y, 'acaba arriba');
+    const rest = path.filter(({ t }) => t < 0.3);
+    assert.ok(Math.max(...rest.map(({ y }) => Math.abs(y - rest[0].y))) < 0.1 * rest[0].y, 'un respiro antes de bajar');
+    const valley = path.filter(({ t }) => t > 1.5 && t < 0.5 * seconds);
+    assert.ok(valley.length > 0 && Math.max(...valley.map(({ away }) => away)) < 2, 'va sobre el río');
+    const low = Math.min(...valley.map(({ y }) => y));
+    assert.ok(rest[0].y > 2 * low && path.at(-1).y > 2 * low, 'empieza y acaba arriba');
     assert.deepEqual(errors, []);
     await context.close();
   });

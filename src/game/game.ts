@@ -21,6 +21,7 @@ import {
 import { floodedByRiver } from '../sim/reach';
 import { inflowShape, rainShape } from '../sim/hydrograph';
 import { orient } from '../sim/orient';
+import { noWater, type Water } from '../sim/wire';
 import type { MapPoint } from '../terrain/ground';
 import { createBuildings, type Buildings } from '../terrain/buildings';
 import type { TownData } from '../town/loader';
@@ -29,6 +30,8 @@ import { createDraftChip } from '../ui/draftChip';
 import type { Hud, Outcome, PrepStep } from '../ui/hud';
 import { keyIsTaken } from '../ui/keys';
 import { createMicroLabel } from '../ui/microLabel';
+import { AT_REST, easeLife, watchPiece, type Life } from './alive';
+import { buzz } from './birth';
 import { createNarrator, type Stop } from './narrator';
 import { covers, PieceView, type PlacedPiece } from './pieceView';
 import { createPlacement } from './placement';
@@ -89,7 +92,7 @@ interface Deps {
 
 /** Lo que queda en la maqueta al acabar la tormenta. */
 interface Aftermath {
-  peak: Uint16Array;
+  peak: Water;
   /** Falta comparar con la misma tormenta sin piezas, que puede llegar más tarde. */
   pending: boolean;
 }
@@ -155,6 +158,8 @@ export function createGame(deps: Deps): Game {
   let outcome: Outcome | null = null;
   let piecesDirty = false;
   let pulse: { piece: PlacedPiece; start: number } | null = null;
+  /** Lo que el agua le hace a cada pieza: lo que se ve ahora y a dónde va. Vacío mientras se colocan. */
+  const lives = new Map<PlacedPiece, { look: ReturnType<typeof watchPiece>; now: Life; goal: Life }>();
   /** Queda una pieza por poner con la tormenta en marcha. */
   let liveLeft = false;
   let paused = false;
@@ -260,6 +265,37 @@ export function createGame(deps: Deps): Game {
     findSpots();
     if (type !== null) select(null);
   };
+  /** Las piezas que notan el agua desde ahora, y las que la aclaran o la hacen romper. */
+  const enliven = (): void => {
+    if (!stay?.ways) return;
+    const { channel } = stay.ways.terrain;
+    for (const piece of pieces) {
+      if (!lives.has(piece)) lives.set(piece, { look: watchPiece(piece, channel, stay.world.ground.grid), now: AT_REST, goal: AT_REST });
+    }
+    stay.world.flood.setPieces(pieces);
+  };
+  const feel = (water: Water, soak: readonly number[]): void =>
+    pieces.forEach((piece, k) => {
+      const life = lives.get(piece);
+      if (life) life.goal = life.look(water, soak[k] ?? 0);
+    });
+  /** Devuelve true mientras alguna pieza siga cambiando. */
+  const stepLives = (dt: number): boolean => {
+    let changing = false;
+    for (const life of lives.values()) {
+      const { now, goal } = life;
+      if (Math.abs(goal.force - now.force) + Math.abs(goal.east - now.east) + Math.abs(goal.south - now.south) < 1e-3) continue;
+      life.now = easeLife(now, goal, dt);
+      changing = true;
+    }
+    return changing;
+  };
+  const lifeOf = (piece: PlacedPiece): Life => lives.get(piece)?.now ?? AT_REST;
+  /** La pieza queda puesta: nace en la maqueta y, en el móvil, se nota en la mano. */
+  const settleDown = (piece: PlacedPiece): void => {
+    piece.bornAt = performance.now();
+    if (touchScreen.matches) buzz();
+  };
   const setLive = (left: boolean): void => {
     liveLeft = left;
     hud.setLive(left);
@@ -271,10 +307,12 @@ export function createGame(deps: Deps): Game {
     const dry = on && piece.type === 'presa' && settle(on, piece.type, piece.x, piece.y).dry;
     hud.showNotice(dry ? 'jokoa.oharra.lehorra' : null);
     sound.tap(true);
+    settleDown(piece);
     pieces.push(piece);
     justPlaced = piece;
     if (phase === 'rain') {
       simulation.addPiece(scenario, piece);
+      enliven();
       setLive(false);
     }
     if (phase === 'rain' || pieces.length >= MAX_PIECES) setTool(null);
@@ -362,7 +400,10 @@ export function createGame(deps: Deps): Game {
       return;
     }
     hud.showNotice(null);
+    const moved = origin.x !== piece.x || origin.y !== piece.y;
     Object.assign(origin, piece);
+    // Girada en su sitio no vuelve a nacer: solo si se ha llevado a otro.
+    if (moved) settleDown(origin);
     sound.tap(true);
     changed();
   };
@@ -599,17 +640,20 @@ export function createGame(deps: Deps): Game {
   const setPaused = (value: boolean): void => {
     paused = value;
     hud.setPaused(value);
+    stay?.world.flood.setFlowing(phase === 'rain', value);
     simulation.setPaused(value || document.hidden);
     sound.setPaused(value || document.hidden);
   };
-  /** Alterna la mancha final entre la partida y la misma tormenta sin piezas. */
-  const showWater = (withPieces: boolean): void => {
-    const depths = withPieces ? aftermath?.peak : simulation.baselinePeak(scenario);
-    if (!depths || !stay) return;
-    stay.world.flood.show(depths);
+  /** Alterna el agua final entre la partida y la misma tormenta sin piezas. Con `peeking`, mientras se mantiene pulsado, al instante. */
+  const showWater = (withPieces: boolean, peeking = false): void => {
+    const water = withPieces ? aftermath?.peak : simulation.baselinePeak(scenario);
+    if (!water || !stay) return;
+    stay.world.flood.show(water, true);
+    stay.world.flood.setPieces(withPieces ? pieces : []);
     stay.view.group.visible = withPieces;
     makeRoom();
-    stay.buildings?.wet(depths);
+    if (peeking) stay.buildings?.peek(water.depths);
+    else stay.buildings?.wet(water.depths);
     hud.setView(withPieces);
     refreshShadows();
   };
@@ -621,7 +665,7 @@ export function createGame(deps: Deps): Game {
     aftermath.pending = false;
     outcome.baseline = baseline;
     const { percent, report } = outcome;
-    const without = simulation.baselinePeak(scenario);
+    const without = simulation.baselinePeak(scenario)?.depths;
     if (percent !== null && baseline !== null && pieces.length > 0) {
       const { epoch } = scenario;
       const { home } = stay.ways.challenge;
@@ -638,7 +682,7 @@ export function createGame(deps: Deps): Game {
           soils: pieces.filter(({ type }) => type === 'lurzorua').length,
           close: outcome.verdict === 'gertu',
           report,
-          wallsHurt: wallsHurt(pieces, aftermath.peak, without, terrain),
+          wallsHurt: wallsHurt(pieces, aftermath.peak.depths, without, terrain),
           byRiver: floodedByRiver(without, terrain.urban, riverside, AFFECTED_DEPTH, RIVER_SHARE),
         });
       }
@@ -646,7 +690,9 @@ export function createGame(deps: Deps): Game {
       outcome.finding = discover(
         findingsIn({ scenario, percent, baseline, won, pieces: pieces.length, report, coastal: stay.world.coastal }),
       );
-      if (without) stay.buildings?.flashSaved(aftermath.peak, without);
+      const { route, ground } = stay.world;
+      const along = (point: MapPoint): number => (route.course ? downstream(route.course, point) : -ground.metresAt(point));
+      if (without) stay.buildings?.flashSaved(aftermath.peak.depths, without, along);
     }
     hud.showOutcome(outcome);
     showProgress();
@@ -675,7 +721,9 @@ export function createGame(deps: Deps): Game {
     setPaused(false);
     setLive(pieces.length < MAX_PIECES);
     hud.setProgress(0);
-    stay.world.flood.show(new Uint16Array(QUALITY.segments ** 2));
+    lives.clear();
+    enliven();
+    stay.world.flood.show(noWater(QUALITY.segments), true);
     stay.world.flood.setOpacity(1, true);
     simulation.start(scenario, pieces);
     sound.startStorm(scenario.rain);
@@ -691,6 +739,8 @@ export function createGame(deps: Deps): Game {
     phase = 'prep';
     outcome = null;
     aftermath = null;
+    lives.clear();
+    piecesDirty = true;
     if (stay) stay.view.group.visible = true;
     makeRoom();
     stay?.buildings?.wet(null);
@@ -819,11 +869,13 @@ export function createGame(deps: Deps): Game {
   };
 
   const simulation = new Simulation({
-    onFrame: (time, depths) => {
+    onFrame: (time, water, soak) => {
       if (phase !== 'rain') return;
-      stay?.world.flood.show(depths);
+      const { depths } = water;
+      stay?.world.flood.show(water);
       stay?.ways?.falls.setFlow(riverFlow(time), depths);
       stay?.buildings?.wet(depths, true);
+      feel(water, soak);
       // La raíz hace que llueva a gusto desde el principio, no solo en el pico.
       const peak = PEAKS[scenario.epoch][scenario.rain].rain / 240;
       rain.setDensity(Math.min(1, Math.sqrt(rainShape(scenario.rain, time)) * (0.25 + 0.75 * peak)));
@@ -840,7 +892,7 @@ export function createGame(deps: Deps): Game {
       const piece = index === null ? undefined : pieces[index];
       if (piece) pulse = { piece, start: performance.now() };
     },
-    onDone: (percent, peak, report) => {
+    onDone: (percent, peak, report, soak) => {
       if (phase !== 'rain') return;
       closeDraft();
       setTool(null);
@@ -853,7 +905,9 @@ export function createGame(deps: Deps): Game {
       sound.endStorm();
       // Al acabar se enseña hasta dónde llegó el agua, que es lo que mide la cifra.
       stay?.world.flood.morphTo(peak);
-      stay?.buildings?.wet(peak);
+      stay?.world.flood.setFlowing(false, false);
+      stay?.buildings?.wet(peak.depths);
+      feel(peak, soak);
       aftermath = { peak, pending: true };
       outcome = {
         percent,
@@ -861,7 +915,7 @@ export function createGame(deps: Deps): Game {
         pieces: pieces.length,
         report,
         goal: null,
-        upstream: scenario.rain === 'euriJasa' && byBigRiver(peak),
+        upstream: scenario.rain === 'euriJasa' && byBigRiver(peak.depths),
         won: false,
         verdict: null,
         hint: null,
@@ -894,6 +948,7 @@ export function createGame(deps: Deps): Game {
     pieces = [];
     selected = justPlaced = null;
     pulse = null;
+    lives.clear();
     outcome = null;
     aftermath = null;
     uraSteps = 0;
@@ -1019,21 +1074,27 @@ export function createGame(deps: Deps): Game {
         chip.follow(screenOf(draft.piece), radiusOf(draft.piece));
       }
       narrator.update(dt);
+      // Con la tormenta parada, las piezas también se quedan como están.
+      const living = !paused && stepLives(dt);
+      if (living && !pulse && !piecesDirty) {
+        view.draw(pieces, null, now, undefined, lifeOf);
+        busy = true;
+      }
       if (pulse) {
         const age = (now - pulse.start) / 1000 / PULSE_SECONDS;
         // Dos latidos suaves; al acabar, un dibujo normal lo deja todo como estaba.
         const force = reducedMotion.matches ? 0.6 : Math.sin(2 * Math.PI * Math.max(0, age)) ** 2;
         if (age < 1 && phase === 'rain') {
-          view.draw(pieces, null, now, { piece: pulse.piece, force });
+          view.draw(pieces, null, now, { piece: pulse.piece, force }, lifeOf);
         } else {
-          view.draw(pieces, null, now);
+          view.draw(pieces, null, now, undefined, lifeOf);
           pulse = null;
         }
         busy = true;
       }
       if (piecesDirty) {
         // La que se está ajustando se ve solo una vez, donde está ahora.
-        piecesDirty = view.draw(pieces.filter((piece) => piece !== draft?.origin), selected, now);
+        piecesDirty = view.draw(pieces.filter((piece) => piece !== draft?.origin), selected, now, undefined, lifeOf);
         refreshShadows();
         busy = true;
       }
