@@ -2,6 +2,7 @@ import type { StormEvent, StormReport } from '../sim/chronicle';
 import { ALL_CELLS, cellKey, type Finding } from '../game/progress';
 import { isWorse, pointsBetween, tenth, type Challenge, type Verdict } from '../game/challenge';
 import type { Aftereffect } from '../game/downstream';
+import { feedbackFor } from '../game/feedback';
 import type { Hint } from '../game/hint';
 import type { ResourceId } from '../game/learnMore';
 import type { Whereabouts, Zone, ZoneSpots } from '../game/zones';
@@ -170,54 +171,6 @@ const EVENT_PIECE: Record<StormEvent, PieceType | null> = {
 const SEA_ICON =
   '<svg viewBox="0 0 32 32"><path d="M3 12c4-4 6 4 10 0s6 4 10 0c2-2 4-2 6 0M3 21c4-4 6 4 10 0s6 4 10 0c2-2 4-2 6 0" fill="none" stroke="#1F6F93" stroke-width="3" stroke-linecap="round" /></svg>';
 
-/** Parte del agua retenida desde la que se dice que las piezas han retenido una parte, o mucha. */
-const SOME_HELD = 0.02;
-const MUCH_HELD = 0.25;
-
-/**
- * Qué se dice del agua retenida, sin contradecir nunca al marcador. Lo retenido se mide en todo el encuadre,
- * y puede ser mucho sin que el casco lo note: en Mutriku, unas piezas junto al Deba no cambian nada en el
- * pueblo. Por eso solo se habla de frenar el agua si la cifra baja, y de frenarla mucho, si se gana.
- */
-function keptLine(held: number, verdict: Verdict | null): string {
-  if (verdict === 'irabazi' && held >= MUCH_HELD) return 'atxikiAsko';
-  if (verdict === 'irabazi' || verdict === 'gertu') return 'atxikiZati';
-  return held >= SOME_HELD ? 'atxikiBestean' : 'atxikiGutxi';
-}
-
-/**
- * Frases sobre lo que hizo cada clase de pieza, de la más a la menos importante. Sin cifras: es un juego, no
- * una medición. Sin veredicto con el que comparar, no se dice nada del agua retenida.
- */
-function balance(report: StormReport, worse: boolean, verdict: Verdict | null): string[] {
-  const { dams, damsOver, walls, wallsDiverting, soft: softs, held } = report;
-  const say = (key: string, values: Record<string, string> = {}): string =>
-    fill(`jokoa.emaitza.balantzea.${key}`, values);
-  const many = (count: number): string => (count > 1 ? 'k' : '');
-
-  const wall: string[] = [];
-  if (walls > 0) {
-    // Solo se culpa a los muros si no hay presas que también puedan haber empeorado las cosas.
-    if (wallsDiverting === 0) wall.push(say(`hormaLehor${many(walls)}`));
-    else if (worse && dams === 0) wall.push(say(`hormaHerrira${many(wallsDiverting)}`));
-    else wall.push(say(`hormaBehera${many(wallsDiverting)}`));
-  }
-  const dam: string[] = [];
-  if (dams > 0) {
-    if (damsOver === 0) dam.push(say(`presaEutsi${many(dams)}`));
-    else if (dams === 1) dam.push(say('presaGainezka'));
-    else dam.push(say('presakGainezka', { n: String(damsOver), m: String(dams) }));
-  }
-  const kept: string[] = [];
-  if (dams + walls + softs === 0) kept.push(say('atxikiBatere'));
-  else if (dams + softs > 0 && verdict) kept.push(say(keptLine(held, verdict)));
-  return worse ? [...wall, ...kept, ...dam] : [...kept, ...dam, ...wall];
-}
-
-/** ¿Ha bajado el agua con piezas naturales? Entonces se recuerda, en una frase, para qué más sirven. */
-const showsBenefits = ({ dams, soft }: StormReport, verdict: Verdict | null): boolean =>
-  dams + soft > 0 && (verdict === 'irabazi' || verdict === 'gertu');
-
 /** Escalones del explorador de riesgo, en el orden de sus botones. */
 const URA_YEARS = ['10', '100', '500'] as const;
 
@@ -231,8 +184,6 @@ export function createHud(tour: Tour): Hud {
   const app = byId('app');
   const loading = byId('loading');
   const notice = byId('notice');
-  const pill = byId<HTMLButtonElement>('scenario-pill');
-  const panel = byId('scenario-panel');
   const undo = byId<HTMLButtonElement>('undo');
   const clear = byId<HTMLButtonElement>('clear');
   const fast = byId<HTMLButtonElement>('fast');
@@ -306,19 +257,11 @@ export function createHud(tour: Tour): Hud {
   let foldedForUra = false;
 
   const inRiskStep = (): boolean => app.dataset.phase === 'prep' && app.dataset.step === 'risk';
-  /** Paso 2 de la entrada: la leyenda del nivel activo y el botón que lleva al siguiente. */
+  /** Paso 2 de la entrada: el nivel activo y su leyenda. */
   const renderGuided = (): void => {
     const shown = Math.max(1, uraSteps);
-    // Con la guía, el botón principal lleva a las piezas desde cualquier nivel.
-    const last = shown === URA_YEARS.length || tour.isActive();
-    const years = (k: number): string => t(`uraGeruza.t${URA_YEARS[k - 1]}`);
     guidedButtons.forEach((button, k) => press(button, k + 1 === shown));
     setText(byId('guided-line'), `uraGeruza.azalpena.t${URA_YEARS[shown - 1]}`);
-    guidedNext.textContent = last
-      ? t('uraGeruza.piezakJarri')
-      : fill('jokoa.sarrera.hurrengoa', { n: years(shown + 1) });
-    // En el último nivel el botón principal ya lleva a las piezas.
-    byId('guided-skip').classList.toggle('spent', last);
   };
   const renderExplorer = (): void => {
     // En el paso 2 los niveles van en la barra de abajo.
@@ -381,25 +324,18 @@ export function createHud(tour: Tour): Hud {
     const { epoch } = scenario;
     byId('climate').hidden = epoch === 'gaur';
     byId('climate-change').textContent = epoch === 'gaur' ? '' : t(`jokoa.klima.${coastal ? 'kostaldea' : 'barnealdea'}.${epoch}`);
-    byId('scenario-epoch').textContent = t(`jokoa.${scenario.epoch}`);
-    byId('scenario-rain').textContent = t(`jokoa.${scenario.rain}`);
     for (const [key, dot] of dots) {
       dot.className = [won.has(key) ? 'won' : '', key === cellKey(scenario) ? 'here' : ''].join(' ').trim();
     }
     byId('won').textContent = fill('jokoa.erronka.laburra', { n: String(won.size) });
     byId('won-text').textContent = fill('jokoa.erronka.gaindituak', { n: String(won.size) });
     byId('goal').textContent = goal === null ? '' : fill('jokoa.erronka.helburua', { n: floodText(goal) });
-    byId('goal-short').textContent = byId('goal').textContent;
     for (const button of epochButtons) press(button, button.dataset.epoch === scenario.epoch);
     for (const button of rainButtons) press(button, button.dataset.rain === scenario.rain);
   };
 
-  /** Objetivo, marca, hallazgo y conmutador con / sin piezas. */
+  /** Marca, siguientes retos y conmutador con / sin piezas. */
   const renderExtras = (result: Outcome): void => {
-    const line = (id: string, text: string): void => {
-      byId(id).hidden = text === '';
-      byId(id).textContent = text;
-    };
     const { previous: best, percent: mine } = result;
     let challenge = '';
     if (mine !== null && result.goal !== null) {
@@ -411,12 +347,9 @@ export function createHud(tour: Tour): Hud {
         challenge += ` ${fill('jokoa.erronka.onena', { a: floodText(best) })}`;
       }
     }
-    line('challenge', challenge.trim());
+    byId('challenge').hidden = challenge === '';
+    byId('challenge').textContent = challenge.trim();
     byId('challenge').classList.toggle('won', result.won);
-    byId('upstream').hidden = !result.upstream || mine === null;
-    line('finding', result.finding ? t(`jokoa.aurkikuntzak.${result.finding}`) : '');
-    line('effect', result.effect ? t(`jokoa.emaitza.ondorioa.${result.effect}`) : '');
-    byId('effect').dataset.effect = result.effect ?? '';
     // Con el mapa oficial a la vista no se enseña ninguna cifra del juego: las piezas no lo cambian.
     const official = uraSteps > 0;
     byId('views').hidden = official || result.pieces === 0;
@@ -424,8 +357,8 @@ export function createHud(tour: Tour): Hud {
     // Tras ganar hoy o con lluvia más suave, se propone el mismo pueblo algo más difícil.
     const next = { e2050: scenario.epoch === 'gaur', euriJasa: scenario.rain !== 'euriJasa' };
     for (const button of harderButtons) button.hidden = !result.won || !next[button.dataset.harder as keyof typeof next];
-    byId('to-2100').hidden = !result.to2100;
-    byId('harder').hidden = !result.to2100 && !(result.won && (next.e2050 || next.euriJasa));
+    byId('to-2100').hidden = official || !result.to2100;
+    byId('harder').hidden = !(result.won && (next.e2050 || next.euriJasa));
     for (const button of viewButtons) {
       press(button, (button.dataset.view === 'with') === withPieces);
       const without = button.dataset.view === 'without';
@@ -453,35 +386,20 @@ export function createHud(tour: Tour): Hud {
 
   const renderOutcome = (): void => {
     if (!outcome) return;
-    byId('figures').hidden = uraSteps > 0; // Antes de medir la línea de balance.
-    const { percent: mine, baseline, pieces, report, verdict, hint, goal: target } = outcome;
+    byId('figures').hidden = uraSteps > 0;
+    const { percent: mine, baseline, pieces, verdict, goal: target } = outcome;
     const headline = byId('headline');
     const other = baseline ?? null;
     const worse = mine !== null && other !== null && isWorse(mine, other);
     const comparison = byId('comparison');
-    // Dos líneas como mucho: la segunda frase solo se añade si cabe.
-    const line = byId('balance');
-    const benefits = showsBenefits(report, verdict);
-    // Con pista, la frase de los beneficios ocupa el sitio del balance: la tarjeta no crece.
-    // Y la línea de lo que pasa río abajo, el suyo.
-    const said = outcome.effect || (benefits && hint) ? [] : balance(report, worse, verdict);
-    line.hidden = said.length === 0 && !benefits;
-    const facts = document.createElement('span');
-    facts.className = 'facts';
-    line.replaceChildren(facts);
-    facts.textContent = said.slice(0, 2).join(' ');
-    if (line.clientHeight > 2.5 * parseFloat(getComputedStyle(line).lineHeight)) facts.textContent = said[0] ?? '';
-    if (benefits) {
-      // Sigue en el mismo párrafo: ni bloque ni color propios.
-      const more = document.createElement('span');
-      more.className = 'benefits';
-      more.textContent = t('jokoa.emaitza.onurak');
-      line.append(' ', more);
-    }
+    const said = feedbackFor({ ...outcome, noFigure: mine === null, worse });
+    const feedback = byId('feedback');
+    feedback.hidden = said === null;
+    feedback.textContent = said ? fill(said.key, said.values ?? {}) : '';
+    feedback.dataset.kind = said?.kind ?? '';
+    feedback.dataset.effect = outcome.effect ?? '';
     renderExtras(outcome);
     renderHook(outcome);
-    byId('hint').hidden = hint === null;
-    byId('hint').textContent = hint ? t(`jokoa.emaitza.pista.${hint}`) : '';
 
     comparison.className = 'comparison';
     byId('result').dataset.verdict = verdict ?? '';
@@ -499,7 +417,6 @@ export function createHud(tour: Tour): Hud {
       byId('score-from').textContent = floodText(other);
       byId('score-to').textContent = floodText(mine);
       byId('score-cut').textContent = pointsText(pointsBetween(other, mine));
-      byId('seen').textContent = flooded;
       const advice = worse ? 'okerrago' : verdict;
       comparison.textContent = fill(`jokoa.emaitza.epaia.azalpena.${advice}`, { n: floodText(target) });
     } else if (pieces === 0) {
@@ -525,7 +442,6 @@ export function createHud(tour: Tour): Hud {
     byId('live').textContent = '';
   };
   onLangChange(renderAll);
-  tour.onToggle(renderGuided);
   for (const button of langButtons) {
     button.addEventListener('click', () => {
       setLang(button.dataset.lang as Lang);
@@ -553,20 +469,6 @@ export function createHud(tour: Tour): Hud {
     onDismiss?.();
   });
 
-  const openPanel = (open: boolean): void => {
-    panel.classList.toggle('open', open);
-    pill.setAttribute('aria-expanded', String(open));
-  };
-  pill.addEventListener('click', () => openPanel(!panel.classList.contains('open')));
-  document.addEventListener('pointerdown', (event) => {
-    if (!byId('scenario').contains(event.target as Node)) openPanel(false);
-  });
-  byId('scenario').addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !panel.classList.contains('open')) return;
-    openPanel(false);
-    pill.focus();
-  });
-
   const result = byId('result');
   const movable = makeMovable(result, byId('result-head'), byId<HTMLButtonElement>('grip'));
   const setFold = (open: boolean): void => {
@@ -574,8 +476,7 @@ export function createHud(tour: Tour): Hud {
     byId('result-body').hidden = byId('result-actions').hidden = !open;
     result.classList.toggle('folded', !open);
     fold.setAttribute('aria-expanded', String(open));
-    if (open) renderOutcome(); // Con la tarjeta a la vista se sabe qué cabe en la línea de balance.
-    else movable.dock();
+    if (!open) movable.dock();
   };
 
   const shareText = byId('share-text');
@@ -783,10 +684,6 @@ export function createHud(tour: Tour): Hud {
         tour.explored();
       });
       tour.onMap(() => handlers.onUra(1));
-      guidedNext.addEventListener('click', () => {
-        if (uraSteps < URA_YEARS.length && !tour.isActive()) handlers.onUra(uraSteps + 1);
-        else handlers.onPieces();
-      });
       for (const button of document.querySelectorAll('[data-to-pieces]')) {
         button.addEventListener('click', handlers.onPieces);
       }
@@ -847,7 +744,6 @@ export function createHud(tour: Tour): Hud {
       app.dataset.phase = phase;
       tour.update({ phase });
       loading.hidden = phase !== 'loading';
-      openPanel(false);
       clearNotice();
       hideToast();
       if (phase !== 'prep') hideCard();
@@ -874,7 +770,6 @@ export function createHud(tour: Tour): Hud {
       const focusInside = document.activeElement?.closest('.hud-bottom') != null;
       app.dataset.step = step;
       tour.update({ step });
-      openPanel(false);
       renderExplorer();
       if (!focusInside) return;
       ({ frame: seeRisk, risk: guidedNext, place: pieceButtons[0] })[step].focus();
@@ -889,7 +784,6 @@ export function createHud(tour: Tour): Hud {
       tour.update({ holding: type !== null });
       renderGuide();
       renderZones();
-      if (type) openPanel(false);
     },
     setCount: (count, limit) => {
       byId('counter').textContent = `${count}/${limit}`;
@@ -978,7 +872,7 @@ export function createHud(tour: Tour): Hud {
         verdict && percent !== null && baseline !== null
           ? `${t('jokoa.emaitza.piezarikGabe')}: ${floodText(baseline)}. ${t('jokoa.emaitza.piezekin')}: ${floodText(percent)}. ${pointsText(pointsBetween(baseline, percent))}`
           : null;
-      announce(byId('headline').textContent, floodedText(), change, byId('comparison').textContent, byId('hint').textContent, byId('effect').textContent);
+      announce(byId('headline').textContent, change ? t('jokoa.emaitza.azalera') : floodedText(), change, byId('comparison').textContent, byId('feedback').textContent);
     },
     setUra: (state, blank = false) => {
       if (state !== 0) clearNotice();

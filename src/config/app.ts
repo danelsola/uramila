@@ -33,12 +33,6 @@ export const COLORS = {
   urban: '#A68B6B',
   streets: '#A68B6B',
   river: '#4FA3C7',
-  /** Agua simulada: remansada, con prisa y su espuma. Ocre mineral y translúcido, nunca barro. */
-  waterCalm: '#7FD3DC',
-  waterRiver: '#2F93B4',
-  waterClear: '#86DCCB',
-  waterMineral: '#D6A44E',
-  foam: '#FBFDFB',
   wall: '#EFE6D5',
   roof: '#C99573',
   /** Edificios a los que llega el agua. */

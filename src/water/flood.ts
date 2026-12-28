@@ -10,19 +10,20 @@ import {
   RGFormat,
   type BufferGeometry,
 } from 'three';
-import { COLORS, QUALITY, reducedMotion } from '../config/app';
+import { QUALITY, reducedMotion } from '../config/app';
 import type { Piece } from '../sim/pieces';
 import { FASTEST, noWater, STILL, type Water } from '../sim/wire';
 import { toScene, type GroundSurface } from '../terrain/ground';
 import { BLEND_GLSL } from '../terrain/materials';
 import { waterMood } from './mood';
+import { FOAM, WATER } from './palette';
 import { RIPPLE_GLSL, waterClock } from './sea';
 import { createStreaks } from './streaks';
 
 /** Milímetros a metros en coma flotante de 16 bits, que la GPU sí sabe interpolar. */
 const TO_HALF = Uint16Array.from({ length: 65536 }, (_, mm) => DataUtils.toHalfFloat(mm / 1000));
 
-/** Velocidad en m/s con la que el agua empieza a enturbiarse y a la que lleva todo el color; la honda cuenta algo más. */
+/** Velocidad en m/s con la que el agua empieza a oscurecerse y a la que es ya del azul más intenso; la honda cuenta algo más. */
 const RUSH = { from: 0.45, to: 2.4, perMetre: 0.16 };
 /** Al acabar la tormenta los trazos se quedan, más tenues: enseñan por dónde venía la crecida. */
 const RESTING = 0.6;
@@ -83,12 +84,12 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       uSeaY: seaY,
       uTime: waterClock,
       uYPerMetre: { value: yPerMetre },
-      uCyan: { value: new Color(COLORS.waterCalm) },
-      uRiver: { value: new Color(COLORS.waterRiver) },
-      uClear: { value: new Color(COLORS.waterClear) },
-      uMineral: { value: new Color(COLORS.waterMineral) },
-      uFoam: { value: new Color(COLORS.foam) },
-      uDeep: { value: new Color(COLORS.seaMiddle) },
+      uCyan: { value: new Color(WATER.calm) },
+      uRiver: { value: new Color(WATER.river) },
+      uClear: { value: new Color(WATER.clear) },
+      uSwift: { value: new Color(WATER.swift) },
+      uFoam: { value: new Color(FOAM) },
+      uDeep: { value: new Color(WATER.deep) },
     });
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -111,7 +112,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
         `#include <common>
         uniform sampler2D uDepth, uCurrent, uMood;
         uniform float uOpacity, uTime;
-        uniform vec3 uCyan, uRiver, uDeep, uClear, uMineral, uFoam;
+        uniform vec3 uCyan, uRiver, uDeep, uClear, uSwift, uFoam;
         varying vec2 vMapPos;
         ${BLEND_GLSL}
         ${RIPPLE_GLSL}
@@ -132,7 +133,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
         vec3 water = blendLayer(uCyan, uRiver, smoothstep(0.05, 1.2, depth));
         water = blendLayer(water, uDeep, 0.55 * smoothstep(1.2, 6.0, depth));
         water = blendLayer(water, uClear, 0.45 * mood.r);
-        water = blendLayer(water, uMineral, 0.6 * rush);
+        water = blendLayer(water, uSwift, 0.7 * rush);
         float lather = max(smoothstep(0.8, 1.0, rush) * 0.5, clash);
         float foam = 0.0;
         if (lather > 0.02) {
@@ -144,7 +145,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
           foam = lather * smoothstep(0.1, 0.42, grain);
         }
         diffuseColor.rgb = blendLayer(water, uFoam, 0.85 * foam);
-        diffuseColor.a = uOpacity * max(mix(0.35 + 0.2 * rush, 0.93 - 0.13 * max(rush, mood.r), smoothstep(0.025, 0.5, depth)), 0.8 * foam);`,
+        diffuseColor.a = uOpacity * max(mix(0.4 + 0.2 * rush, 0.93 - 0.13 * mood.r, smoothstep(0.025, 0.5, depth)), 0.8 * foam);`,
       )
       .replace(
         '#include <normal_fragment_maps>',

@@ -40,11 +40,8 @@
             <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
         </div>
+        <!-- Solo en PC: en el móvil, el año y la lluvia se eligen en un único sitio, la cápsula de «Euria egin». -->
         <div id="scenario" class="scenario only-prep">
-          <button type="button" id="scenario-pill" class="pill" aria-expanded="false" aria-controls="scenario-panel">
-            <span class="pill-lines"><span id="scenario-name"><span id="scenario-epoch"></span><span class="between"> · </span><span id="scenario-rain"></span></span><small id="goal-short"></small></span>
-            <svg viewBox="0 0 12 8" width="13" height="9" aria-hidden="true"><path d="M1.5 1.5h9L6 6.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
-          </button>
           <div id="scenario-panel" class="scenario-panel">
             <!-- En PC, src/ui/dock.ts lo lleva a la barra de abajo, junto al botón de la lluvia. -->
             <div id="choices" class="choices" role="group" data-i18n-aria="jokoa.aukeratu">
@@ -85,10 +82,10 @@
           </button>
           <div id="explorer" class="explorer" role="group" aria-labelledby="explorer-title" hidden>
             <p id="explorer-title" class="map-title" data-i18n="uraGeruza.iturria"></p>
-            <div class="steps">
-              <button type="button" data-ura="10" aria-pressed="false"><span class="dot t10"></span><span data-i18n="uraGeruza.t10"></span></button>
-              <button type="button" data-ura="100" aria-pressed="false"><span class="dot t100"></span><span data-i18n="uraGeruza.t100"></span></button>
-              <button type="button" data-ura="500" aria-pressed="false"><span class="dot t500"></span><span data-i18n="uraGeruza.t500"></span></button>
+            <div class="steps" role="group" aria-labelledby="explorer-title">
+              <button type="button" data-ura="10" aria-pressed="false"><span class="dot t10"></span><span class="level"><strong data-i18n="uraGeruza.t10"></strong><span class="between"> · </span><span class="term" data-i18n="uraGeruza.epea.t10"></span></span></button>
+              <button type="button" data-ura="100" aria-pressed="false"><span class="dot t100"></span><span class="level"><strong data-i18n="uraGeruza.t100"></strong><span class="between"> · </span><span class="term" data-i18n="uraGeruza.epea.t100"></span></span></button>
+              <button type="button" data-ura="500" aria-pressed="false"><span class="dot t500"></span><span class="level"><strong data-i18n="uraGeruza.t500"></strong><span class="between"> · </span><span class="term" data-i18n="uraGeruza.epea.t500"></span></span></button>
             </div>
             <p id="explorer-line" role="status"></p>
             <p id="explorer-blank" class="map-blank" hidden><span data-i18n="uraGeruza.eremurikEz"></span> <a class="official-sheet" href="https://opendata.euskadi.eus/catalogo/-/geograficos/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/" target="_blank" rel="noopener noreferrer"><span data-i18n="uraGeruza.fitxa"></span><span class="sr-only"> (<span data-i18n="iturriak.leihoBerria"></span>)</span></a></p>
@@ -192,19 +189,18 @@
           <button type="button" id="straight" class="link-button" data-to-pieces data-i18n="jokoa.sarrera.zuzenean"></button>
         </div>
 
-        <!-- Paso 2: los tres riesgos de URA, clic a clic. -->
+        <!-- Paso 2: los tres mapas de URA, para compararlos, y el botón que lleva a las piezas. -->
         <div id="guided" class="guided only-prep only-risk" role="group" aria-labelledby="guided-title">
           <p id="guided-title" class="map-title" data-i18n="uraGeruza.iturria"></p>
-          <div class="steps">
-            <button type="button" data-ura="10" aria-pressed="true"><span class="dot t10"></span><span data-i18n="uraGeruza.t10"></span></button>
-            <button type="button" data-ura="100" aria-pressed="false"><span class="dot t100"></span><span data-i18n="uraGeruza.t100"></span></button>
-            <button type="button" data-ura="500" aria-pressed="false"><span class="dot t500"></span><span data-i18n="uraGeruza.t500"></span></button>
+          <div id="guided-steps" class="steps" role="group" aria-labelledby="guided-title">
+            <button type="button" data-ura="10" aria-pressed="true"><span class="dot t10"></span><span class="level"><strong data-i18n="uraGeruza.t10"></strong><span class="between"> · </span><span class="term" data-i18n="uraGeruza.epea.t10"></span></span></button>
+            <button type="button" data-ura="100" aria-pressed="false"><span class="dot t100"></span><span class="level"><strong data-i18n="uraGeruza.t100"></strong><span class="between"> · </span><span class="term" data-i18n="uraGeruza.epea.t100"></span></span></button>
+            <button type="button" data-ura="500" aria-pressed="false"><span class="dot t500"></span><span class="level"><strong data-i18n="uraGeruza.t500"></strong><span class="between"> · </span><span class="term" data-i18n="uraGeruza.epea.t500"></span></span></button>
           </div>
           <p id="guided-line" role="status"></p>
           <p id="guided-blank" class="map-blank" hidden><span data-i18n="uraGeruza.eremurikEz"></span> <a class="official-sheet" href="https://opendata.euskadi.eus/catalogo/-/geograficos/servicio-de-visualizacion-de-las-capas-de-la-agencia-vasca-del-agua-ura/" target="_blank" rel="noopener noreferrer"><span data-i18n="uraGeruza.fitxa"></span><span class="sr-only"> (<span data-i18n="iturriak.leihoBerria"></span>)</span></a></p>
           <p class="map-note" data-i18n="uraGeruza.oharra"></p>
-          <button type="button" id="guided-skip" class="link-button" data-to-pieces data-i18n="jokoa.sarrera.saltatu"></button>
-          <button type="button" id="guided-next" class="main-button"></button>
+          <button type="button" id="guided-next" class="main-button" data-to-pieces data-i18n="uraGeruza.piezakJarri"></button>
         </div>
 
         <!-- Paso 3: piezas y lluvia. -->
@@ -213,18 +209,22 @@
             <button type="button" data-piece="basoa" aria-pressed="false">
               <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 27v-5M22 28v-6" stroke="#7A5A38" stroke-width="2.4" stroke-linecap="round" /><path d="M10 5l6 9h-3l4 8H3l4-8H4z" fill="#7FA072" /><path d="M22 9l5 7h-2l4 7H15l4-7h-2z" fill="#5F8557" /></svg>
               <span data-i18n="jokoa.basoa"></span>
+              <span class="short" data-i18n="jokoa.laburrean.basoa"></span>
             </button>
             <button type="button" data-piece="presa" aria-pressed="false">
               <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 28c3.5-2 5.5 1.5 9 0s5.5-1.5 9 0 5 1.5 8 0" fill="none" stroke="#2F8FBF" stroke-width="2.4" stroke-linecap="round" /><path d="M5 21.5h22M5 15h22M5 8.5h22" stroke="#8A5A32" stroke-width="5" stroke-linecap="round" /><path d="M6 20.7h19M6 14.2h19M6 7.7h19" stroke="#C08A54" stroke-width="1.8" stroke-linecap="round" /><path d="M1 24.5a3.6 3.6 0 01.2-6.2 3.5 3.5 0 015.3-2.3 3.6 3.6 0 012 5 3.2 3.2 0 01-1 3.5zM31 24.5a3.6 3.6 0 00-.2-6.2 3.5 3.5 0 00-5.3-2.3 3.6 3.6 0 00-2 5 3.2 3.2 0 001 3.5z" fill="#5F8557" /><path d="M3.4 19.2a2 2 0 013.2-1M28.6 19.2a2 2 0 00-3.2-1" fill="none" stroke="#94B485" stroke-width="1.6" stroke-linecap="round" /></svg>
               <span data-i18n="jokoa.presa"></span>
+              <span class="short" data-i18n="jokoa.laburrean.presa"></span>
             </button>
             <button type="button" data-piece="lurzorua" aria-pressed="false">
               <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 13l13 6-13 6-13-6z" fill="#8CCBAC" /><path d="M3 19l13 6 13-6v3l-13 6-13-6z" fill="#5C9A7C" /><path d="M11 3v6M16 5v8M21 3v6" stroke="#2F8FBF" stroke-width="2.4" stroke-linecap="round" /></svg>
               <span data-i18n="jokoa.lurzorua"></span>
+              <span class="short" data-i18n="jokoa.laburrean.lurzorua"></span>
             </button>
             <button type="button" data-piece="horma" aria-pressed="false">
               <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12l5-4h19v13l-5 4H4z" fill="#A9ACAE" /><path d="M4 12l5-4h19l-5 4z" fill="#D3D5D6" /><path d="M23 12l5-4v13l-5 4z" fill="#84888B" /></svg>
               <span data-i18n="jokoa.horma"></span>
+              <span class="short" data-i18n="jokoa.laburrean.horma"></span>
             </button>
           </div>
           <!-- Colocación asistida: solo se ve al llegar con el teclado; el lector de pantalla la lee siempre. -->
@@ -277,23 +277,18 @@
             </button>
           </div>
           <div id="score" class="score" hidden>
+            <p class="seen" data-i18n="jokoa.emaitza.azalera"></p>
             <p class="change"><span id="score-from"></span> <span class="arrow" aria-hidden="true">→</span> <strong id="score-to"></strong> <span id="score-cut" class="cut"></span></p>
-            <p id="seen" class="seen"></p>
           </div>
           <div id="result-body">
             <div id="figures">
               <p id="comparison" class="comparison"></p>
-              <p id="hint" class="hint" hidden></p>
-              <!-- Lo que pasa río abajo: el agua que empuja un muro o el efecto esponja. -->
-              <p id="effect" class="effect" hidden></p>
-              <p id="balance" class="balance" hidden></p>
-              <p id="upstream" class="upstream" data-i18n="jokoa.emaitza.ibaiHandia" hidden></p>
               <p id="challenge" class="challenge" hidden></p>
-              <p id="finding" class="finding" hidden></p>
-              <!-- Tras reducir el agua: las mismas piezas en 2100, de un toque; tras ganar, además, el mismo pueblo más difícil. -->
+              <!-- Una sola frase: la elige src/game/feedback.ts. -->
+              <p id="feedback" class="feedback" hidden></p>
+              <!-- Tras ganar, el mismo pueblo más difícil. -->
               <div id="harder" class="harder" role="group" aria-labelledby="harder-title" hidden>
                 <span id="harder-title" data-i18n="jokoa.emaitza.hurrengoa"></span>
-                <button type="button" id="to-2100" class="to-2100" data-i18n="jokoa.emaitza.probatu2100"></button>
                 <button type="button" data-harder="e2050" data-i18n="jokoa.e2050"></button>
                 <button type="button" data-harder="euriJasa" data-i18n="jokoa.euriJasa"></button>
               </div>
@@ -305,17 +300,19 @@
           </div>
           <div id="result-actions" class="actions">
             <button type="button" id="replay" class="main-button" data-i18n="jokoa.emaitza.berriro"></button>
-            <button type="button" id="ura" class="second-button" aria-pressed="false" data-i18n="uraGeruza.erakutsi"></button>
+            <!-- Las mismas piezas en 2100, de un toque, si han reducido el agua. -->
+            <button type="button" id="to-2100" class="second-button" data-i18n="jokoa.emaitza.probatu2100" hidden></button>
             <!-- «Gehiago jakin»: un recurso ligado a la partida y, debajo, todos. -->
             <a id="hook" class="hook" target="_blank" rel="noopener noreferrer">
               <strong id="hook-question"></strong>
               <small id="hook-source"></small><span class="sr-only"> (<span data-i18n="iturriak.leihoBerria"></span>)</span>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5h11v11M19 5L5.5 18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </a>
-            <div class="more-row">
-              <button type="button" id="more" class="link-button" aria-haspopup="dialog" data-i18n="jokoa.emaitza.guztiak" data-i18n-aria="jokoa.emaitza.guztiakIzena"></button>
+            <button type="button" id="more" class="link-button more" aria-haspopup="dialog" data-i18n="jokoa.emaitza.guztiak" data-i18n-aria="jokoa.emaitza.guztiakIzena"></button>
+            <div class="quiet-row">
+              <button type="button" id="ura" class="link-button" aria-pressed="false" data-i18n="uraGeruza.erakutsi"></button>
               <button type="button" id="share" class="link-button share">
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.6 10.7l6.8-3.9M8.6 13.3l6.8 3.9" stroke="currentColor" stroke-width="2" /><g fill="currentColor"><circle cx="6" cy="12" r="3" /><circle cx="18" cy="5.5" r="3" /><circle cx="18" cy="18.5" r="3" /></g></svg>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8.6 10.7l6.8-3.9M8.6 13.3l6.8 3.9" stroke="currentColor" stroke-width="2" /><g fill="currentColor"><circle cx="6" cy="12" r="3" /><circle cx="18" cy="5.5" r="3" /><circle cx="18" cy="18.5" r="3" /></g></svg>
                 <span id="share-text" data-i18n="jokoa.partekatu.botoia"></span>
               </button>
             </div>

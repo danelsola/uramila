@@ -8,8 +8,8 @@ const STORAGE_KEY = 'ibaiari-gida';
 const TARGETS: Record<TourStep, string | null> = {
   1: '#town-pill',
   2: null,
-  // Sin el mapa de URA a la vista, a las piezas se va desde la barra del encuadre.
-  3: '#guided-next, #straight',
+  // Los tres mapas para comparar y el botón que lleva a las piezas; sin el mapa a la vista, se va desde la barra del encuadre.
+  3: '#guided-steps, #guided-next, #straight',
   4: '.bar [data-piece="basoa"]',
   5: null,
   // Solo en PC, donde el selector está en la barra de abajo.
@@ -36,8 +36,6 @@ export interface Tour {
   explored: () => void;
   /** Cómo abrir las zonas de URA: el paso 3 empieza con ellas a la vista. */
   onMap: (open: () => void) => void;
-  /** Avisa al empezar y al terminar. */
-  onToggle: (listener: (active: boolean) => void) => void;
 }
 
 const seen = (): boolean => {
@@ -64,7 +62,6 @@ export function createTour(): Tour {
   const live = document.querySelector<HTMLElement>('#tour-live')!;
   const skip = document.querySelector<HTMLButtonElement>('#tour-skip')!;
   const next = document.querySelector<HTMLButtonElement>('#tour-next')!;
-  const listeners: ((active: boolean) => void)[] = [];
 
   let facts: TourFacts = { ...TOUR_START };
   let active = false;
@@ -104,13 +101,15 @@ export function createTour(): Tour {
     if (active === next) return;
     active = next;
     app.classList.toggle('touring', next);
-    for (const listener of listeners) listener(next);
   };
 
   const finish = (): void => {
     if (!active) return;
     remember();
-    const control = targets(shown).find((target) => target.offsetParent !== null);
+    // Si el halo va en un grupo, vale su botón elegido.
+    const control = targets(shown)
+      .map((target) => (target.matches('button') ? target : target.querySelector<HTMLElement>("[aria-pressed='true']")))
+      .find((target) => target && target.offsetParent !== null);
     const focusInside = pill.contains(document.activeElement);
     show(null);
     toggle(false);
@@ -186,6 +185,5 @@ export function createTour(): Tour {
     onMap: (open) => {
       openMap = open;
     },
-    onToggle: (listener) => void listeners.push(listener),
   };
 }

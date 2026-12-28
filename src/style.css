@@ -274,10 +274,14 @@ button {
   pointer-events: auto;
 }
 
+/* Tres mapas para comparar: un control segmentado, con su carril. El activo resalta; los otros dos se ven como botones. */
 .steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 28px;
+  background: #ebe2d1;
 }
 
 .steps button {
@@ -287,15 +291,42 @@ button {
   gap: 7px;
   padding: 0 4px;
   border-radius: 24px;
-  background: transparent;
+  background: #faf5ea;
+  box-shadow: inset 0 0 0 1.5px #857157;
   font-size: 0.9375rem;
   white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .steps button[aria-pressed='false']:hover {
+    background: #dcebf3;
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
 }
 
 .steps button[aria-pressed='true'] {
   background: #fff;
   color: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 2.5px var(--accent), 0 2px 7px rgb(59 45 32 / 0.28);
+}
+
+/* La probabilidad y, debajo, su horizonte; en PC, en la misma línea. */
+.level {
+  display: grid;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.level strong {
+  font-weight: 700;
+}
+
+.term {
+  font-size: 0.75rem;
+}
+
+.level .between {
+  display: none;
 }
 
 #explorer-line {
@@ -1131,10 +1162,6 @@ dialog .credit {
   box-shadow: var(--shadow);
 }
 
-.scenario .pill {
-  display: none;
-}
-
 .scenario-panel {
   display: grid;
   gap: 2px;
@@ -1306,30 +1333,14 @@ dialog .credit {
   text-wrap: balance;
 }
 
-/* Escenario plegado: debajo de la época y la lluvia, el objetivo. */
-.pill-lines {
-  display: grid;
-  line-height: 1.2;
-  text-align: left;
-}
-
-#goal-short {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-#goal-short:empty {
-  display: none;
-}
-
 .won {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* Solo en el móvil el botón de deshacer lleva su nombre a la vista. */
-.undo-text {
+/* Solo en el móvil: el nombre del botón de deshacer y el corto de cada pieza. */
+.undo-text,
+.pieces .short {
   display: none;
 }
 
@@ -1515,7 +1526,7 @@ dialog .credit {
 }
 
 /* Nada habla a la vez que la guía, y ella calla con una ventana o el mapa oficial abiertos. */
-.touring :is(#guide, #tray-line, #guided-skip),
+.touring :is(#guide, #tray-line),
 #app:is(.exploring, :has(dialog[open])) .tour,
 /* Primero, el pueblo; y mientras llegan las zonas de URA, nada que pulsar en su sitio. */
 #app[data-tour='1'] .gate,
@@ -1669,8 +1680,7 @@ dialog .credit {
   padding: 6px;
 }
 
-.gate .link-button,
-.guided .link-button {
+.gate .link-button {
   margin: 0;
   padding: 0 18px;
   font-size: 0.9375rem;
@@ -1683,7 +1693,7 @@ dialog .credit {
 
 .guided {
   display: grid;
-  grid-template: 'title title' auto 'steps next' auto 'line skip' auto 'blank blank' auto 'note note' auto / 370px 220px;
+  grid-template: 'title title title' auto 'steps rule next' auto 'line line line' auto 'blank blank blank' auto 'note note note' auto / 370px 1px 200px;
   column-gap: 14px;
   align-items: center;
   padding: 8px 8px 10px;
@@ -1692,6 +1702,21 @@ dialog .credit {
 
 .guided .map-title {
   grid-area: title;
+}
+
+/* Con la guía, los halos no pisan ni el título ni la leyenda. */
+.touring :is(#guided-steps, #guided-next) {
+  margin-block: 5px;
+  --reach: 14px;
+}
+
+/* Separa lo que se compara de lo que lleva a jugar. */
+.guided::before {
+  content: '';
+  grid-area: rule;
+  align-self: stretch;
+  margin-block: 6px;
+  background: rgb(140 106 74 / 0.4);
 }
 
 .guided .steps {
@@ -1710,15 +1735,28 @@ dialog .credit {
 
 #guided-line {
   grid-area: line;
+  margin-top: 6px;
   font-size: 0.875rem;
   line-height: 1.35;
   text-wrap: balance;
 }
 
-/* Con ancho de sobra, la leyenda cabe en una línea. */
+/* Con ancho de sobra, cada nivel cabe en una línea. */
 @media (min-width: 900px) and (min-height: 501px) {
   .guided {
-    grid-template-columns: 530px 210px;
+    grid-template-columns: 530px 1px 200px;
+  }
+
+  .guided .level {
+    display: block;
+  }
+
+  .guided .level .between {
+    display: inline;
+  }
+
+  .guided .term {
+    font-size: 0.875rem;
   }
 }
 
@@ -1726,14 +1764,6 @@ dialog .credit {
   grid-area: next;
   padding: 0 12px;
   box-shadow: none;
-}
-
-#guided-skip {
-  grid-area: skip;
-}
-
-#guided-skip.spent {
-  visibility: hidden;
 }
 
 /* En escritorio, con el aviso amarillo, la tarjeta se aprieta para no tapar el borde de la maqueta. */
@@ -1750,13 +1780,8 @@ dialog .credit {
     min-height: 48px;
   }
 
-  /* La fila baja, pero el enlace conserva sus 48 px para pulsar. */
-  .guided:has(#guided-blank:not([hidden])) #guided-skip {
-    margin-block: -9px;
-  }
-
   .guided .map-blank {
-    margin: 2px 4px 5px;
+    margin: 4px 4px 5px;
     padding-block: 5px 6px;
     font-size: 0.875rem;
   }
@@ -1765,7 +1790,7 @@ dialog .credit {
 /* Con ancho de sobra, además, el aviso cabe en una línea. Los botones no se mueven de su sitio. */
 @media (pointer: fine) and (min-width: 1264px) and (min-height: 501px) {
   .guided:has(#guided-blank:not([hidden])) {
-    grid-template: 'title title title title' auto '. steps next .' auto '. line skip .' auto 'blank blank blank blank' auto 'note note note note' auto / 1fr 530px 210px 1fr;
+    grid-template: 'title title title title title' auto '. steps rule next .' auto 'line line line line line' auto 'blank blank blank blank blank' auto 'note note note note note' auto / 1fr 530px 1px 200px 1fr;
     width: 1120px;
   }
 }
@@ -2305,37 +2330,34 @@ dialog .credit {
   color: #6f4300;
 }
 
-/* Qué probar en la siguiente partida. */
-#hint {
+.challenge {
+  margin: 4px 8px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* La única frase sobre cómo ha ido: pista, efecto o balance. */
+.feedback {
   margin: 8px 8px 0 0;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border-radius: 12px;
   background: #f6ead2;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   line-height: 1.35;
   text-wrap: pretty;
 }
 
-.balance {
-  margin: 8px 8px 0 0;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  text-wrap: pretty;
-  color: var(--ink-soft);
+/* Lo que pasa río abajo, con el azul del agua o el verde del bosque. */
+.feedback[data-kind='effect'] {
+  border-left: 3px solid #1f6f93;
+  border-radius: 4px 12px 12px 4px;
+  background: #e6f0f7;
 }
 
-.challenge,
-.upstream,
-.finding {
-  margin: 6px 8px 0 0;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  text-wrap: pretty;
-}
-
-.upstream {
-  font-size: 0.8125rem;
-  color: var(--ink-soft);
+.feedback[data-kind='effect'][data-effect='belakia'] {
+  border-left-color: #4f8a4c;
+  background: #e8f1e2;
 }
 
 /* --- Veredicto: va escrito y con icono; el color solo lo acompaña --- */
@@ -2450,8 +2472,8 @@ dialog .credit {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 9px;
-  font-size: 1.875rem;
+  column-gap: 8px;
+  font-size: 1.75rem;
   font-weight: 600;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
@@ -2468,18 +2490,20 @@ dialog .credit {
 }
 
 .cut {
-  margin-left: 4px;
-  padding: 5px 13px;
+  margin-left: 2px;
+  padding: 4px 10px;
   border-radius: 20px;
   background: var(--verdict);
   color: var(--on-verdict);
-  font-size: 1.375rem;
+  font-size: 1.0625rem;
   font-weight: 700;
 }
 
+/* Qué mide la cifra; el número, una sola vez. */
 .seen {
-  margin-top: 3px;
-  font-size: 0.875rem;
+  margin-bottom: 2px;
+  font-size: 0.8125rem;
+  line-height: 1.3;
   color: var(--ink-soft);
 }
 
@@ -2488,83 +2512,8 @@ dialog .credit {
   color: #24562f;
 }
 
-.finding {
-  padding-left: 10px;
-  border-left: 2px solid #c08a2b;
-}
-
-/* Lo que pasa río abajo: una línea sobria, con el azul del agua o el verde del bosque. */
-.effect {
-  margin: 8px 8px 0 0;
-  padding: 7px 12px;
-  border-left: 3px solid #1f6f93;
-  border-radius: 4px 12px 12px 4px;
-  background: #e6f0f7;
-  font-size: 0.875rem;
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-
-.effect[data-effect='belakia'] {
-  border-left-color: #4f8a4c;
-  background: #e8f1e2;
-}
-
-/* Si no sobra alto, ocupa el sitio del balance: la tarjeta no crece. */
-@media (max-width: 639px), (max-height: 859px) {
-  .effect:not([hidden]) ~ :is(.balance, .upstream) {
-    display: none;
-  }
-}
-
-/* En portátiles bajos, los dos botones en paralelo, como en el móvil: la tarjeta no llega al nombre del pueblo. */
-@media (min-width: 640px) and (min-height: 501px) and (max-height: 859px) {
-  .result .actions {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .result .actions .second-button {
-    padding: 0 10px;
-    font-size: 0.875rem;
-    line-height: 1.2;
-    text-wrap: balance;
-  }
-
-  .result .actions > :is(.hook, .more-row),
-  #app.no-map .actions .main-button {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 639px) {
-  .effect {
-    padding: 7px 8px 7px 10px;
-    font-size: 0.8125rem;
-  }
-}
-
-/* Las mismas piezas en 2100: un toque y a llover. */
-.harder .to-2100 {
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: inset 0 0 0 2px var(--accent);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.harder .to-2100::after {
-  inset: -2px 0;
-}
-
-#harder-title {
-  flex-basis: 100%;
-  margin: 2px 0 3px;
-}
-
 @media (hover: hover) {
-  .harder .to-2100:hover,
+  .second-button:hover,
   .hook:hover {
     background: #dcebf3;
   }
@@ -2597,11 +2546,11 @@ dialog .credit {
   inset: -6px 0;
 }
 
-/* Qué miden los porcentajes: letra pequeña, al pie de la tarjeta. */
+/* Qué miden los porcentajes y qué no: letra pequeña, al pie. */
 .scale-note {
-  padding: 2px 8px 4px 0;
+  padding: 0 8px 2px 0;
   font-size: 0.6875rem;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--ink-soft);
   text-wrap: pretty;
 }
@@ -2648,11 +2597,22 @@ dialog .credit {
   margin-top: 6px;
 }
 
+/* Volver a probar y, si procede, 2100, en paralelo; todo lo demás, a lo ancho. */
 .actions {
   display: grid;
-  gap: 6px;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 6px;
   padding-right: 8px;
   margin-top: 12px;
+}
+
+.actions > :is(.hook, .more, .quiet-row),
+.actions > .main-button:has(+ [hidden]) {
+  grid-column: 1 / -1;
+}
+
+.actions > .hook {
+  margin-top: 6px;
 }
 
 .actions .main-button,
@@ -2664,13 +2624,10 @@ dialog .credit {
 }
 
 .second-button {
+  padding: 0 8px;
   background: #fff;
   color: var(--accent);
   box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.second-button[aria-pressed='true'] {
-  background: #dcebf3;
 }
 
 /* «Gehiago jakin»: un solo recurso, el que tiene que ver con lo que acaba de pasar. */
@@ -2705,19 +2662,6 @@ dialog .credit {
   grid-area: 1 / 2 / 3 / 3;
 }
 
-/* Debajo, todos los demás; y compartir, al lado, para no gastar otra fila. */
-.more-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.more-row .link-button {
-  margin: 0;
-  padding: 0 14px;
-  font-size: 0.9375rem;
-}
-
 .link-button {
   margin: 0 auto;
   background: transparent;
@@ -2726,13 +2670,51 @@ dialog .credit {
   text-underline-offset: 3px;
 }
 
-/* Compartir: discreto, bajo las acciones de la partida. */
+/* Debajo, todos los demás recursos. */
+.actions .more {
+  justify-self: start;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 0.9375rem;
+}
+
+/* Lo que no es jugar ni saber más: el mapa oficial y compartir, sin competir con lo de arriba. */
+.quiet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  border-top: 1px solid rgb(140 106 74 / 0.3);
+}
+
+.quiet-row .link-button {
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .quiet-row .link-button:hover {
+    color: var(--accent);
+  }
+}
+
 .share {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 14px;
-  font-size: 0.9375rem;
+  gap: 6px;
+}
+
+.quiet-row .share {
+  flex: none;
   text-decoration: none;
 }
 
@@ -2788,31 +2770,6 @@ dialog .credit {
   }
 }
 
-#scenario-name {
-  white-space: nowrap;
-}
-
-/* Pantallas estrechas o muy bajas: el selector se pliega en una sola pastilla. */
-@media (max-width: 639px), (max-height: 500px) {
-  .scenario .pill {
-    display: inline-flex;
-  }
-
-  .scenario-panel {
-    position: absolute;
-    top: 54px;
-    left: 0;
-    z-index: 2;
-    display: none;
-    width: max-content;
-    max-width: calc(100vw - 2 * var(--gap));
-  }
-
-  .scenario-panel.open {
-    display: grid;
-  }
-}
-
 /* Donde no cabe en la fila, el botón URA baja a la segunda, siempre a la derecha. */
 @media (max-width: 899px) and (min-height: 501px), (max-width: 739px) {
   #app:not([data-phase='rain']) .ura-top {
@@ -2830,7 +2787,7 @@ dialog .credit {
 
 /* Móvil apaisado: debajo taparía la maqueta, así que ocupa la cabecera en una franja baja. */
 @media (max-height: 500px) {
-  #app.exploring :is(.title, .scenario) {
+  #app.exploring .title {
     visibility: hidden;
   }
 
@@ -2912,26 +2869,8 @@ dialog .credit {
     height: 31px;
   }
 
-  /* Los dos botones en paralelo: la tarjeta final tapa menos maqueta. */
-  .actions {
-    grid-template-columns: 1fr 1fr;
-    row-gap: 0;
-  }
-
-  .actions .second-button {
-    padding: 0 10px;
-    font-size: 0.875rem;
-    line-height: 1.2;
-    text-wrap: balance;
-  }
-
-  .actions > :is(.hook, .more-row),
-  #app.no-map .actions .main-button {
-    grid-column: 1 / -1;
-  }
-
-  .actions > .hook {
-    margin-top: 6px;
+  .feedback {
+    font-size: 0.8125rem;
   }
 
   /* Justo encima de la barra, donde la maqueta deja hueco. */
@@ -2955,21 +2894,6 @@ dialog .credit {
 
 /* Teléfonos bajos: la tarjeta final no llega a los botones de arriba. */
 @media (max-width: 639px) and (max-height: 779px) {
-  .result:not([data-verdict='']) :is(.balance:not(:has(.benefits)), .balance .facts, .hint:not([hidden]) ~ .balance, .seen) {
-    display: none;
-  }
-
-  /* Del balance solo queda, al ganar, para qué más sirven las piezas naturales. */
-  .result .balance {
-    font-size: 0.75rem;
-    line-height: 1.3;
-  }
-
-  .result .upstream {
-    font-size: 0.75rem;
-    line-height: 1.3;
-  }
-
   .result .score,
   .result .views {
     margin-top: 8px;
@@ -3036,11 +2960,6 @@ dialog .credit {
     height: 36px;
   }
 
-  /* Sin alto de sobra queda lo que decide la siguiente jugada, con los botones a la vista. */
-  .result:not([data-verdict='']) :is(.balance, .seen) {
-    display: none;
-  }
-
   .result .score,
   .result .views {
     margin-top: 7px;
@@ -3049,26 +2968,6 @@ dialog .credit {
   .result .comparison {
     margin-top: 5px;
     line-height: 1.3;
-  }
-
-  .result .upstream {
-    font-size: 0.75rem;
-    line-height: 1.3;
-  }
-
-  .actions {
-    grid-template-columns: 1fr 1fr;
-    row-gap: 0;
-  }
-
-  .actions .second-button {
-    line-height: 1.15;
-    text-wrap: balance;
-  }
-
-  .actions > :is(.hook, .more-row),
-  #app.no-map .actions .main-button {
-    grid-column: 1 / -1;
   }
 
   .change {
@@ -3080,39 +2979,19 @@ dialog .credit {
   }
 
   .result .comparison,
-  .actions button {
+  .actions > button {
     font-size: 0.875rem;
   }
 
-  .actions .second-button,
-  .actions .link-button {
-    padding: 0 8px;
-  }
-
-  /* Tres líneas dentro de los 48 px del botón. */
-  .actions .second-button {
+  .feedback {
+    margin-top: 5px;
     font-size: 0.8125rem;
-    line-height: 1.1;
+    line-height: 1.3;
   }
 
   /* La tarjeta ocupa toda la altura: el título quedaría debajo. */
   #app[data-phase='result'] .title {
     visibility: hidden;
-  }
-}
-
-/* Sin alto de sobra, con pista a la vista bastan ella y los botones. */
-@media (max-height: 500px), (max-width: 639px) and (max-height: 779px) {
-  .hint:not([hidden]) ~ :is(.challenge, .finding) {
-    display: none;
-  }
-}
-
-/* Pantallas mínimas: tres líneas dentro de los 48 px del botón. */
-@media (max-width: 359px) {
-  .actions .second-button {
-    font-size: 0.8125rem;
-    line-height: 1.1;
   }
 }
 
@@ -3478,9 +3357,9 @@ dialog .credit {
   .hud-top .lang button[aria-pressed='true'],
   #app[data-step='place'][data-phase='prep'] .brand,
   #app[data-step='risk'][data-phase='prep'] .brand,
-  /* Con las piezas y con la lluvia, la maqueta despejada: el año y la lluvia se eligen al pulsar «Euria egin»… */
-  #app[data-step='place'] .scenario,
-  /* … y el mapa oficial está antes y después. */
+  /* El año y la lluvia se eligen en un único sitio, la cápsula que sale al pulsar «Euria egin»… */
+  .scenario,
+  /* … y con las piezas y la lluvia, la maqueta despejada: el mapa oficial está antes y después. */
   #app[data-phase='prep']:not([data-step='risk']) .ura-top,
   #app[data-phase='rain'] .ura-top,
   #app.exploring .ura-top,
@@ -3500,8 +3379,7 @@ dialog .credit {
     margin-left: auto;
   }
 
-  #town-pill,
-  .scenario .pill {
+  #town-pill {
     display: inline-flex;
     min-width: 0;
     max-width: 100%;
@@ -3511,7 +3389,7 @@ dialog .credit {
     font-size: 0.9375rem;
   }
 
-  /* Un nombre largo pasa a dos líneas antes que cortarse; si falta sitio, se acorta el escenario. */
+  /* Un nombre largo pasa a dos líneas antes que cortarse. */
   #town-pill {
     flex: 0 100 auto;
     min-width: auto;
@@ -3524,46 +3402,6 @@ dialog .credit {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     white-space: normal;
-  }
-
-  .pill-lines,
-  #scenario-name,
-  #goal-short {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* El escenario se cambia aquí: borde y fondo azules, distintos de los de la pastilla del pueblo. */
-  .scenario .pill {
-    position: relative;
-    background: #e6f0f7;
-    box-shadow: inset 0 0 0 1.5px rgb(31 78 121 / 0.65), var(--shadow);
-  }
-
-  .scenario .pill > svg {
-    flex: none;
-    color: var(--accent);
-  }
-
-  .scenario {
-    position: static;
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
-  .scenario-panel {
-    position: absolute;
-    top: calc(62px + env(safe-area-inset-top));
-    left: calc(8px + env(safe-area-inset-left));
-    z-index: 2;
-    display: none;
-    width: max-content;
-    max-width: calc(100vw - 16px);
-  }
-
-  .scenario-panel.open {
-    display: grid;
   }
 
   #app[data-phase] .ura-top {
@@ -3601,32 +3439,23 @@ dialog .credit {
   }
 
   .guided {
-    grid-template: 'title title' auto 'steps steps' auto 'line line' auto 'blank blank' auto 'note note' auto 'skip next' auto / minmax(0, 2fr) minmax(0, 3fr);
-    column-gap: 4px;
+    grid-template: 'title' auto 'steps' auto 'line' auto 'blank' auto 'note' auto 'rule' 1px 'next' auto / minmax(0, 1fr);
     width: 100%;
     max-width: 440px;
     padding: 4px;
     border-radius: 24px;
   }
 
-  /* Botones más bajos a la vista, pero con 44 px para el dedo. */
+  .guided::before {
+    margin: 0 8px;
+  }
+
   .guided button {
-    position: relative;
-    min-height: 40px;
+    min-height: 44px;
   }
 
-  .guided .steps button {
-    min-height: 36px;
-  }
-
-  .guided button::after {
-    content: '';
-    position: absolute;
-    inset: -2px 0;
-  }
-
-  .guided .steps button::after {
-    inset: -4px 0;
+  #guided-next {
+    margin-top: 4px;
   }
 
   #guided-line {
@@ -3640,14 +3469,6 @@ dialog .credit {
     padding: 0;
     font-size: 0.6875rem;
     line-height: 1.25;
-  }
-
-  .guided .link-button {
-    max-width: none;
-    padding: 0 6px;
-    font-size: 0.8125rem;
-    line-height: 1.2;
-    text-wrap: balance;
   }
 
   .pieces button,
@@ -3703,38 +3524,9 @@ dialog .credit {
     visibility: hidden;
   }
 
-  #town-pill,
-  .scenario .pill {
+  #town-pill {
     padding: 0 10px 0 11px;
     gap: 5px;
-  }
-
-  /* La flecha, arriba, junto a la época: así no le quita sitio a la lluvia. */
-  .scenario .pill {
-    min-width: 74px;
-  }
-
-  .scenario .pill > svg {
-    position: absolute;
-    top: 12px;
-    right: 11px;
-  }
-
-  /* Época y lluvia, una encima de otra: así cabe junto al nombre del pueblo. */
-  #scenario-name > span {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  #scenario-name > .between,
-  #goal-short {
-    display: none;
-  }
-
-  #scenario-name {
-    font-size: 0.8125rem;
-    line-height: 1.2;
   }
 
   #app[data-phase] .ura-top {
@@ -3870,10 +3662,6 @@ dialog .credit {
 
   #town-pill > svg {
     display: none;
-  }
-
-  #scenario-name {
-    font-size: 0.75rem;
   }
 
   /* El aviso oficial, entero y en dos líneas. */
@@ -4113,12 +3901,15 @@ dialog .credit {
     font-size: 0.8125rem;
   }
 
-  /* Sin «Saltatu → Piezak jarri» al lado, el botón ocupa la fila. */
+  /* Sitio para los halos: ni rozan los textos ni los recorta la tarjeta. */
+  .touring #guided-steps {
+    margin: 6px 6px 4px;
+    --reach: 12px;
+  }
+
   .touring #guided-next {
-    grid-column: 1 / -1;
-    /* Sitio para el halo: ni roza el aviso oficial ni lo recorta la tarjeta. */
-    margin: 10px 10px 9px;
-    --reach: 14px;
+    margin: 9px 6px 6px;
+    --reach: 12px;
   }
 
   #app[data-tour='2'] .tour {
@@ -4244,6 +4035,29 @@ dialog .credit {
     clip-path: inset(50%);
   }
 
+  /* Bajo cada icono, el nombre corto; el completo sale en la línea de arriba al elegirla. Con la lluvia, solo los iconos. */
+  .bar .pieces button {
+    width: 52px;
+    height: 50px;
+    gap: 1px;
+  }
+
+  .bar .pieces svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .bar .pieces .short {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-size: 0.6875rem;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
   .bar .main-button {
     font-size: 1rem;
   }
@@ -4270,6 +4084,11 @@ dialog .credit {
     flex: 1 1 0;
     min-width: 0;
     padding: 6px 4px 6px 12px;
+  }
+
+  /* Con una pieza en la mano, la línea necesita el sitio: deshacer queda en icono y «Garbitu» vuelve al soltarla. */
+  .bar:has([data-piece][aria-pressed='true']) :is(#clear, .undo-text) {
+    display: none;
   }
 
   .bar .counter {
@@ -4321,8 +4140,7 @@ dialog .credit {
     min-height: 48px;
   }
 
-  .hud-top #town-pill,
-  .hud-top .scenario .pill {
+  .hud-top #town-pill {
     padding: 0 9px 0 10px;
     font-size: 0.875rem;
   }

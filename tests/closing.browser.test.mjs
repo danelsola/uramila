@@ -90,6 +90,29 @@ const fits = (page) =>
       height: bottom - top,
     };
   });
+/** La cifra, una sola vez bajo su etiqueta; una frase como mucho; y el mapa oficial y compartir, por debajo y más discretos. */
+const checkSober = async (page, lang) => {
+  const { seen, figure, below, boxes, quiet, main } = await page.evaluate(() => {
+    const shown = (element) => element.checkVisibility();
+    const top = (id) => document.querySelector(id).getBoundingClientRect().top;
+    return {
+      seen: document.querySelector('.seen').textContent,
+      figure: document.querySelector('#score-to').textContent,
+      below: document.querySelector('#figures').innerText,
+      boxes: [...document.querySelectorAll('#figures > p')].filter(shown).filter((line) => getComputedStyle(line).backgroundColor !== 'rgba(0, 0, 0, 0)').length,
+      quiet: ['#ura', '#share'].map((id) => {
+        const { backgroundColor, boxShadow, fontSize } = getComputedStyle(document.querySelector(id));
+        return { plain: backgroundColor === 'rgba(0, 0, 0, 0)' && boxShadow === 'none', small: parseFloat(fontSize) < 15, high: document.querySelector(id).offsetHeight, top: top(id) };
+      }),
+      main: Math.max(top('#replay'), top('#hook'), top('#more')),
+    };
+  });
+  assert.equal(seen, TEXTS[lang].jokoa.emaitza.azalera);
+  assert.equal(figure.replace('\u00a0', ' '), lang === 'eu' ? '% 14,0' : '14,0 %');
+  assert.equal(below.includes(figure), false, 'la cifra no se repite');
+  assert.ok(boxes <= 1, `${boxes} cajas`);
+  for (const { plain, small, high, top } of quiet) assert.ok(plain && small && high >= 44 && top > main, JSON.stringify(quiet));
+};
 const FITS = { inside: true, scrolls: false, wide: false };
 const checkFit = async (page) => {
   const { height, ...rest } = await fits(page);
@@ -102,9 +125,10 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
       if (missing) return t.skip(missing);
       const { context, page, errors } = await played(options, 'tolosa', WALL, { lang });
       assert.equal(await surging(page), true);
-      assert.equal(await page.textContent('#effect'), TEXTS[lang].jokoa.emaitza.ondorioa.behera);
-      assert.ok(await page.isVisible('#effect'));
+      assert.equal(await page.textContent('#feedback'), TEXTS[lang].jokoa.emaitza.ondorioa.behera);
+      assert.ok(await page.isVisible('#feedback'));
       await checkFit(page);
+      await checkSober(page, lang);
       await page.waitForTimeout(4200);
       assert.equal(await surging(page), false);
       assert.deepEqual(errors, []);
@@ -115,7 +139,7 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
   test('en la costa no se habla del pueblo de abajo', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page } = await played(PC, 'bakio', WALL);
-    assert.equal(await page.isVisible('#effect'), false);
+    assert.notEqual(await page.getAttribute('#feedback', 'data-kind'), 'effect');
     assert.equal((await page.textContent('#result')).includes('beheko herrira'), false);
     await context.close();
   });
@@ -123,16 +147,17 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
   test('bosque y suelo permeable que llegan al objetivo: efecto esponja, sin empuje', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page } = await played(PHONE, 'tolosa', SOFT, { lang: 'es' });
-    assert.match(await page.textContent('#effect'), /^Efecto esponja/);
+    assert.match(await page.textContent('#feedback'), /^Efecto esponja/);
     assert.equal(await surging(page), false);
     // Dos líneas como mucho, y la tarjeta sigue cabiendo entera.
     const lines = await page.evaluate(() => {
       const range = document.createRange();
-      range.selectNodeContents(document.querySelector('#effect'));
+      range.selectNodeContents(document.querySelector('#feedback'));
       return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
     });
     assert.ok(lines <= 2, `${lines} líneas`);
     await checkFit(page);
+    await checkSober(page, 'es');
     await context.close();
   });
 

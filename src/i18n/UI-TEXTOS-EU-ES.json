@@ -24,7 +24,7 @@
       "berriro": "Gida berriro ikusi",
       "ukimenean": {
         "u1": "Sakatu hemen herria aukeratzeko.",
-        "u3": "Begiratu uholde-eremuak eta sakatu \"Piezak jarri\".",
+        "u3": "Probatu % 10, % 1 eta % 0,2; gero sakatu \"Piezak jarri\".",
         "u4": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
         "u5": "Ukitu ibaiertza, mugitu pieza eta sakatu \"Jarri\".",
         "u6": "Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu \"Euria egin\".",
@@ -34,7 +34,7 @@
       "urratsak": {
         "u1": "Hasteko, sakatu hemen herria aukeratzeko (bilatu zurea, aukeratu bat edo probatu ausazkoa).",
         "u2": "Arrastatu maketa biratzeko eta erabili gurpila zooma egiteko.",
-        "u3": "Begiratu non gainezkatzen duen ibaiak (% 10, % 1, % 0,2); sakatu \"Piezak jarri\" hasteko.",
+        "u3": "Probatu % 10, % 1 eta % 0,2; gero sakatu \"Piezak jarri\".",
         "u4": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
         "u5": "Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).",
         "u6": "Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu \"Euria egin\".",
@@ -68,6 +68,11 @@
       "t10": "% 10",
       "t100": "% 1",
       "t500": "% 0,2",
+      "epea": {
+        "t10": "10 urte",
+        "t100": "100 urte",
+        "t500": "500 urte"
+      },
       "azalpena": {
         "t10": "Urte bakoitzean gainditzeko probabilitatea: % 10 (T=10)",
         "t100": "Urte bakoitzean gainditzeko probabilitatea: % 1 (T=100)",
@@ -225,9 +230,7 @@
     "jokoa": {
       "sarrera": {
         "arriskua": "Uholde-eremuak ikusi (URA)",
-        "zuzenean": "Zuzenean piezak jarri",
-        "hurrengoa": "Hurrengoa: {n}",
-        "saltatu": "Saltatu → Piezak jarri"
+        "zuzenean": "Zuzenean piezak jarri"
       },
       "aukeratu": "Aukeratu garaia eta euria",
       "garaia": "Garaia",
@@ -243,13 +246,19 @@
       "presa": "Egurrezko presa",
       "lurzorua": "Lurzoru iragazkorra",
       "horma": "Hormigoizko horma",
+      "laburrean": {
+        "basoa": "Basoa",
+        "presa": "Presa",
+        "lurzorua": "Lurzorua",
+        "horma": "Horma"
+      },
       "doitu": "Doitu pieza",
       "jarri": "Jarri",
       "erretilua": {
         "hasiera": "Aukeratu pieza bat.",
         "ukitu": "Ukitu pieza bat doitzeko.",
         "basoa": "<strong>Ibaiertzeko basoa</strong>: ibai ondoan",
-        "presa": "<strong>Egurrezko presa</strong>: erreka-buruan",
+        "presa": "<strong>Egurrezko presa</strong>: erreka-buruan (Europa iparraldeko eredua, ez Euskadin)",
         "lurzorua": "<strong>Lurzoru iragazkorra</strong>: hirigunean",
         "horma": "<strong>Hormigoizko horma</strong>: ibaiertzean"
       },
@@ -334,8 +343,9 @@
       },
       "emaitza": {
         "_oharra": "// Berrikusita (2026-12-24)",
+        "azalera": "Hiriguneko azalera urpean (jokoan)",
         "uretan": "Hiriguneko azalera urpean (jokoan): {n}",
-        "eskala": "Piezen eragina handituta dago ikaskuntza errazteko; ehunekoek ez dute benetako obren eraginkortasuna kalkulatzen (≥ 15 cm-ko ur-geruza irudikatutako hirigunean).",
+        "eskala": "Piezen eragina handituta dago; ehunekoek ez dute benetako obren eraginkortasuna kalkulatzen (ur-geruza ≥ 15 cm).",
         "hurrengoa": "Hurrengo erronka hemen:",
         "lehor": "Herria ia lehor",
         "amaitu": "Ekaitza amaitu da",
@@ -362,7 +372,6 @@
           "gehiago": "Pista: oraindik piezak dituzu; jokoan, ibaian gorako basoak eta herri barruko lurzoru iragazkorrak elkar osatzen dute.",
           "klima": "Pista: jokoan, ur gehiago dagoenean, piezek hobeto erantzuten dute katean lotuta: goialdeko erreketan, ibaiertzean eta herri barruko lurzoru iragazkorrean."
         },
-        "onurak": "Neurri naturalek, uholdeak arintzeaz gain, ura gordetzen dute lehorteetarako, herria freskatzen dute udan eta bizia itzultzen diote ibaiari.",
         "okerrago": "Zure piezek uholdea okertu dute. Haiek gabe, hiriguneko azalera urpean (jokoan): {n}.",
         "berdin": "Zure piezek ia ez dute ezer aldatu. Haiek gabe, hiriguneko azalera urpean (jokoan): {n}.",
         "balantzea": {
@@ -377,7 +386,6 @@
           "presakGainezka": "Gainezka egin duten egurrezko presak: {n}/{m}.",
           "presaEutsi": "Egurrezko presak eutsi egin dio.",
           "presaEutsik": "Egurrezko presek eutsi egin diote.",
-          "atxikiBatere": "Piezarik gabe, ezerk ez dio urari eutsi jokoan.",
           "atxikiGutxi": "Zure piezek ur gutxiri eutsi diote jokoan.",
           "atxikiBestean": "Jokoan, zure piezek urari eutsi diote, baina herrigunera iristen den urari ia batere ez.",
           "atxikiZati": "Zure piezek uraren zati bati eutsi diote, eta haren jaitsiera moteldu dute jokoan.",
@@ -406,7 +414,7 @@
       },
       "partekatu": {
         "_oharra": "// Berrikusita (2026-12-24)",
-        "botoia": "Partekatu herri hau",
+        "botoia": "Partekatu",
         "kopiatuta": "Esteka kopiatuta",
         "ezin": "Ezin izan da esteka kopiatu"
       },
@@ -585,7 +593,7 @@
       "berriro": "Volver a ver la guía",
       "ukimenean": {
         "u1": "Pulsa aquí para elegir pueblo.",
-        "u3": "Mira las zonas inundables y pulsa \"Colocar piezas\".",
+        "u3": "Prueba 10 %, 1 % y 0,2 %; después pulsa \"Colocar piezas\".",
         "u4": "Elige una pieza, por ejemplo el bosque de ribera.",
         "u5": "Toca la orilla, ajusta la pieza y pulsa \"Colocar\".",
         "u6": "Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa \"Hacer llover\".",
@@ -595,7 +603,7 @@
       "urratsak": {
         "u1": "Para empezar, pulsa aquí para elegir pueblo (busca el tuyo, elige un ejemplo o prueba uno aleatorio).",
         "u2": "Arrastra la maqueta para girarla y usa la rueda para hacer zoom.",
-        "u3": "Mira dónde desborda el río (10 %, 1 %, 0,2 %); pulsa \"Colocar piezas\" para empezar.",
+        "u3": "Prueba 10 %, 1 % y 0,2 %; después pulsa \"Colocar piezas\".",
         "u4": "Elige una pieza, por ejemplo el bosque de ribera.",
         "u5": "Toca junto al río para colocarla (puedes poner hasta 6).",
         "u6": "Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa \"Hacer llover\".",
@@ -628,6 +636,11 @@
       "t10": "10 %",
       "t100": "1 %",
       "t500": "0,2 %",
+      "epea": {
+        "t10": "10 años",
+        "t100": "100 años",
+        "t500": "500 años"
+      },
       "azalpena": {
         "t10": "Probabilidad anual de superación: 10 % (T=10)",
         "t100": "Probabilidad anual de superación: 1 % (T=100)",
@@ -784,9 +797,7 @@
     "jokoa": {
       "sarrera": {
         "arriskua": "Ver zonas inundables (URA)",
-        "zuzenean": "Ir directamente a las piezas",
-        "hurrengoa": "Siguiente: {n}",
-        "saltatu": "Saltar → Colocar piezas"
+        "zuzenean": "Ir directamente a las piezas"
       },
       "aukeratu": "Elige época y lluvia",
       "garaia": "Época",
@@ -802,13 +813,19 @@
       "presa": "Presa de madera",
       "lurzorua": "Suelo permeable",
       "horma": "Muro de hormigón",
+      "laburrean": {
+        "basoa": "Bosque",
+        "presa": "Presa",
+        "lurzorua": "Suelo",
+        "horma": "Muro"
+      },
       "doitu": "Ajustar la pieza",
       "jarri": "Colocar",
       "erretilua": {
         "hasiera": "Elige una pieza.",
         "ukitu": "Toca una pieza para ajustarla.",
         "basoa": "<strong>Bosque de ribera</strong>: junto al río",
-        "presa": "<strong>Presa de madera</strong>: en cabecera",
+        "presa": "<strong>Presa de madera</strong>: en cabecera (modelo del norte de Europa, no en Euskadi)",
         "lurzorua": "<strong>Suelo permeable</strong>: en el casco",
         "horma": "<strong>Muro de hormigón</strong>: en la orilla"
       },
@@ -886,8 +903,9 @@
         "lehorra": "Por ahí no pasa el río"
       },
       "emaitza": {
+        "azalera": "Superficie urbana inundada (en el juego)",
         "uretan": "Superficie urbana inundada (en el juego): {n}",
-        "eskala": "Los efectos de las piezas están amplificados para facilitar el aprendizaje; los porcentajes no estiman la eficacia de obras reales (calado ≥ 15 cm en el tramo urbano representado).",
+        "eskala": "Efectos de las piezas amplificados; los porcentajes no estiman la eficacia de obras reales (calado ≥ 15 cm).",
         "hurrengoa": "Siguiente reto aquí:",
         "lehor": "El pueblo, casi seco",
         "amaitu": "La tormenta ha terminado",
@@ -913,7 +931,6 @@
           "gehiago": "Pista: aún te quedan piezas; en el juego, el bosque río arriba y el suelo permeable en el casco se complementan.",
           "klima": "Pista: en el juego, cuando hay más agua, las piezas rinden mejor conectadas en cadena: en las regatas altas, en la ribera y con suelo permeable en el casco."
         },
-        "onurak": "Además de amortiguar crecidas, las medidas naturales guardan agua para las sequías, refrescan el pueblo en verano y devuelven vida al río.",
         "okerrago": "Tus piezas han empeorado la inundación. Sin ellas, superficie urbana inundada (en el juego): {n}.",
         "berdin": "Tus piezas apenas han cambiado nada. Sin ellas, superficie urbana inundada (en el juego): {n}.",
         "balantzea": {
@@ -927,7 +944,6 @@
           "presakGainezka": "Presas de madera que rebosaron: {n} de {m}.",
           "presaEutsi": "La presa de madera aguantó.",
           "presaEutsik": "Las presas de madera aguantaron.",
-          "atxikiBatere": "Sin piezas, nada ha retenido el agua en el juego.",
           "atxikiGutxi": "Tus piezas han retenido poca agua en el juego.",
           "atxikiBestean": "En el juego, tus piezas han retenido agua, pero casi nada de la que llega al casco.",
           "atxikiZati": "Tus piezas han retenido parte del agua y ralentizado su bajada en el juego.",
@@ -952,7 +968,7 @@
         "puntuak": "{n} puntos"
       },
       "partekatu": {
-        "botoia": "Compartir este pueblo",
+        "botoia": "Compartir",
         "kopiatuta": "Enlace copiado",
         "ezin": "No se ha podido copiar el enlace"
       },

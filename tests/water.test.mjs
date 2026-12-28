@@ -1,5 +1,6 @@
 /** La corriente que se dibuja, los edificios salvados y el sol de después. Sin navegador. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CLEAR_SECONDS, sunbreakAt } from '../src/scene/weather.ts';
 import { EngineMemory, WaterEngine } from '../src/sim/engine.ts';
@@ -7,6 +8,7 @@ import { currentIn, depthsIn, FASTEST, frameBytes, noWater, speedOf, STILL, wate
 import { glowAt, savedBuildings, WAVE, WAVE_SECONDS, waveStarts } from '../src/terrain/saved.ts';
 import { Currents, POINTS } from '../src/water/currents.ts';
 import { waterMood } from '../src/water/mood.ts';
+import { WATER } from '../src/water/palette.ts';
 
 const N = 192;
 /** Un valle que baja hacia el este, con el río por el centro. */
@@ -115,6 +117,20 @@ test('el bosque y el suelo permeable aclaran el agua; el muro y la presa la hace
     assert.ok(all.every((value, k) => k % 2 === 1 || value === 0));
   }
   assert.ok(waterMood([], grid).every((value) => value === 0));
+});
+
+test('el agua es siempre azul: ningún color ni mezcla tira a verde, ocre o marrón, y con prisa es más profunda', () => {
+  const rgb = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+  // Con rojo < verde < azul en todos, cualquier mezcla lo cumple también.
+  for (const [name, hex] of Object.entries(WATER)) {
+    const [r, g, b] = rgb(hex);
+    assert.ok(r < g && g < b, `${name}: ${hex}`);
+  }
+  const light = (hex) => rgb(hex).reduce((sum, value, k) => sum + value * [0.21, 0.72, 0.07][k], 0);
+  assert.ok(light(WATER.clear) > light(WATER.calm) && light(WATER.calm) > light(WATER.river) && light(WATER.river) > light(WATER.swift));
+  // El dibujo del agua no usa más colores que esos y la espuma.
+  const flood = readFileSync(new URL('../src/water/flood.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(flood, /#[0-9a-f]{6}|COLORS|ineral/i);
 });
 
 test('salvados: los que se inundan sin piezas y con ellas quedan secos, y nadie más', () => {

@@ -75,19 +75,22 @@ describe('año y lluvia', { concurrency: 3 }, () => {
     });
   }
 
-  test('en móvil está en la pastilla del encuadre y no con las piezas, y al ensanchar la ventana cambia de sitio sin perder el foco', async (t) => {
+  test('en móvil no sale ni en el encuadre ni con las piezas, solo en la cápsula; al ensanchar la ventana cambia de sitio sin perder el foco', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page } = await chrome.visit(PHONE, '?herria=tolosa');
     const where = () => page.evaluate(() => [document.querySelector('#choices').parentElement.id || 'bar', document.querySelector('#app').classList.contains('docked')]);
     assert.deepEqual(await where(), ['scenario-panel', false]);
-    assert.equal(await page.isVisible('#choices .choice'), false);
-    await page.tap('#scenario-pill');
-    assert.ok(await page.isVisible('#choices .choice'));
-    await page.tap('[data-epoch="e2050"]');
-    assert.match(await page.textContent('#scenario-name'), /2050/);
+    assert.equal(await page.locator('#scenario-pill').count(), 0);
+    for (const which of ['#scenario', '#choices .choice']) assert.equal(await page.isVisible(which), false, which);
+    await page.waitForFunction(() => !document.querySelector('#start').disabled);
     await page.tap('#straight');
     await page.waitForSelector('.bar', { state: 'visible' });
     assert.equal(await page.isVisible('#scenario'), false);
+    await page.waitForTimeout(700); // Recién cambiado de paso, el botón de la lluvia aún no responde.
+    await page.tap('#start');
+    assert.deepEqual(await where(), ['rain-choices', false]);
+    assert.ok(await page.isVisible('#choices .choice'));
+    await page.tap('#rain-close');
     assert.ok((await page.locator('.bar').boundingBox()).height <= 120);
     await context.close();
 

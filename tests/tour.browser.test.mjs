@@ -14,7 +14,9 @@ const visit = (...where) => chrome.visit(...where);
 
 /** Más de lo que espera la guía desde que la maqueta se queda quieta. */
 const SETTLED_MS = 800;
-/** Espera al paso y comprueba la frase, el halo entero, el aviso para lectores de pantalla y que la pastilla no tapa nada. */
+/** En el paso 3 se señalan los tres mapas de URA y el botón que lleva a las piezas. */
+const MAPS = ['guided-steps', 'guided-next'];
+/** Espera al paso y comprueba la frase, los halos enteros, el aviso para lectores de pantalla y que la pastilla no tapa nada. */
 async function step(page, n, halo) {
   await page.waitForSelector(`#app[data-tour="${n}"]`, { state: 'attached' });
   await page.waitForSelector('#tour', { state: 'visible' });
@@ -30,10 +32,10 @@ async function step(page, n, halo) {
         const { left, right, top, bottom } = box(element);
         return left < pill.right && right > pill.left && top < pill.bottom && bottom > pill.top;
       });
-    const target = [...document.querySelectorAll('[data-halo]')].find(seen);
+    const targets = [...document.querySelectorAll('[data-halo]')].filter(seen);
     // Quien recorta lo que sobresale tiene que dejar sitio al anillo.
     const cut = [];
-    for (let around = target?.parentElement; around; around = around.parentElement) {
+    for (const target of targets) for (let around = target.parentElement; around; around = around.parentElement) {
       if (getComputedStyle(around).overflow === 'visible') continue;
       const edge = parseFloat(getComputedStyle(target).getPropertyValue('--edge'));
       const [ring, frame] = [box(target), box(around)];
@@ -52,7 +54,7 @@ async function step(page, n, halo) {
   });
   assert.equal(got.live, got.text);
   assert.equal(got.polite, 'polite');
-  assert.deepEqual(got.halo, halo ? [halo] : []);
+  assert.deepEqual(got.halo, halo ? [halo].flat() : []);
   assert.deepEqual(got.cut, []);
   assert.deepEqual(got.covered, []);
   assert.ok(got.inside);
@@ -104,13 +106,13 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await page.waitForTimeout(SETTLED_MS);
     await step(page, 2, null);
     await page.mouse.up();
-    assert.match(await step(page, 3, 'guided-next'), /Colocar piezas/);
+    assert.match(await step(page, 3, MAPS), /Colocar piezas/);
     assert.equal(await page.isVisible('#tour-next'), false);
     assert.equal(await page.textContent('#guided-next'), 'Colocar piezas');
     // Curiosear con los tres riesgos no cambia de paso.
     await page.click('#guided [data-ura="500"]');
     await page.waitForSelector('#guided [data-ura="500"][aria-pressed="true"]');
-    await step(page, 3, 'guided-next');
+    await step(page, 3, MAPS);
     await page.click('#guided-next');
     await step(page, 4, 'basoa');
     await page.click('.bar [data-piece="lurzorua"]'); // Vale cualquier pieza.
@@ -152,7 +154,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     assert.match(await page.textContent('#town-name'), /^Karrantza Harana \/ Valle de Carranza/); // El más largo de los 252.
     await step(page, 2, null);
     await page.click('#tour-next');
-    await step(page, 3, 'guided-next');
+    await step(page, 3, MAPS);
     await page.click('#guided-next');
     await step(page, 4, 'basoa');
     await page.click('.bar [data-piece="basoa"]');
@@ -181,7 +183,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     assert.equal(await strip(1, 'town-pill'), 'Sakatu hemen herria aukeratzeko.');
     await page.click('#town-pill');
     await page.locator('#towns').press('Escape'); // Se queda con el pueblo inicial.
-    assert.match(await strip(3, 'guided-next'), /"Piezak jarri"/); // Sin paso 2: no hay giros que explicar.
+    assert.match(await strip(3, MAPS), /"Piezak jarri"/); // Sin paso 2: no hay giros que explicar.
     assert.equal(await page.locator('.two-fingers, #gestures').count(), 0);
     await page.tap('#guided-next');
     await strip(4, 'basoa');
@@ -265,7 +267,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await step(page, 2, null);
     await page.focus('#tour-next');
     await page.keyboard.press('Enter');
-    await step(page, 3, 'guided-next');
+    await step(page, 3, MAPS);
     // El botón «Jarraitu» ya no está: el foco ha pasado al que toca.
     assert.equal(await focused(), 'guided-next');
     await page.keyboard.press('Enter');
@@ -286,9 +288,9 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
   test('paso 2: con la rueda, con las flechas o yendo directo a las zonas o a las piezas', async (t) => {
     if (missing) return t.skip(missing);
     const ways = [
-      [3, 'guided-next', (page) => page.mouse.move(720, 450).then(() => page.mouse.wheel(0, -300))],
-      [3, 'guided-next', (page) => page.keyboard.press('ArrowLeft', { delay: 200 })],
-      [3, 'guided-next', (page) => page.click('#see-risk')],
+      [3, MAPS, (page) => page.mouse.move(720, 450).then(() => page.mouse.wheel(0, -300))],
+      [3, MAPS, (page) => page.keyboard.press('ArrowLeft', { delay: 200 })],
+      [3, MAPS, (page) => page.click('#see-risk')],
       [4, 'basoa', (page) => page.click('#straight')],
     ];
     const { context, page } = await visit();

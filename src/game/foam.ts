@@ -7,8 +7,8 @@ import {
   ShaderMaterial,
   type Matrix4,
 } from 'three';
-import { COLORS } from '../config/app';
 import { MAX_PIECES } from '../sim/config';
+import { FOAM } from '../water/palette';
 import { waterClock } from '../water/sea';
 
 /** Dos por pieza como mucho: la presa derrama por los dos lados de su coronación y el muro rompe por uno. */
@@ -31,7 +31,7 @@ export function createFoam(): Foam {
     transparent: true,
     depthWrite: false,
     side: 2,
-    uniforms: { uTime: waterClock, uColor: { value: new Color(COLORS.foam) } },
+    uniforms: { uTime: waterClock, uColor: { value: new Color(FOAM) } },
     vertexShader: `
       attribute float force;
       varying float vForce;

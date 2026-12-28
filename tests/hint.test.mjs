@@ -58,9 +58,8 @@ test('la presa nunca sale sin bosque, sin suelo, con piezas libres o lejos del o
 test('cada pista tiene su frase en los dos idiomas', () => {
   const texts = JSON.parse(readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8'));
   for (const lang of ['eu', 'es']) {
-    const { pista, onurak } = texts[lang].jokoa.emaitza;
+    const { pista } = texts[lang].jokoa.emaitza;
     for (const name of ['horma', 'basoa', 'presa', 'gainezka', 'hondonada', 'lekua', 'gehiago', 'klima']) assert.match(pista[name], /^Pista: /);
-    assert.ok(onurak);
-    assert.doesNotMatch(Object.values(pista).join() + onurak, /[—–]/);
+    assert.doesNotMatch(Object.values(pista).join(), /[—–]/);
   }
 });

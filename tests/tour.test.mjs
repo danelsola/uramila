@@ -60,7 +60,7 @@ test('textos de la guía: los acordados, sin rayas ni emojis', () => {
   assert.deepEqual(Object.values(eu.gida.urratsak).map(plain), [
     'Hasteko, sakatu hemen herria aukeratzeko (bilatu zurea, aukeratu bat edo probatu ausazkoa).',
     'Arrastatu maketa biratzeko eta erabili gurpila zooma egiteko.',
-    'Begiratu non gainezkatzen duen ibaiak (% 10, % 1, % 0,2); sakatu "Piezak jarri" hasteko.',
+    'Probatu % 10, % 1 eta % 0,2; gero sakatu "Piezak jarri".',
     'Aukeratu pieza bat, adibidez ibaiertzeko basoa.',
     'Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).',
     'Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu "Euria egin".',
@@ -70,7 +70,7 @@ test('textos de la guía: los acordados, sin rayas ni emojis', () => {
   assert.deepEqual(Object.values(es.gida.urratsak).map(plain), [
     'Para empezar, pulsa aquí para elegir pueblo (busca el tuyo, elige un ejemplo o prueba uno aleatorio).',
     'Arrastra la maqueta para girarla y usa la rueda para hacer zoom.',
-    'Mira dónde desborda el río (10 %, 1 %, 0,2 %); pulsa "Colocar piezas" para empezar.',
+    'Prueba 10 %, 1 % y 0,2 %; después pulsa "Colocar piezas".',
     'Elige una pieza, por ejemplo el bosque de ribera.',
     'Toca junto al río para colocarla (puedes poner hasta 6).',
     'Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa "Hacer llover".',
@@ -78,18 +78,19 @@ test('textos de la guía: los acordados, sin rayas ni emojis', () => {
     'Compara con y sin tus piezas. Luego prueba 2050 o lluvia torrencial.',
   ]);
   // Con el dedo: sin paso 2 y tan cortas que caben en una franja.
-  assert.deepEqual(eu.gida.ukimenean, {
+  const all = (steps) => Object.fromEntries(Object.entries(steps).map(([key, text]) => [key, plain(text)]));
+  assert.deepEqual(all(eu.gida.ukimenean), {
     u1: 'Sakatu hemen herria aukeratzeko.',
-    u3: 'Begiratu uholde-eremuak eta sakatu "Piezak jarri".',
+    u3: 'Probatu % 10, % 1 eta % 0,2; gero sakatu "Piezak jarri".',
     u4: 'Aukeratu pieza bat, adibidez ibaiertzeko basoa.',
     u5: 'Ukitu ibaiertza, mugitu pieza eta sakatu "Jarri".',
     u6: 'Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu "Euria egin".',
     u7: 'Jarri beste pieza bat edo sakatu "Euria egin".',
     u8: 'Konparatu zure piezekin eta piezarik gabe.',
   });
-  assert.deepEqual(es.gida.ukimenean, {
+  assert.deepEqual(all(es.gida.ukimenean), {
     u1: 'Pulsa aquí para elegir pueblo.',
-    u3: 'Mira las zonas inundables y pulsa "Colocar piezas".',
+    u3: 'Prueba 10 %, 1 % y 0,2 %; después pulsa "Colocar piezas".',
     u4: 'Elige una pieza, por ejemplo el bosque de ribera.',
     u5: 'Toca la orilla, ajusta la pieza y pulsa "Colocar".',
     u6: 'Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa "Hacer llover".',

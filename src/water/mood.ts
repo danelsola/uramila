@@ -1,7 +1,7 @@
 import { pieceSpec } from '../sim/config.ts';
 import { footprint, wallSides, type Grid, type Piece } from '../sim/pieces.ts';
 
-/** Más allá del borde de un bosque o de un suelo, el agua se va enturbiando otra vez poco a poco: parte de su radio. */
+/** Más allá del borde de un bosque o de un suelo, el agua recobra su color poco a poco: parte de su radio. */
 const BEYOND = 0.3;
 
 /**

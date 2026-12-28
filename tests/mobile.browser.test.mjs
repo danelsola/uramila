@@ -1,7 +1,10 @@
 /** La maqueta con dedos de verdad en el Chrome instalado: vistas, gestos, ajuste de las piezas y barra al pie. */
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { launch, PC, PHONE, SIDEWAYS, SMALL } from './browser.mjs';
+import { readFileSync } from 'node:fs';
+import { launch, NARROW, PC, PHONE, SIDEWAYS, SMALL } from './browser.mjs';
+
+const TEXTS = JSON.parse(readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8'));
 
 let chrome;
 let missing = false;
@@ -222,6 +225,45 @@ describe('maqueta con el dedo', { concurrency: 6 }, () => {
     await page.waitForSelector('#app[data-phase="result"]', { state: 'attached' });
     await page.tap('#replay');
     await page.waitForSelector('#app[data-phase="prep"]', { state: 'attached' });
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  for (const [held, phone] of [['390×844', PHONE], ['360×800', SMALL], ['320×568', NARROW], ['844×390', SIDEWAYS]]) test(`en ${held}: cada pieza con su nombre corto, y la presa dice de dónde viene`, async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await toBoard(phone);
+    const upright = phone.viewport.height > phone.viewport.width;
+    for (const lang of ['eu', 'es']) {
+      await page.evaluate((lang) => document.querySelector(`[data-lang="${lang}"]`).click(), lang);
+      const labels = await page.evaluate(() =>
+        [...document.querySelectorAll('.bar [data-piece]')].map((button) => {
+          const [chip, name, icon] = [button, button.querySelector('.short'), button.querySelector('svg')].map((element) => element.getBoundingClientRect());
+          const inside = name.left >= chip.left && name.right <= chip.right && name.bottom <= chip.bottom && name.top >= icon.bottom - 1;
+          return { text: button.querySelector('.short').textContent, inside, size: parseFloat(getComputedStyle(button.querySelector('.short')).fontSize) };
+        }),
+      );
+      assert.deepEqual(labels.map(({ text }) => text), lang === 'eu' ? ['Basoa', 'Presa', 'Lurzorua', 'Horma'] : ['Bosque', 'Presa', 'Suelo', 'Muro']);
+      for (const { text, inside, size } of labels) assert.ok(inside && size >= 11, text);
+      // También con piezas puestas, la barra sigue siendo baja: la aclaración cabe entera sin empujarla.
+      for (const pieces of [0, 1]) {
+        await page.evaluate((pieces) => {
+          const pick = (type) => document.querySelector(`.bar [data-piece="${type}"]`).click();
+          document.querySelector('#clear').click();
+          if (pieces) {
+            pick('basoa');
+            document.querySelector('[data-zone="goikoIbilgua"]').click();
+          }
+          if (document.querySelector('.bar [data-piece="presa"]').getAttribute('aria-pressed') !== 'true') pick('presa');
+        }, pieces);
+        assert.match(await count(page), new RegExp(`^${pieces}`));
+        assert.ok(await page.isVisible('#tray-line'));
+        assert.equal(await page.innerHTML('#tray-line'), TEXTS[lang].jokoa.erretilua.presa);
+        const { height } = await page.locator('.bar').boundingBox();
+        if (upright && phone !== NARROW) assert.ok(height <= 120, `barra de ${height} px con ${pieces}`);
+      }
+    }
+    assert.equal(TEXTS.eu.jokoa.erretilua.presa, '<strong>Egurrezko presa</strong>: erreka-buruan (Europa iparraldeko eredua, ez Euskadin)');
+    assert.equal(TEXTS.es.jokoa.erretilua.presa, '<strong>Presa de madera</strong>: en cabecera (modelo del norte de Europa, no en Euskadi)');
     assert.deepEqual(errors, []);
     await context.close();
   });
