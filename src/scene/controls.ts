@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { BASE_Y, MODEL_SIZE, compactView, isDesktopView, isLowView, reducedMotion, touchScreen } from '../config/app';
 import { HOME_AZIMUTH } from '../town/scale';
 import { keyIsTaken } from '../ui/keys';
+import { planFlight, type Flight, type Route } from './flight';
 import { LOW_SHIFT_PX, VIEW_SHIFT_PX } from './stage';
 
 const TARGET = new Vector3(0, -0.1, 0);
@@ -26,6 +27,8 @@ const BOARD_CLOSER = { tall: 0.66, low: 0.72 };
 const STORM_CLOSER = 0.9;
 /** Duración del reencuadre al cambiar de localidad. */
 const REFRAME_SECONDS = 0.25;
+/** Lo que tarda en llegar al encuadre si se interrumpe el vuelo de bienvenida sin mover la maqueta. */
+const LAND_SECONDS = 0.45;
 /** Duración del giro hacia el norte. */
 const NORTH_SECONDS = 0.7;
 /** Cuarto de vuelta con la brújula, en pantallas táctiles. */
@@ -68,13 +71,32 @@ export interface View {
   rim: number;
 }
 
+/** Movimiento breve: posiciones relativas al centro de giro, y el centro del que sale y al que va. */
+interface Glide {
+  from: Vector3;
+  to: Vector3;
+  target: Vector3;
+  goal: Vector3;
+  seconds: number;
+  time: number;
+}
+
 export interface CameraRig {
-  /** Avanza teclado y amortiguación. Devuelve true si la cámara se ha movido. */
-  update: (dt: number) => boolean;
+  /**
+   * Avanza teclado y amortiguación. Devuelve true si la cámara se ha movido. `real` es el tiempo del vuelo de
+   * bienvenida, con menos recorte: en un equipo lento da menos fotogramas, pero no dura más.
+   */
+  update: (dt: number, real?: number) => boolean;
   /** Reajusta los límites tras cambiar el tamaño de la ventana, y el encuadre al girar el móvil. */
   refit: () => void;
   /** Lleva la cámara al punto de vista de una localidad, con un movimiento breve si se pide. */
   frameTown: (view: View, glide: boolean) => void;
+  /**
+   * Vuelo de bienvenida sobre la localidad recién encuadrada, hasta su encuadre. Cualquier gesto lo corta. Con `cut`
+   * empieza de cero, a la vez que cambia la maqueta; si no, sale de donde está la cámara. Con movimiento reducido no hay.
+   */
+  flyOver: (route: Route, cut: boolean) => void;
+  isFlying: () => boolean;
   /** Giro de la cámara, en radianes: 0 mira al norte y crece hacia el este. Es lo que gira el norte en pantalla. */
   bearing: () => number;
   /** Gira la cámara hasta dejar el norte arriba, sin cambiar ni la altura ni la distancia. */
@@ -134,8 +156,17 @@ export function createCameraRig(
   let view: View = { azimuth: HOME_AZIMUTH, rim: 0.8 };
   let stance: Stance = 'open';
   let direction = directionFrom(view.azimuth);
-  /** Movimiento en curso: posiciones relativas al centro de giro, y el centro del que sale y al que va. */
-  let glide: { from: Vector3; to: Vector3; target: Vector3; goal: Vector3; seconds: number; time: number } | null = null;
+  /** Movimiento en curso. */
+  let glide: Glide | null = null;
+
+  /** Vuelo de bienvenida en curso; `time` va de 0 a 1. */
+  let flight: { path: Flight; time: number } | null = null;
+  /** El vuelo se ha cortado sobre la maqueta: si el gesto acaba sin moverla, era un toque y se aterriza. */
+  let halted = false;
+  /** Movimiento breve con el que acaba un vuelo cortado: las teclas de cámara tampoco lo esperan. */
+  let landing: Glide | null = null;
+  /** Vuelo cortado a medias: el giro de la cámara es el del vuelo, no uno que haya elegido el jugador. */
+  let adrift = false;
 
   let drifting = false;
   /** Dónde había dejado la cámara el jugador al abrir la portada, si la había movido. */
@@ -164,7 +195,8 @@ export function createCameraRig(
   controls.addEventListener('end', () => {
     gesture = false;
     if (gestureMoved) noteMove();
-    gestureMoved = false;
+    else if (halted) land();
+    gestureMoved = halted = false;
   });
 
   /** Distancia mínima a la que toda la maqueta cabe en pantalla. */
@@ -243,6 +275,35 @@ export function createCameraRig(
     if (!left) camera.position.copy(controls.target).add(moved);
   };
 
+  /** Corta el vuelo, o el aterrizaje, y deja la cámara donde está. */
+  const halt = (): void => {
+    if (!flight && (!glide || glide !== landing)) return;
+    flight = glide = landing = null;
+    adrift = true;
+  };
+  /** Corta el vuelo y va al encuadre con un movimiento breve, que cualquier gesto también para. */
+  const land = (): void => {
+    flight = null;
+    adrift = touched = false;
+    const target = controls.target.clone();
+    const from = camera.position.clone().sub(target);
+    landing = { from, to: direction.clone().multiplyScalar(home), target, goal: TARGET, seconds: LAND_SECONDS, time: 0 };
+    glide = landing;
+  };
+  // En fase de captura, para que el gesto se encuentre ya la cámara quieta. Las teclas de cámara, más abajo.
+  for (const type of ['pointerdown', 'touchstart', 'wheel', 'click']) {
+    addEventListener(
+      type,
+      ({ target }) => {
+        if (!flight) return;
+        if (target !== canvas) return land();
+        halt();
+        halted = type !== 'wheel';
+      },
+      { capture: true, passive: true },
+    );
+  }
+
   /** Vacía la inercia pendiente antes de recolocar la cámara. */
   const stopInertia = (): void => {
     controls.enableDamping = false;
@@ -261,6 +322,7 @@ export function createCameraRig(
     if (event.ctrlKey || event.metaKey || event.altKey || isBlocked() || keyIsTaken(event)) return;
     if (placing && event.key.startsWith('Arrow')) return;
     if (isMoveKey(event.key)) {
+      halt();
       held.add(event.key);
       event.preventDefault();
     } else if (event.key.toLowerCase() === 'r' && !turning) {
@@ -347,6 +409,22 @@ export function createCameraRig(
     return true;
   };
 
+  /** Un paso del vuelo de bienvenida. Acaba justo en el encuadre, como si se hubiera entrado en él. */
+  const stepFlight = (dt: number): boolean => {
+    if (!flight) return false;
+    const { path } = flight;
+    flight.time += dt / path.seconds;
+    if (flight.time >= 1) {
+      flight = null;
+      reset();
+      return true;
+    }
+    const { turn, tilt, radius, x, z } = path.at(flight.time, home);
+    controls.target.set(x, TARGET.y, z);
+    camera.position.copy(controls.target).add(offset.setFromSphericalCoords(radius, Math.PI / 2 - tilt, turn));
+    return true;
+  };
+
   /** Un paso de la portada: gira y se va poniendo a la altura y la distancia de la portada. */
   const stepDrift = (dt: number): void => {
     const ease = 1 - Math.exp(-dt * 2);
@@ -367,7 +445,8 @@ export function createCameraRig(
       if (value === drifting) return;
       drifting = value;
       stopInertia();
-      glide = null;
+      glide = flight = null;
+      adrift = false;
       const from = camera.position.clone().sub(controls.target);
       const target = controls.target.clone();
       if (value) {
@@ -394,7 +473,8 @@ export function createCameraRig(
       stance = 'open';
       direction = directionFrom(view.azimuth);
       stopInertia();
-      touched = false;
+      touched = adrift = false;
+      glide = flight = null;
       left = null;
       refit();
       if (drifting) reset();
@@ -402,7 +482,22 @@ export function createCameraRig(
       glide = { from, to: camera.position.clone().sub(TARGET), target, goal: TARGET, seconds: REFRAME_SECONDS, time: 0 };
       stepGlide(0);
     },
+    flyOver: (route, cut) => {
+      if (reducedMotion.matches || drifting) return;
+      stopInertia();
+      const end = new Spherical().setFromVector3(direction);
+      const { theta, phi, radius } = spherical.setFromVector3(offset.subVectors(camera.position, controls.target));
+      const { x, z } = controls.target;
+      const from = cut ? null : { turn: theta, tilt: Math.PI / 2 - phi, radius, x, z };
+      flight = { path: planFlight(route, { turn: end.theta, tilt: Math.PI / 2 - end.phi }, from), time: 0 };
+      glide = null;
+      touched = adrift = false;
+      stepFlight(0);
+    },
+    isFlying: () => flight !== null,
     setStance: (asked) => {
+      // A las piezas y a la lluvia se va desde el encuadre, no desde medio vuelo.
+      if (flight && asked !== 'open') land();
       const next = touchScreen.matches ? asked : 'open';
       if (next === stance) return;
       const from = camera.position.clone().sub(controls.target);
@@ -410,7 +505,8 @@ export function createCameraRig(
       // Se conserva el giro que haya elegido el jugador; el centro y el zoom vuelven a los de la vista.
       const { x, z } = glide?.to ?? from;
       stance = next;
-      direction = directionFrom(MathUtils.radToDeg(Math.atan2(x, -z)), TILTS[stance]);
+      direction = directionFrom(adrift ? view.azimuth : MathUtils.radToDeg(Math.atan2(x, -z)), TILTS[stance]);
+      adrift = false;
       stopInertia();
       glide = null;
       touched = false;
@@ -438,6 +534,7 @@ export function createCameraRig(
       if (MathUtils.euclideanModulo(to.theta - now, 2 * Math.PI) > Math.PI) return;
       stopInertia();
       touched = true;
+      adrift = false;
       const seconds = reducedMotion.matches ? 1e-3 : QUARTER_SECONDS;
       glide = { from, to: new Vector3().setFromSpherical(to), target, goal, seconds, time: 0 };
     },
@@ -446,12 +543,15 @@ export function createCameraRig(
       noteMove();
       stopInertia();
       touched = true;
+      adrift = false;
       const from = camera.position.clone().sub(controls.target);
-      const to = new Spherical().setFromVector3(from);
+      // Si iba de camino a un encuadre, se queda con su altura, su distancia y su centro.
+      const to = new Spherical().setFromVector3(glide?.to ?? from);
       to.theta = 0;
       const target = controls.target.clone();
+      const goal = glide?.goal ?? target;
       const seconds = reducedMotion.matches ? 1e-3 : NORTH_SECONDS;
-      glide = { from, to: new Vector3().setFromSpherical(to), target, goal: target, seconds, time: 0 };
+      glide = { from, to: new Vector3().setFromSpherical(to), target, goal, seconds, time: 0 };
     },
     setPlacing: (value) => {
       placing = value;
@@ -464,15 +564,17 @@ export function createCameraRig(
     onMoved: (listener) => {
       onMoved = listener;
     },
-    update: (dt) => {
+    update: (dt, real = dt) => {
       if (drifting) {
         // No cuenta como movimiento: basta con el ritmo de reposo, que ya redibuja el agua.
         if (!reducedMotion.matches) stepDrift(dt);
         return false;
       }
-      let moved = stepGlide(dt) || applyKeys(dt);
+      let moved = stepFlight(real) || stepGlide(dt) || applyKeys(dt);
       if (resetPending) {
         stopInertia();
+        flight = null;
+        adrift = false;
         direction = directionFrom(view.azimuth, TILTS[stance]);
         reset();
         resetPending = false;

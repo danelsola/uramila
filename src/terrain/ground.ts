@@ -15,7 +15,8 @@ const toFraction = (scene: number): number => scene / MODEL_SIZE + 0.5;
 export class GroundSurface {
   private readonly heights: Float32Array;
   private readonly segments: number;
-  private readonly top: number;
+  /** Cota más alta, en unidades de escena. */
+  readonly top: number;
   /** Lado en metros y unidades de escena por metro de altura. */
   readonly sideM: number;
   readonly yPerMetre: number;

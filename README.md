@@ -10,7 +10,7 @@ npm install
 npm run dev              # solo este PC
 npm run dev -- --host    # también desde el móvil, en la misma Wi-Fi
 npm run build            # comprueba tipos y genera dist/
-npm test                 # objetivos, pistas, zona del suelo, sentido del río, textos, y la guía y los gestos jugados en Chrome (tests/; menos de un minuto)
+npm test                 # objetivos, pistas, zona del suelo, sentido del río, textos, y la guía y los gestos jugados en Chrome (tests/; alrededor de minuto y medio)
 npm run audit            # revisa los 252 municipios (usa el Chrome instalado y el dist/ ya generado)
 ```
 
@@ -74,6 +74,9 @@ La primera vez que se juega desde la portada, una pastilla con una frase y un ha
 
 - Ratón: arrastrar gira, rueda hace zoom, botón derecho desplaza. Con una pieza elegida, el clic la coloca; también se puede arrastrar desde la barra.
 - Táctil (`pointer: coarse`): un dedo desplaza la maqueta y dos dedos solo hacen zoom, también con una pieza elegida; para girar está la brújula. El terreno sigue al dedo y ni el ángulo ni la distancia cambian (`clampPan` en `src/scene/controls.ts`).
+- **Vuelo de bienvenida** (`src/scene/flight.ts` y `flyOver` en `src/scene/controls.ts`): al montar un pueblo nuevo, entre 2,6 y 2,9 s con curva `easeInOutCubic`. La cámara empieza algo más cerca y más alta sobre la cabecera del río principal (`ibai-bideak.json`, ordenado y orientado con el relieve), y la mirada baja con el río mientras gira hasta el encuadre de siempre. Gira entre 35° y 80°: donde el encuadre mira valle arriba, como en Ondarroa, empieza de costado, porque la media vuelta entera marearía. Sin río claro solo gira, 55°. Nunca baja de 4 unidades sobre la cota más alta ni se acerca a menos de 12.
+  - Sale una vez por cada pueblo que se monta, desde `mount` en `src/main.ts`; si está la portada, espera a que se cierre y entonces sale de donde esté la cámara. Reintentar la partida no lo repite, y con `prefers-reduced-motion` no existe.
+  - Cualquier gesto lo corta en el acto. Sobre la maqueta (arrastre, dedo, rueda o teclas de cámara) se queda donde está y manda el jugador; con un toque suelto o un botón, va al encuadre en 0,45 s, para no empezar a jugar desde un ángulo a medias.
 - **Tablero y travelling** (`setStance` en `src/scene/controls.ts`, solo táctil): al colocar piezas la cámara sube a 65° en 0,45 s y se acerca hasta que el valle llena el ancho; al hacer llover baja a 39° en 0,7 s, para ver correr el agua, y al volver a las piezas sube otra vez. Se conserva el giro. Con `prefers-reduced-motion` el cambio es instantáneo. Con ratón solo existe la vista de siempre, a 42°.
 - Colocar con el dedo (`src/game/placement.ts`, `src/game/touch.ts` y `src/ui/draftChip.ts`): un toque corto, de hasta 12 px, deja la pieza bajo el dedo sin ponerla todavía, con un anillo y sus botones al lado: «Jarri / Colocar», girar (solo presa y muro) y quitar. Con un dedo sobre ella se arrastra por el relieve sin mover la cámara; lejos de ella, el dedo mueve el mapa. Tocar una pieza puesta la vuelve a abrir igual. Al elegir otra pieza o hacer llover, la que ya está en buen sitio se queda; solo la cruz la quita. Con teclado: flechas, `R`, `Intro` y `Escape`.
 - **Imán del dedo** (`nearestSpot` en `src/game/rules.ts`): si la pieza no cabe donde cae, va al sitio válido más próximo a 120 m como mucho; la presa, siempre a un cauce. Si no hay ninguno, el anillo sale en rojo y «Jarri», apagado, dice por qué al pulsarlo.
@@ -140,7 +143,7 @@ Todo está en `src/game/challenge.ts` y `src/game/progress.ts` y sale de compara
 - `tools/ibaiak.mjs`: asigna a cada municipio su río principal y los puntos del cauce para el rótulo, a partir de los ficheros oficiales de URA (la cabecera dice cuáles y cómo usarlo). Tampoco forma parte de la web.
 - `src/sim/`: motor de agua (tuberías virtuales, Mei et al. 2007) en un Web Worker. Todo lo recalibrable está en `config.ts`.
 - `src/game/`: fases, reglas de colocación y piezas 3D. `src/game/challenge.ts`: objetivos.
-- `tests/`: `npm test`. Casi todo va en Node; `tour.browser.test.mjs` y `mobile.browser.test.mjs` juegan en el Chrome instalado, con la red simulada (`browser.mjs`), y se saltan si no lo hay.
+- `tests/`: `npm test`. Casi todo va en Node; `tour.browser.test.mjs`, `mobile.browser.test.mjs` y `flight.browser.test.mjs` juegan en el Chrome instalado, con la red simulada (`browser.mjs`), y se saltan si no lo hay. Los ficheros van de uno en uno: con varios Chrome a la vez, las tormentas no acaban a tiempo.
 - `src/audio/`: sonido procedural con Web Audio, sin archivos.
 - `src/water/`: mar, agua simulada y cascada. `src/terrain/`: relieve, corte de madera y edificios.
 - `src/overlays/`: capas WMS. `src/scene/`: luces, cámara, lluvia y topónimos.

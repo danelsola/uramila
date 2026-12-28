@@ -2,6 +2,7 @@ import { Group, Material, Mesh, Sprite, Texture, type BufferGeometry, type Insta
 import { MODEL_SIZE, QUALITY } from '../config/app';
 import { asphalted } from '../overlays/masks';
 import type { Masks } from '../overlays/overlays';
+import { mainCourse, type Route } from '../scene/flight';
 import { createFlowMarks, type FlowMarks } from '../scene/flowMarks';
 import { createLabels, type Labels } from '../scene/labels';
 import { VIEW_TILT } from '../scene/controls';
@@ -55,6 +56,8 @@ export interface World {
   flood: Flood;
   /** Punto de vista: giro en grados y altura del borde de la maqueta, en unidades de escena. */
   view: { azimuth: number; rim: number };
+  /** Por dónde va el vuelo de bienvenida. */
+  route: Route;
   addWaterways: (masks: Masks) => Waterways;
   /** Rótulos; null hasta que llegan las capas. */
   labels: Labels | null;
@@ -107,6 +110,10 @@ export function createWorld({ town, frame, relief }: TownData): World {
     view: {
       azimuth: manual ? HOME_AZIMUTH : bestAzimuth(relief, n, scale, VIEW_TILT),
       rim: manual ? HOME_RIM : edge * scale.yPerMetre,
+    },
+    route: {
+      course: mainCourse(RIVERS[town.id] ?? [], inlets, (point) => ground.metresAt(point), frame.sideM),
+      top: ground.top,
     },
     addWaterways: ({ urban, river, streets }) => {
       const casco = urban ?? new Uint8Array(n * n);

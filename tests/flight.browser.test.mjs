@@ -1,0 +1,269 @@
+/** El vuelo de bienvenida en el Chrome instalado: cuándo sale, cuándo no y cómo se corta (véase `browser.mjs`). */
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { launch, PC, PHONE } from './browser.mjs';
+
+let chrome;
+let missing = false;
+before(async () => {
+  chrome = await launch();
+  if (!chrome) missing = 'No hay Chrome instalado';
+});
+after(() => chrome?.close());
+
+/** Cuenta los vuelos fotograma a fotograma y apunta los que haya bajo la portada o con lluvia. */
+const count = () => {
+  window.flights = 0;
+  window.misplaced = 0;
+  let was = false;
+  const look = () => {
+    const now = window.ibaiari?.rig.isFlying() ?? false;
+    if (now && !was) window.flights++;
+    const rain = document.querySelector('#app')?.dataset.phase === 'rain';
+    if (now && (rain || document.querySelector('#title-screen').classList.contains('open'))) window.misplaced++;
+    was = now;
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+};
+const enter = (options, query) => chrome.visit(options, query, true, count);
+const flights = (page) => page.evaluate(() => [window.flights, window.misplaced]);
+const flying = (page) => page.waitForFunction(() => window.ibaiari.rig.isFlying());
+const landed = (page) => page.waitForFunction(() => window.flights > 0 && !window.ibaiari.rig.isFlying());
+/** Giro y altura en grados, y distancia al centro de la maqueta. */
+const look = (page) =>
+  page.evaluate(() => {
+    const { camera, rig } = window.ibaiari;
+    const forward = camera.getWorldDirection(camera.position.clone());
+    const { x, y, z } = camera.position;
+    const degrees = (angle) => (angle * 180) / Math.PI;
+    return { turn: degrees(rig.bearing()), tilt: degrees(Math.asin(-forward.y)), far: Math.hypot(x, y + 0.1, z), at: [x, y, z] };
+  });
+/** Espera a que la cámara deje de moverse, por pocos fotogramas que haya. */
+const still = async (page) => {
+  await page.evaluate(() => (window.rest = undefined));
+  await page.waitForFunction(() => {
+    const { position } = window.ibaiari.camera;
+    const { rest, frames = 0 } = window;
+    window.frames = rest?.distanceTo(position) < 1e-4 ? frames + 1 : 0;
+    window.rest = position.clone();
+    return window.frames > 8;
+  });
+};
+const near = (a, b, margin = 0.3) => assert.ok(Math.abs(a - b) <= margin, `${a} no es ${b}`);
+const apart = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
+/** El encuadre de siempre: el que deja `R`. */
+const framed = async (page) => {
+  await page.keyboard.press('r');
+  await page.waitForTimeout(150);
+  return look(page);
+};
+/** Espera a mitad del vuelo, cuando más corre. */
+const midway = async (page) => {
+  await flying(page);
+  const start = (await look(page)).at;
+  await page.waitForFunction(([x, y, z]) => window.ibaiari.camera.position.distanceTo({ x, y, z }) > 3, start);
+  assert.equal(await page.evaluate(() => window.ibaiari.rig.isFlying()), true);
+};
+
+describe('vuelo de bienvenida', { concurrency: 5 }, () => {
+  for (const [held, options] of [['PC', PC], ['móvil', PHONE]]) test(`en ${held}: sale con cada pueblo nuevo, aterriza en su encuadre y no se repite al reintentar`, async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors, loaded } = await enter(options, '?herria=tolosa');
+    await landed(page);
+    await page.waitForTimeout(100);
+    const end = await look(page);
+    assert.ok(apart(end.at, (await framed(page)).at) < 1e-6, 'aterriza en el encuadre exacto');
+    near(end.tilt, 42);
+    assert.deepEqual(await flights(page), [1, 0]);
+
+    // Una partida entera y otra vez a empezar en el mismo pueblo.
+    await page.click('#straight');
+    await page.click('.bar [data-piece="basoa"]');
+    await page.waitForTimeout(700); // Recién cambiado de paso, el botón de la lluvia aún no responde.
+    await still(page);
+    const { width, height } = page.viewportSize();
+    if (options === PHONE) {
+      await page.touchscreen.tap(width / 2, height * 0.56);
+      await page.tap('#draft-place');
+    } else await page.mouse.click(width / 2, height * 0.56);
+    await page.click('#start');
+    await page.click('#skip');
+    await page.click('#replay');
+    await page.waitForSelector('#app[data-phase="prep"]', { state: 'attached' });
+    await page.waitForTimeout(500);
+    assert.deepEqual(await flights(page), [1, 0]);
+
+    // Elegir el que ya se ve no lo carga otra vez; uno al azar, sí.
+    await page.click('#town-pill');
+    await page.locator('#town-chips button', { hasText: 'Tolosa' }).click();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await flights(page), [1, 0]);
+    await page.click('#town-pill');
+    await page.click('#town-random');
+    await page.waitForFunction(() => new URLSearchParams(location.search).get('herria') !== 'tolosa');
+    await loaded();
+    await page.waitForFunction(() => window.flights === 2 && !window.ibaiari.rig.isFlying());
+    near((await look(page)).tilt, 42);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  test('con la portada encima espera, y al cerrarla sale una sola vez y sin saltos', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await enter(PC, '');
+    await page.waitForTimeout(600);
+    assert.deepEqual(await flights(page), [0, 0]);
+    const before = (await look(page)).at;
+    await page.click('#play');
+    await flying(page);
+    assert.ok(apart((await look(page)).at, before) < 3, 'sale de donde estaba');
+    // La guía sigue su curso mientras tanto.
+    await page.waitForSelector('#app[data-tour="1"]', { state: 'attached' });
+    await landed(page);
+    const end = (await look(page)).at;
+    assert.ok(apart(end, (await framed(page)).at) < 1e-6);
+    await page.click('#home');
+    await page.click('#play');
+    await page.waitForTimeout(400);
+    assert.deepEqual(await flights(page), [1, 0]);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  test('un arrastre, la rueda o una tecla de cámara lo paran donde está y mandan desde ahí', async (t) => {
+    if (missing) return t.skip(missing);
+    for (const [name, go] of [
+      ['arrastre', async (page) => {
+        await page.mouse.down();
+        await page.mouse.move(724, 450, { steps: 2 });
+      }],
+      ['rueda', (page) => page.mouse.wheel(0, -40)],
+      ['tecla', (page) => page.keyboard.press('ArrowLeft')],
+    ]) {
+      const { context, page } = await enter(PC, '?herria=tolosa');
+      await page.mouse.move(720, 450);
+      await midway(page);
+      // Lo que se mueve la cámara entre el último fotograma del vuelo y el primero sin él.
+      await page.evaluate(() => {
+        const { rig, camera } = window.ibaiari;
+        let last = camera.position.clone();
+        const step = () => {
+          const jump = camera.position.distanceTo(last);
+          if (!rig.isFlying()) return void (window.jump = jump);
+          last = camera.position.clone();
+          requestAnimationFrame(step);
+        };
+        step();
+      });
+      await go(page);
+      assert.equal(await page.evaluate(() => window.ibaiari.rig.isFlying()), false, name);
+      await page.waitForFunction(() => window.jump !== undefined);
+      assert.ok((await page.evaluate(() => window.jump)) < 1.5, name);
+      await page.mouse.up();
+      await still(page);
+      const rest = (await look(page)).at;
+      await page.waitForTimeout(300);
+      assert.ok(apart((await look(page)).at, rest) < 0.02, `${name}: el vuelo no sigue`);
+      assert.ok(apart(rest, (await framed(page)).at) > 1, `${name}: la cámara se queda donde la dejó el jugador`);
+      assert.deepEqual(await flights(page), [1, 0]);
+      await context.close();
+    }
+  });
+
+  test('un clic suelto en la maqueta lo salta y va al encuadre', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page } = await enter(PC, '?herria=tolosa');
+    await midway(page);
+    await page.mouse.click(720, 450);
+    assert.equal(await page.evaluate(() => window.ibaiari.rig.isFlying()), false);
+    await still(page);
+    const end = (await look(page)).at;
+    assert.ok(apart(end, (await framed(page)).at) < 1e-3);
+    await context.close();
+  });
+
+  test('una tecla de cámara manda también durante el aterrizaje', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page } = await enter(PC, '?herria=tolosa');
+    await midway(page);
+    // En la misma vuelta del navegador, para que la tecla llegue con el aterrizaje recién empezado.
+    const turns = await page.evaluate(async () => {
+      const { rig } = window.ibaiari;
+      const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { key: 'ArrowRight', bubbles: true }));
+      const frames = async (n) => {
+        for (let k = 0; k < n; k++) await new Promise(requestAnimationFrame);
+        return rig.bearing();
+      };
+      document.querySelector('#town-pill').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      key('keydown');
+      const held = [rig.isFlying(), await frames(2), await frames(12)];
+      key('keyup');
+      return held;
+    });
+    assert.equal(turns[0], false);
+    assert.ok(turns[2] > turns[1] + 0.02, `gira con la tecla: de ${turns[1]} a ${turns[2]}`);
+    await still(page);
+    const rest = (await look(page)).at;
+    assert.ok(apart(rest, (await framed(page)).at) > 1, 'no sigue hacia el encuadre');
+    await context.close();
+  });
+
+  test('en móvil, «Piezak jarri» lo corta y pasa al tablero con el giro del pueblo; después, el travelling', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await enter(PHONE, '?herria=tolosa');
+    await midway(page);
+    await page.tap('#straight');
+    assert.equal(await page.evaluate(() => window.ibaiari.rig.isFlying()), false);
+    await page.waitForSelector('.bar [data-piece="basoa"]', { state: 'visible' });
+    await still(page);
+    const board = await look(page);
+    near(board.tilt, 65);
+    await page.waitForFunction(() => !document.querySelector('#start').disabled);
+    await page.tap('#start');
+    await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
+    await still(page);
+    const storm = await look(page);
+    near(storm.tilt, 39);
+    near(storm.turn, board.turn);
+    near(board.turn, (await framed(page)).turn);
+    assert.deepEqual(await flights(page), [1, 0]);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  test('en móvil, un dedo que desplaza lo para; al ir a las piezas, el giro es el del pueblo', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page } = await enter(PHONE, '?herria=tolosa');
+    await midway(page);
+    const cdp = await context.newCDPSession(page);
+    const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await send('touchStart', { x: 200, y: 400 });
+    assert.equal(await page.evaluate(() => window.ibaiari.rig.isFlying()), false);
+    for (const y of [410, 420, 430, 440]) await send('touchMove', { x: 200, y });
+    await send('touchEnd');
+    await page.waitForTimeout(250); // Un toque pegado al final de un arrastre lo descarta el propio Chrome.
+    await page.tap('#straight');
+    await still(page);
+    const board = await look(page);
+    near(board.tilt, 65);
+    near(board.turn, (await framed(page)).turn);
+    await context.close();
+  });
+
+  for (const [held, options] of [['PC', PC], ['móvil', PHONE]]) test(`con movimiento reducido no hay vuelo en ${held}`, async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, loaded } = await enter({ ...options, reducedMotion: 'reduce' }, '?herria=tolosa');
+    const first = (await look(page)).at;
+    await page.waitForTimeout(500);
+    assert.deepEqual((await look(page)).at, first); // Quieta desde el principio.
+    assert.ok(apart(first, (await framed(page)).at) < 1e-6);
+    await page.click('#town-pill');
+    await page.click('#town-random');
+    await page.waitForFunction(() => new URLSearchParams(location.search).get('herria') !== 'tolosa');
+    await loaded();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await flights(page), [0, 0]);
+    await context.close();
+  });
+});

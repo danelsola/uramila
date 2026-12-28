@@ -35,6 +35,8 @@ function start(stage: Stage, catalog: Catalog): void {
   scene.add(rain.mesh);
 
   let mounted: { world: World; controller: AbortController } | null = null;
+  /** Localidad recién montada que aún no se ha sobrevolado: si está la portada, espera a que se cierre. */
+  let unseen: World | null = null;
 
   let dirty = true;
   const invalidate = (): void => {
@@ -55,6 +57,15 @@ function start(stage: Stage, catalog: Catalog): void {
   };
   titleScreen.onToggle(drift);
   drift(titleScreen.isOpen());
+  /** Vuelo de bienvenida, una vez por cada localidad que se monta. `cut`: la maqueta cambia en este mismo fotograma. */
+  const welcome = (cut: boolean): void => {
+    if (!unseen || titleScreen.isOpen()) return;
+    rig.flyOver(unseen.route, cut);
+    unseen = null;
+    invalidate();
+  };
+  // Después de `drift`: el vuelo sale de donde haya dejado la cámara la portada.
+  titleScreen.onToggle(() => welcome(false));
 
   let last = performance.now();
   let lastDrawn = 0;
@@ -64,12 +75,14 @@ function start(stage: Stage, catalog: Catalog): void {
     const dt = Math.min(elapsed / 1000, 0.05);
     last = now;
     const lifted = stage.update(dt);
-    const moved = rig.update(dt) || lifted;
+    const flying = rig.isFlying();
+    const moved = rig.update(dt, Math.min(elapsed / 1000, 0.1)) || lifted;
     compass.turn(rig.bearing());
     const fading = stepOverlays(dt);
     const animated = game.update(dt, now);
     const busy = moved || fading || animated;
-    if ((moved || game.isRaining()) && wasBusy) stage.reportFrame(elapsed);
+    // El vuelo coincide con la llegada de las capas: esos tirones no dicen nada de la tarjeta gráfica.
+    if ((moved || game.isRaining()) && wasBusy && !flying) stage.reportFrame(elapsed);
     wasBusy = busy;
 
     const rippling = mounted !== null && !reducedMotion.matches;
@@ -145,6 +158,8 @@ function start(stage: Stage, catalog: Catalog): void {
     scene.add(world.root);
     stage.lightFrom(world.view.azimuth);
     rig.frameTown(world.view, glide);
+    unseen = world;
+    welcome(true);
     game.enterTown(world, data);
     data.showLayers(invalidate);
     refreshShadows();
@@ -217,7 +232,7 @@ function start(stage: Stage, catalog: Catalog): void {
   createSelector(catalog, () => wanted, (town, located) => void open(town, located));
   void open(catalog.find(askedTown()) ?? catalog.find(HOME.id) ?? HOME);
 
-  if (import.meta.env.DEV) Object.assign(window, { ibaiari: { renderer, scene, camera, game, stage } });
+  if (import.meta.env.DEV) Object.assign(window, { ibaiari: { renderer, scene, camera, game, stage, rig } });
 }
 
 /** Localidad que pide la dirección, si la hay. */
