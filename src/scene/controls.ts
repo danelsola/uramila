@@ -117,9 +117,8 @@ export interface CameraRig {
   flyOver: (route: Route, ready?: Promise<void>) => void;
   isFlying: () => boolean;
   /**
-   * Cámara narrativa: deja que el juego lleve la cámara mientras llueve y al comparar Gaur con 2100. Devuelve false si no
-   * puede ser: con movimiento reducido o con un gesto a medias. `taken` avisa cuando el jugador la mueve: la cámara se queda
-   * donde está y manda él. Si ya la llevaba, conserva el giro de partida.
+   * Cámara narrativa: deja que el juego lleve la cámara mientras llueve. Devuelve false si no puede ser, como con
+   * movimiento reducido. `taken` avisa cuando el jugador la mueve: la cámara se queda donde está y manda él.
    */
   startStory: (heightAt: Route['heightAt'], taken: () => void) => boolean;
   /** Va despacio hasta un plano. Sin cámara narrativa en marcha no hace nada. */
@@ -565,9 +564,9 @@ export function createCameraRig(
     },
     isFlying: () => flight !== null,
     startStory: (heightAt, taken) => {
-      if (reducedMotion.matches || drifting || gesture) return false;
+      if (reducedMotion.matches || drifting) return false;
       const { x, z } = glide?.to ?? camera.position.clone().sub(controls.target);
-      story = { turn: story?.turn ?? Math.atan2(x, z), heightAt, taken };
+      story = { turn: Math.atan2(x, z), heightAt, taken };
       return true;
     },
     showShot: ({ x, z, span, sway }, seconds) => {

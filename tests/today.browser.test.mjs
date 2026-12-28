@@ -1,4 +1,4 @@
-/** Gaur y 2100 en la tarjeta final, en el Chrome instalado (véase `browser.mjs`): el parpadeo, su cámara y su etiqueta, la línea de contexto, el selector y qué borra la referencia. */
+/** Gaur y 2100 en la tarjeta final, en el Chrome instalado (véase `browser.mjs`): el cierre tranquilo, el cambio suave a mano, la línea de contexto, el selector y qué borra la referencia. */
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { launch, NARROW, PC, PHONE, SIDEWAYS, SMALL } from './browser.mjs';
@@ -14,22 +14,35 @@ before(async () => {
 });
 after(() => chrome?.close());
 
-/** Apunta con qué empieza cada tormenta, y cada cambio de lo que se ve al acabar. */
+/** Apunta con qué empieza cada tormenta y, fotograma a fotograma, lo que se ve al acabar. */
 const listen = () => {
   window.starts = [];
-  window.looks = [];
+  window.film = [];
+  /** Con `true`, el resultado sin piezas se queda aquí hasta que se suelte. */
+  window.holding = false;
+  window.held = [];
   window.Worker = class extends Worker {
     constructor(...from) {
       super(...from);
-      // El casco simulado nunca se inunda: aquí, una crecida redonda en el centro que en 2100 es mayor, y mayor aún sin piezas.
-      this.addEventListener('message', ({ data }) => {
-        if (data.type !== 'done' && data.type !== 'baseline') return;
-        const future = window.starts.at(-1)?.epoch === 'e2100';
-        const reach = data.type === 'baseline' ? 0.3 : future ? 0.2 : 0.1;
-        data.percent = { 0.1: 7.4, 0.2: 16.1, 0.3: 50 }[reach];
-        const depths = new Uint16Array(data.peak, 0, data.peak.byteLength / 4);
-        const n = Math.sqrt(depths.length);
-        depths.forEach((_, k) => (depths[k] = Math.hypot((k % n) - n / 2, Math.floor(k / n) - n / 2) < n * reach ? 800 : 0));
+      // El casco simulado nunca se inunda: aquí, una crecida redonda junto al río que en 2100 es mayor, y mayor aún sin piezas.
+      this.addEventListener('message', (event) => {
+        const { data } = event;
+        if ((data.type !== 'done' && data.type !== 'baseline') || data.staged) return;
+        data.staged = true;
+        const last = window.starts.at(-1);
+        const reach = data.type === 'baseline' ? 0.3 : last.epoch === 'e2100' ? 0.08 : 0.04;
+        data.percent = { 0.04: 7.4, 0.08: 16.1, 0.3: 50 }[reach];
+        // Con un muro, además, corre deprisa por todas partes, como si lo empujara.
+        const pushed = data.type === 'done' && last.pieces.includes('horma');
+        const cells = data.peak.byteLength / 4;
+        const depths = new Uint16Array(data.peak, 0, cells);
+        const n = Math.sqrt(cells);
+        depths.forEach((_, k) => (depths[k] = Math.hypot((k % n) - n / 2, Math.floor(k / n) - 0.44 * n) < n * reach ? 800 : pushed ? 100 : 0));
+        // Un byte por eje: 128 es agua parada.
+        new Uint8Array(data.peak, cells * 2).fill(128).forEach((_, k, bytes) => k % 2 === 0 && pushed && (bytes[k] = 250));
+        if (data.type !== 'baseline' || !window.holding) return;
+        event.stopImmediatePropagation();
+        window.held.push(() => this.dispatchEvent(new MessageEvent('message', { data })));
       });
     }
     postMessage(message, transfer) {
@@ -37,59 +50,60 @@ const listen = () => {
       super.postMessage(message, transfer);
     }
   };
-  /** El año de la etiqueta grande, si se ve. */
-  window.year = () => {
-    const pill = document.querySelector('#year');
-    return pill.checkVisibility() && pill.matches('.show') ? pill.textContent : null;
-  };
-  /** Lo que se ve ahora: etiqueta, segmento marcado, celdas con agua, casas mojadas, nivel del mar, fuerza del resalte y cámara. */
+  /** Metros que guarda un número en coma flotante de 16 bits. */
+  const metres = (half) => (half < 1024 ? half * 2 ** -24 : (1 + (half % 1024) / 1024) * 2 ** ((half >> 10) - 15));
+  /**
+   * Lo que se ve ahora: segmento marcado, calado donde solo llega el agua de 2100, nivel del mar, casas mojadas (con decimales
+   * mientras cambian), brillo dorado más fuerte, flechas río abajo y lo lejos que está la cámara de lo que mira.
+   */
   window.look = () => {
-    const { scene } = window.ibaiari;
-    const seen = { label: window.year(), view: document.querySelector('#views [aria-pressed="true"]').dataset.view, water: 0, land: 0, houses: 0, sea: null, light: 0, gained: 0 };
+    const { scene, camera } = window.ibaiari;
+    const seen = { view: document.querySelector('#views [aria-pressed="true"]').dataset.view, ring: 0, houses: 0, gold: 0, arrows: false };
     scene.traverse((mesh) => {
       if (mesh.name === 'uholdea') {
-        const [depth, , , gained] = mesh.userData.textures;
-        seen.water = depth.image.data.reduce((sum, value) => sum + (value > 0), 0);
-        // Lo mismo sin contar el mar: ahí el agua no gana terreno.
-        const { ground } = window.ibaiari.world();
-        const n = depth.image.width;
-        depth.image.data.forEach((value, k) => (seen.land += value > 0 && ground.metresAt({ x: ((k % n) + 0.5) / n, y: (Math.floor(k / n) + 0.5) / n }) > 0));
-        seen.gained = gained.image.data.reduce((sum, value) => sum + (value > 0), 0);
-        seen.light = mesh.userData.light.value;
+        const { data, width } = mesh.userData.textures[0].image;
+        seen.ring = metres(data[Math.floor(0.5 * width) * width + Math.floor(0.5 * width)]);
       }
+      if (mesh.isInstancedMesh && mesh.visible && mesh.count > 0 && mesh.instanceMatrix.count === 40) seen.arrows = true;
       const state = mesh.geometry?.attributes.aState;
-      if (state) for (let k = 0; k < mesh.count; k++) seen.houses += state.getX(k) === 1;
+      for (let k = 0; state && k < mesh.count; k++) {
+        seen.houses += state.getX(k);
+        seen.gold = Math.max(seen.gold, state.getY(k));
+      }
     });
+    // Una ola acabada deja restos de redondeo que no se ven.
+    if (seen.gold < 1e-6) seen.gold = 0;
     seen.sea = window.ibaiari.world().sea?.mesh.position.y ?? null;
-    // Lo lejos que está la cámara del punto de la maqueta al que mira, y ese punto en fracción del lado.
-    const { position, matrixWorld } = window.ibaiari.camera;
-    const [x, y, z] = matrixWorld.elements.slice(8, 11);
-    seen.away = (position.y + 0.1) / y;
-    seen.aim = [(position.x - seen.away * x) / 10 + 0.5, (position.z - seen.away * z) / 10 + 0.5];
+    seen.away = (camera.position.y + 0.1) / camera.matrixWorld.elements[9];
     return seen;
   };
   // La hora es la del fotograma, la misma con la que cuenta el juego.
   const watch = (at) => {
     requestAnimationFrame(watch);
-    if (!window.ibaiari?.world() || document.querySelector('#app').dataset.phase !== 'result') return;
-    const label = window.year();
-    if (window.looks.length === 0 ? label !== null : window.looks.at(-1).label !== label) {
-      window.looks.push({ ...window.look(), at });
-    }
+    if (window.ibaiari?.world() && document.querySelector('#app').dataset.phase === 'result') window.film.push({ ...window.look(), at });
   };
   requestAnimationFrame(watch);
 };
 const click = (page, selector) => page.evaluate((selector) => document.querySelector(selector).click(), selector);
 const phase = (page, name) => page.waitForSelector(`#app[data-phase="${name}"]`, { state: 'attached', timeout: 60000 });
 const look = (page) => page.evaluate(() => window.look());
-const looks = (page) => page.evaluate(() => window.looks);
-const blinking = (page) => page.waitForFunction(() => window.looks.at(-1)?.label);
-/** Hasta el primer 2100: la cámara ya ha llegado. */
-const jumped = (page) => page.waitForFunction(() => window.looks.at(-1)?.label === '2100');
-const settled = (page) => page.waitForFunction(() => window.looks.length > 0 && window.looks.at(-1).label === null);
-/** Rueda sobre la maqueta, lejos de la tarjeta. */
-const wheel = (page, by) =>
-  page.evaluate((by) => document.querySelector('#maketa').dispatchEvent(new WheelEvent('wheel', { deltaY: by, clientX: 700, clientY: 300, bubbles: true, cancelable: true })), by);
+/** Pulsa un segmento y dice lo que se ve en ese mismo instante. */
+const choose = (page, view) =>
+  page.evaluate((view) => {
+    document.querySelector(`[data-view="${view}"]`).click();
+    return window.look();
+  }, view);
+/** Pulsa un segmento y devuelve lo que se ve en cada fotograma, desde justo antes hasta `ms` después. */
+async function filmed(page, view, ms = 1600) {
+  await page.evaluate(() => (window.film = [{ ...window.look(), at: performance.now() }]));
+  await choose(page, view);
+  await page.waitForTimeout(ms);
+  return page.evaluate(() => window.film);
+}
+/** Comprueba que un valor va en un solo sentido, sin volver atrás. */
+const oneWay = (film, key, sign) => {
+  for (let k = 1; k < film.length; k++) assert.ok(sign * (film[k][key] - film[k - 1][key]) >= -1e-6, `${key}: de ${film[k - 1][key]} a ${film[k][key]}`);
+};
 const text = async (page, selector) => (await page.textContent(selector)).replaceAll('\u00a0', ' ').trim();
 /** Los segmentos a la vista y el marcado. */
 const segments = (page) =>
@@ -109,22 +123,24 @@ async function finish(page) {
   await phase(page, 'result');
 }
 const compared = (page) => page.waitForSelector('#views [data-view="without"]:not(:disabled)', { state: 'attached', timeout: 60000 });
+const SOFT = [['basoa', 'goikoIbilgua'], ['lurzorua', 'hirigunea']];
+const WALL = [['horma', 'lautada'], ['basoa', 'goikoIbilgua']];
 /** Una partida en Gaur con dos piezas, ya acabada. */
-async function playToday(options, { lang = 'eu', coast = false } = {}) {
+async function playToday(options, { lang = 'eu', coast = false, plan = SOFT } = {}) {
   const visit = await chrome.visit(options, `?herria=${coast ? 'bakio' : 'tolosa'}`, true, listen, null, coast);
   const { page } = visit;
   await page.waitForFunction(() => !document.querySelector('#start').disabled && !window.ibaiari.rig.isFlying());
-  await page.evaluate((lang) => {
+  await page.evaluate(([lang, plan]) => {
     document.querySelector(`[data-lang="${lang}"]`).click();
     document.querySelector('[data-rain="zaparrada"]').click();
     document.querySelector('#straight').click();
-    for (const [type, zone] of [['basoa', 'goikoIbilgua'], ['lurzorua', 'hirigunea']]) {
+    for (const [type, zone] of plan) {
       const button = document.querySelector(`.bar [data-piece="${type}"]`);
       button.click();
       document.querySelector(`[data-zone="${zone}"]`).click();
       if (button.getAttribute('aria-pressed') === 'true') button.click();
     }
-  }, lang);
+  }, [lang, plan]);
   assert.equal(await page.textContent('#counter'), '2/6');
   await begin(page);
   await finish(page);
@@ -141,44 +157,86 @@ async function playBoth(options, how) {
 }
 
 describe('Gaur y 2100', { concurrency: 3 }, () => {
-  test('al acabar 2100 parpadea tres veces, con el agua, las casas, el mar, la etiqueta y el selector a la vez, y se queda quieto', async (t) => {
+  test('al acabar 2100 no pasa nada raro: ni parpadeo, ni etiqueta, ni zoom; la ola dorada, las flechas y la cámara, como en Gaur', async (t) => {
     if (missing) return t.skip(missing);
-    const { context, page, errors } = await playToday(DESK, { coast: true });
-    // En Gaur, el control de siempre y sin parpadeo.
+    const { context, page, errors } = await playToday(DESK, { plan: WALL });
+    // En Gaur, el control de siempre.
     assert.deepEqual(await segments(page), { names: ['Zure piezekin', 'Piezarik gabe'], pressed: ['with'] });
     assert.equal(await page.isVisible('#today-line'), false);
-    assert.deepEqual(await looks(page), []);
+    const closing = async () => {
+      await compared(page);
+      await page.waitForTimeout(5500);
+      return page.evaluate(() => window.film);
+    };
+    const now = await closing();
     await click(page, '#to-2100');
     await phase(page, 'rain');
+    await page.evaluate(() => (window.film = []));
     const [today, future] = await page.evaluate(() => window.starts);
     assert.deepEqual([today.epoch, future.epoch], ['gaur', 'e2100']);
     assert.deepEqual([today.rain, future.rain], ['zaparrada', 'zaparrada']);
     assert.equal(future.pieces, today.pieces);
     await finish(page);
-    await settled(page);
+    const later = await closing();
 
-    const seen = await looks(page);
-    assert.deepEqual(seen.map(({ label }) => label), ['Gaur', '2100', 'Gaur', '2100', 'Gaur', '2100', null]);
-    assert.deepEqual(seen.map(({ view }) => view), ['today', 'with', 'today', 'with', 'today', 'with', 'with']);
-    for (let k = 1; k < seen.length; k++) {
-      const seconds = (seen[k].at - seen[k - 1].at) / 1000;
-      // Un fotograma de margen: esto puede mirar antes o después de que dibuje el juego. La duración exacta, en `today.test.mjs`.
-      assert.ok(seconds > (k % 2 ? 0.72 : 0.82), `cambio ${k} a los ${seconds} s`);
+    for (const film of [now, later]) {
+      assert.ok(film.every(({ view }) => view === 'with'), 'el selector no se mueve solo');
+      oneWay(film, 'ring', 1);
+      oneWay(film, 'houses', 1);
+      assert.ok(film.some(({ gold }) => gold > 0.5), 'la ola dorada');
+      assert.equal(film.at(-1).gold, 0);
+      assert.ok(film.some(({ arrows }) => arrows), 'las flechas río abajo');
+      assert.equal(film.at(-1).arrows, false);
     }
-    const [before, after] = seen;
-    assert.ok(after.water > 3 * before.water, `${before.water} y ${after.water} celdas`);
-    assert.ok(after.houses > before.houses && before.houses > 0, `${before.houses} y ${after.houses} casas`);
-    assert.ok(before.sea === 0 && after.sea > 0, `mar a ${before.sea} y ${after.sea}`);
-    assert.ok(after.land < after.water, 'parte de la crecida cae en el mar');
-    assert.equal(after.gained, after.land - before.land, 'solo lo que gana el agua en tierra');
-    for (const [k, one] of seen.slice(0, 6).entries()) {
-      const { water, houses, sea } = k % 2 ? after : before;
-      assert.deepEqual([one.water, one.houses, one.sea, one.light], [water, houses, sea, k % 2], `lado ${k}`);
-    }
-    // Acabado: 2100 normal, sin resalte ni etiqueta, y sin ningún otro efecto que lo ensucie.
-    await page.waitForTimeout(800);
-    const rest = await look(page);
-    assert.deepEqual([rest.label, rest.light, rest.water, rest.houses, rest.sea], [null, 0, after.water, after.houses, after.sea]);
+    assert.ok(later.at(-1).ring > 0.79 && now.at(-1).ring < 0.11);
+    // El mismo plano general, sin acercarse antes.
+    const general = now.at(-1).away;
+    assert.ok(Math.abs(later.at(-1).away - general) < 0.03 * general, `${general} y ${later.at(-1).away}`);
+    assert.ok(Math.min(...later.map(({ away }) => away)) > 0.97 * Math.min(general, later[0].away), 'no se acerca');
+    assert.equal(await page.locator('#year').count(), 0);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  test('a mano, el agua, el mar y las casas pasan juntos de 2100 a Gaur y vuelven en unos 0,8 s, sin saltos', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await playBoth(DESK, { coast: true });
+    await compared(page);
+    await page.waitForTimeout(4000); // Que acabe de asentarse todo.
+    const high = await look(page);
+    assert.ok(high.ring > 0.79 && high.sea > 0 && high.houses > 0, JSON.stringify(high));
+
+    /** Un cambio entero: a la vez, a su ritmo y sin saltos. */
+    const check = (film, sign) => {
+      for (const key of ['ring', 'sea', 'houses']) oneWay(film, key, sign);
+      for (const { ring, sea } of film) assert.ok(Math.abs(ring / high.ring - sea / high.sea) < 0.01, `agua a ${ring} y mar a ${sea}`);
+      const moving = film.filter(({ ring }) => ring > 0.001 && ring < high.ring - 0.001);
+      assert.ok(moving.length >= 6, `${moving.length} fotogramas a medias`);
+      const steps = film.slice(1).map((one, k) => ({ part: Math.abs(one.ring - film[k].ring) / high.ring, dt: Math.min(0.05, (one.at - film[k].at) / 1000) }));
+      assert.ok(Math.max(...steps.map(({ part }) => part)) < 0.07, 'sin saltos');
+      const seconds = steps.filter(({ part }) => part > 1e-4).reduce((sum, { dt }) => sum + dt, 0);
+      assert.ok(seconds > 0.7 && seconds < 0.95, `${seconds} s`);
+    };
+    const down = await filmed(page, 'today');
+    check(down, -1);
+    const low = down.at(-1);
+    assert.deepEqual([low.ring, low.sea, low.view], [0, 0, 'today']);
+    assert.ok(low.houses > 0 && low.houses < high.houses, `${low.houses} y ${high.houses} casas`);
+    const up = await filmed(page, 'with');
+    check(up, 1);
+    assert.deepEqual([up.at(-1).ring, up.at(-1).sea, up.at(-1).houses, up.at(-1).view], [high.ring, high.sea, high.houses, 'with']);
+    assert.ok([...down, ...up].every(({ gold, away }) => gold === 0 && Math.abs(away - high.away) < 0.05 * high.away), `ni brillos ni zoom: ${JSON.stringify([high, down[0], down.at(-1), up.at(-1)])}`);
+
+    // Cambiar de idea a medio camino da la vuelta desde donde está.
+    await page.evaluate(() => (window.film = []));
+    await choose(page, 'today');
+    await page.waitForFunction(() => window.look().ring < 0.5);
+    await choose(page, 'with');
+    await page.waitForTimeout(1300);
+    const turned = await page.evaluate(() => window.film);
+    assert.ok(Math.min(...turned.map(({ ring }) => ring)) > 0, 'no llega a Gaur');
+    for (let k = 1; k < turned.length; k++) assert.ok(Math.abs(turned[k].ring - turned[k - 1].ring) < 0.07 * high.ring);
+    assert.deepEqual([turned.at(-1).ring, turned.at(-1).sea], [high.ring, high.sea]);
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -190,186 +248,96 @@ describe('Gaur y 2100', { concurrency: 3 }, () => {
     test(`la tarjeta en ${lang}: la línea de hoy y el selector de tres`, async (t) => {
       if (missing) return t.skip(missing);
       const { context, page, errors } = await playBoth(DESK, { lang, coast: true });
-      await blinking(page);
-      assert.equal((await looks(page))[0].label, names[1]);
       await compared(page);
+      await page.waitForTimeout(4000);
       assert.ok(await page.isVisible('#today-line'));
       assert.equal(await text(page, '#today-line'), line);
       assert.deepEqual(await segments(page), { names, pressed: ['with'] });
+      const high = await look(page);
 
-      await click(page, '[data-view="today"]');
-      const today = await look(page);
-      assert.equal(today.label, null, 'el parpadeo se corta');
-      assert.deepEqual([today.sea, today.light], [0, 0]);
+      const today = (await filmed(page, 'today')).at(-1);
       assert.deepEqual((await segments(page)).pressed, ['today']);
       assert.match(await text(page, '[data-view="today"] .part'), /7,4/);
-      await click(page, '[data-view="with"]');
-      const back = await look(page);
-      assert.ok(back.water > 3 * today.water && back.houses > today.houses && back.sea > 0);
-      assert.equal(back.light, 1, 'un pulso de lo ganado');
-      await page.waitForFunction(() => window.look().light === 0, null, { timeout: 3000 });
 
-      // Mantener «sin piezas» desde Gaur y soltar devuelve a Gaur; un clic lo deja fijo, con el mar de 2100.
-      await click(page, '[data-view="today"]');
-      await page.waitForTimeout(400);
+      // Mantener «sin piezas» desde Gaur lo enseña al instante, con el mar de 2100, y soltar devuelve a Gaur, también al instante.
       const { x, y, width, height } = await page.locator('[data-view="without"]').boundingBox();
       await page.mouse.move(x + width / 2, y + height / 2);
       await page.mouse.down();
       const without = await look(page);
-      assert.ok(without.water > back.water && without.sea === back.sea && without.light === 0);
+      assert.deepEqual([without.view, without.ring, without.sea], ['without', high.ring, high.sea]);
+      assert.ok(without.houses > high.houses);
       await page.waitForTimeout(400);
       await page.mouse.up();
-      assert.equal((await look(page)).water, today.water);
-      assert.deepEqual((await segments(page)).pressed, ['today']);
+      const back = await look(page);
+      assert.deepEqual([back.view, back.ring, back.sea, back.houses], ['today', today.ring, today.sea, today.houses]);
 
-      // Volver a las piezas desde Gaur devuelve el mar a 2100, y repetir compara otra vez.
+      // Un toque corto lo deja fijo; y de ahí se vuelve a 2100 con las mismas casas.
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.waitForTimeout(1300);
+      const fixed = await look(page);
+      assert.deepEqual([fixed.view, fixed.sea, fixed.houses], ['without', high.sea, without.houses]);
+      const again = (await filmed(page, 'with')).at(-1);
+      assert.deepEqual([again.view, again.ring, again.sea, again.houses], ['with', high.ring, high.sea, high.houses]);
+
+      // Volver a las piezas desde Gaur devuelve el mar a 2100, y repetir conserva la referencia.
+      await filmed(page, 'today');
       await click(page, '#replay');
-      await page.waitForFunction((sea) => Math.abs(window.look().sea - sea) < 1e-4, back.sea);
-      await page.evaluate(() => (window.looks = []));
+      await page.waitForFunction((sea) => Math.abs(window.look().sea - sea) < 1e-4, high.sea);
       await begin(page);
       await finish(page);
-      await blinking(page);
+      await compared(page);
+      assert.deepEqual(await segments(page), { names, pressed: ['with'] });
       assert.deepEqual(errors, []);
       await context.close();
     });
   }
 
-  test('la cámara va a donde más cambia aunque el jugador se hubiera alejado, y al acabar abre el plano general', async (t) => {
+  test('con movimiento reducido el cambio es inmediato', async (t) => {
     if (missing) return t.skip(missing);
-    const { context, page, errors } = await playToday(DESK);
-    const general = (await look(page)).away;
+    const { context, page, errors } = await playBoth({ ...DESK, reducedMotion: 'reduce' }, { coast: true });
+    await compared(page);
+    await page.waitForTimeout(2500);
+    const high = await look(page);
+    assert.equal(await text(page, '#today-line'), '2100 · Gaur % 7,4 zen');
+    const today = await choose(page, 'today');
+    assert.deepEqual([today.view, today.ring, today.sea], ['today', 0, 0]);
+    assert.ok(today.houses > 0 && today.houses < high.houses);
+    const back = await choose(page, 'with');
+    assert.deepEqual([back.view, back.ring, back.sea, back.houses], ['with', high.ring, high.sea, high.houses]);
+    await page.waitForTimeout(500);
+    assert.deepEqual(await look(page), back, 'y ahí se queda');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  test('si la comparación sin piezas llega con Gaur a la vista, no le pone encima la ola dorada ni las flechas de 2100', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await playToday(DESK, { plan: WALL });
+    await page.evaluate(() => (window.holding = true));
     await click(page, '#to-2100');
     await phase(page, 'rain');
-    for (let k = 0; k < 10; k++) await wheel(page, 400);
-    await page.waitForTimeout(600);
-    const far = (await look(page)).away;
-    assert.ok(far > general, `${general} y ${far}`);
     await finish(page);
-    await jumped(page);
-    const close = await look(page);
-    assert.ok(close.away < 0.5 * far, `de ${far} a ${close.away}`);
-    // Mira a la corona que gana el agua, no a cualquier sitio.
-    const off = Math.hypot(close.aim[0] - 0.5, close.aim[1] - 0.5);
-    assert.ok(off < 0.25, `a ${off} del centro`);
-    // Quieta mientras alterna.
-    await page.waitForTimeout(500);
-    const still = await look(page);
-    assert.ok(Math.abs(still.away - close.away) < 0.05 * close.away);
-    await settled(page);
-    await page.waitForFunction((away) => Math.abs(window.look().away - away) < 0.05 * away, general, { timeout: 6000 });
-    assert.deepEqual(errors, []);
-    await context.close();
-  });
-
-  test('mover la maqueta corta y deja la cámara al jugador; con un botón se queda cerca, y al reintentar se abre', async (t) => {
-    if (missing) return t.skip(missing);
-    const { context, page, errors } = await playToday(DESK);
-    const general = (await look(page)).away;
-    const again = async () => {
-      await page.evaluate(() => (window.looks = []));
-      await begin(page);
-      await finish(page);
-      await jumped(page);
-    };
-    await click(page, '#replay');
-    await click(page, '[data-epoch="e2100"]');
-    await again();
-    await wheel(page, 60);
-    await page.waitForFunction(() => window.look().label === null, null, { timeout: 400 });
-    await page.waitForTimeout(500);
-    const mine = (await look(page)).away;
-    await page.waitForTimeout(2200);
-    const later = await look(page);
-    assert.ok(later.away < 0.8 * general && Math.abs(later.away - mine) < 0.05 * mine, `${mine} y ${later.away}`);
-    assert.deepEqual([later.view, later.light], ['with', 0]);
-
-    await click(page, '#replay');
-    await again();
-    await page.click('[data-view="today"]');
-    await page.waitForTimeout(2200);
-    const today = await look(page);
-    assert.deepEqual([today.label, today.view], [null, 'today']);
-    assert.ok(today.away < 0.8 * general, 'sigue cerca para comparar a mano');
-    await click(page, '#replay');
-    await page.waitForFunction((away) => Math.abs(window.look().away - away) < 0.05 * away, general, { timeout: 6000 });
-    assert.deepEqual(errors, []);
-    await context.close();
-  });
-
-  test('con movimiento reducido no parpadea ni se mueve la cámara: directamente 2100, con la línea y el selector', async (t) => {
-    if (missing) return t.skip(missing);
-    const { context, page, errors } = await playBoth({ ...DESK, reducedMotion: 'reduce' });
-    const { away } = await look(page);
-    await page.waitForTimeout(1500);
-    assert.deepEqual(await looks(page), []);
-    assert.ok(Math.abs((await look(page)).away - away) < 1e-6);
-    assert.equal((await look(page)).light, 0);
-    assert.equal(await text(page, '#today-line'), '2100 · Gaur % 7,4 zen');
-    assert.deepEqual((await segments(page)).names, ['2100', 'Gaur', 'Piezarik gabe']);
-    assert.deepEqual(errors, []);
-    await context.close();
-  });
-
-  for (const [name, gestures] of [
-    ['tocar la maqueta, la rueda y una tecla', [
-      (page) => page.mouse.click(700, 300),
-      (page) => page.mouse.move(700, 300).then(() => page.mouse.wheel(0, 100)),
-      (page) => page.keyboard.press('ArrowLeft'),
-    ]],
-    ['abrir URA y reintentar', [(page) => click(page, '#ura-top'), (page) => click(page, '#replay')]],
-  ]) {
-    test(`${name} cortan el parpadeo en el acto`, async (t) => {
-      if (missing) return t.skip(missing);
-      const { context, page, errors } = await playBoth(DESK);
-      for (const [k, gesture] of gestures.entries()) {
-        if (k > 0) {
-          // Otra vez 2100 con lo mismo: se compara de nuevo.
-          await click(page, '#replay');
-          await page.evaluate(() => (window.looks = []));
-          await begin(page);
-          await finish(page);
-        }
-        await blinking(page);
-        await gesture(page);
-        await page.waitForFunction(() => window.look().label === null, null, { timeout: 400 });
-        const { light, water, gained } = await look(page);
-        assert.equal(light, 0);
-        assert.ok(water > gained && gained > 0, 'queda el agua de 2100');
-        const count = (await looks(page)).length;
-        await page.waitForTimeout(1200);
-        assert.ok((await looks(page)).filter(({ label }) => label).length <= count, 'y no vuelve');
-        assert.equal((await look(page)).label, null);
-      }
-      assert.deepEqual(errors, []);
-      await context.close();
+    await page.waitForFunction(() => window.held.length > 0);
+    await filmed(page, 'today');
+    await page.evaluate(() => {
+      window.film = [];
+      for (const release of window.held) release();
     });
-  }
+    await compared(page);
+    await page.waitForTimeout(1500);
+    const film = await page.evaluate(() => window.film);
+    assert.ok(film.length > 5 && film.every(({ view, gold, arrows }) => view === 'today' && gold === 0 && !arrows), JSON.stringify([film.length, film[0], film.at(-1)]));
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
 
   for (const [name, options] of Object.entries({ PC, PHONE, SMALL, NARROW, SIDEWAYS })) {
-    test(`en ${name}, la etiqueta grande no tapa ni el logotipo ni los botones ni la tarjeta, y los tres segmentos caben, abierta y plegada`, async (t) => {
+    test(`en ${name} los tres segmentos caben, con la tarjeta abierta y plegada`, async (t) => {
       if (missing) return t.skip(missing);
       const { context, page, errors } = await playBoth(options);
-      await blinking(page);
-      const covering = () => page.evaluate(() => {
-        const pill = document.querySelector('#year');
-        const box = pill.getBoundingClientRect();
-        if (box.left < 0 || box.right > innerWidth || box.top < 0) return ['fuera'];
-        if (parseFloat(getComputedStyle(pill).fontSize) < 36 || getComputedStyle(pill).pointerEvents !== 'none') return ['pequeña'];
-        return [...document.querySelectorAll('button, .brand :is(h1, p), #result')]
-          .filter((element) => element.checkVisibility({ visibilityProperty: true }))
-          .filter((element) => {
-            const { left, right, top, bottom, width } = element.getBoundingClientRect();
-            return width > 0 && left < box.right && right > box.left && top < box.bottom && bottom > box.top;
-          })
-          .map(({ id, tagName }) => id || tagName);
-      });
-      assert.deepEqual(await covering(), [], 'Gaur');
-      await jumped(page);
-      assert.deepEqual(await covering(), [], '2100');
       await compared(page);
       await page.waitForTimeout(300);
-      // La tarjeta crece al llegar la cifra sin piezas.
-      assert.deepEqual(await covering(), [], 'con la tarjeta entera');
       const fits = () =>
         page.evaluate(() => {
           const card = document.querySelector('#result');
@@ -401,8 +369,6 @@ describe('Gaur y 2100', { concurrency: 3 }, () => {
       assert.deepEqual([epoch, rain], ['e2100', 'zaparrada']);
       await finish(page);
       await compared(page);
-      await page.waitForTimeout(300);
-      assert.deepEqual(await looks(page), []);
       assert.equal(await page.isVisible('#today-line'), false);
       assert.deepEqual((await segments(page)).names, ['Zure piezekin', 'Piezarik gabe']);
       assert.deepEqual(errors, []);
@@ -420,33 +386,31 @@ describe('Gaur y 2100', { concurrency: 3 }, () => {
     assert.equal(await page.textContent('#counter'), '3/6');
     await finish(page);
     await compared(page);
-    assert.deepEqual(await looks(page), []);
+    assert.equal(await page.isVisible('#today-line'), false);
     assert.deepEqual((await segments(page)).names, ['Zure piezekin', 'Piezarik gabe']);
     assert.deepEqual(errors, []);
     await context.close();
   });
 
-  test('en otro municipio no queda nada, aunque se cambie en pleno parpadeo', async (t) => {
+  test('en otro municipio no queda nada, aunque se cambie a medio camino entre Gaur y 2100', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors, loaded } = await playBoth(DESK);
-    await blinking(page);
+    await choose(page, 'today');
     await click(page, '#town-pill');
     await page.click('#town-random');
     await page.waitForFunction(() => window.ibaiari.world().town.id !== 'tolosa');
     await loaded();
-    const { label, light, gained } = await look(page);
-    assert.deepEqual([label, light, gained], [null, 0, 0]);
+    const { ring, houses } = await look(page);
+    assert.deepEqual([ring, houses], [0, 0]);
     await page.waitForFunction(() => !document.querySelector('#start').disabled);
     await page.evaluate(() => {
-      window.looks = [];
       document.querySelector('#straight').click();
       document.querySelector('[data-rain="zaparrada"]').click();
       document.querySelector('[data-epoch="e2100"]').click();
     });
     await begin(page);
     await finish(page);
-    await page.waitForTimeout(300);
-    assert.deepEqual(await looks(page), []);
+    await compared(page);
     assert.equal(await page.isVisible('#today-line'), false);
     assert.deepEqual(errors, []);
     await context.close();

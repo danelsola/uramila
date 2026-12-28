@@ -1,6 +1,5 @@
 import type { StormEvent, StormReport } from '../sim/chronicle';
 import { ALL_CELLS, cellKey, type Finding } from '../game/progress';
-import type { Side } from '../game/blink';
 import { isWorse, pointsBetween, tenth, type Challenge, type Verdict } from '../game/challenge';
 import type { Aftereffect } from '../game/downstream';
 import { feedbackFor } from '../game/feedback';
@@ -19,7 +18,6 @@ import { makeMovable } from './movable';
 import { createRainSheet } from './rainSheet';
 import { shareTown } from './share';
 import type { Tour } from './tour';
-import { createYearPill } from './yearPill';
 import {
   articles,
   currentLang,
@@ -151,8 +149,6 @@ export interface Hud {
   setProgress: (fraction: number) => void;
   /** Crónica: una línea que aparece arriba unos segundos. */
   showStormEvent: (event: StormEvent) => void;
-  /** Qué época enseña la maqueta mientras parpadea, en la etiqueta grande y en el selector de la tarjeta; null lo acaba. */
-  showBlink: (side: Side | null) => void;
   showOutcome: (outcome: Outcome) => void;
   /** Escalón visible del mapa oficial, de 1 a 3; 0 si está cerrado. `blank`: en ese escalón no hay zonas inundables. */
   setUra: (state: number | 'loading', blank?: boolean) => void;
@@ -260,13 +256,6 @@ export function createHud(tour: Tour): Hud {
   let won = new Set<string>();
   let goal: number | null = null;
   let view: View = 'with';
-  /** Lo que se ve en pleno parpadeo; manda sobre `view` al marcar el selector. */
-  let blinking: Side | null = null;
-  const yearPill = createYearPill();
-  const markView = (): void => {
-    const seen = blinking === null ? view : blinking === 'gaur' ? 'today' : 'with';
-    for (const button of viewButtons) press(button, button.dataset.view === seen);
-  };
   let uraSteps = 0;
   /** El escalón que se ve no tiene zonas inundables oficiales en esta maqueta. */
   let uraBlank = false;
@@ -384,6 +373,7 @@ export function createHud(tour: Tour): Hud {
     byId('harder').hidden = !(result.won && (next.e2050 || next.euriJasa));
     for (const button of viewButtons) {
       const which = button.dataset.view as View;
+      press(button, which === view);
       if (which === 'without') button.disabled = result.baseline === undefined;
       if (which === 'today') button.hidden = result.today === null;
       // Comparando épocas, la partida se llama por la suya.
@@ -392,7 +382,6 @@ export function createHud(tour: Tour): Hud {
       const part = { with: result.percent, without: result.baseline, today: before }[which];
       button.querySelector('.part')!.textContent = part == null ? '' : floodText(part);
     }
-    markView();
   };
 
   /** Una sola lectura o vídeo, ligado a lo que acaba de pasar; los demás, en «Ikusi guztiak». */
@@ -901,11 +890,6 @@ export function createHud(tour: Tour): Hud {
       showToast(key, EVENT_PIECE[event]);
       announce(t(key));
       toastTimer = window.setTimeout(hideToast, TOAST_MS);
-    },
-    showBlink: (side) => {
-      blinking = side;
-      yearPill.show(side);
-      markView();
     },
     showOutcome: (next) => {
       outcome = next;

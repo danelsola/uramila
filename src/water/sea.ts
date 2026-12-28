@@ -67,8 +67,8 @@ function coastDistance(cells: Float32Array, n: number, sideM: number): DataTextu
 
 export interface Sea {
   mesh: Mesh;
-  /** El mar sube o baja poco a poco hasta el nivel de la época; con `now`, al instante. */
-  setEpoch: (epoch: Epoch, now?: boolean) => void;
+  /** El mar sube o baja a su ritmo hasta el nivel de la época o, con `seconds`, en ese tiempo justo; con 0, al instante. */
+  setEpoch: (epoch: Epoch, seconds?: number) => void;
   /** Avanza la subida o bajada. Devuelve true mientras se mueva. */
   update: (dt: number) => boolean;
 }
@@ -126,15 +126,24 @@ export function createSea(cells: Float32Array, n: number, { sideM, yPerMetre }: 
   mesh.renderOrder = 1;
 
   let target = 0;
+  /** Cambio con el tiempo contado: de dónde sale, lo que dura y la parte hecha, de 0 a 1. */
+  let timed: { from: number; seconds: number; done: number } | null = null;
   return {
     mesh,
-    setEpoch: (epoch, now = false) => {
+    setEpoch: (epoch, seconds) => {
       target = SEA_LEVEL[epoch] * yPerMetre;
-      if (now || reducedMotion.matches) mesh.position.y = target;
+      timed = seconds ? { from: mesh.position.y, seconds, done: 0 } : null;
+      if (seconds === 0 || reducedMotion.matches) mesh.position.y = target;
     },
     update: (dt) => {
       const gap = target - mesh.position.y;
       if (gap === 0) return false;
+      if (timed) {
+        // Lineal, como el agua de la crecida: suben y bajan a la vez.
+        timed.done = Math.min(1, timed.done + dt / timed.seconds);
+        mesh.position.y = timed.done === 1 ? target : timed.from + (target - timed.from) * timed.done;
+        return true;
+      }
       mesh.position.y =
         Math.abs(gap) < 1e-5 ? target : mesh.position.y + gap * (1 - Math.exp(-dt * 2.6));
       return true;

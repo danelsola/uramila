@@ -22,9 +22,8 @@ import {
 import { floodedByRiver } from '../sim/reach';
 import { inflowShape, rainShape } from '../sim/hydrograph';
 import { orient } from '../sim/orient';
-import { connectedSea } from '../sim/riverbed';
 import { noWater, type Water } from '../sim/wire';
-import { toScene, type MapPoint } from '../terrain/ground';
+import type { MapPoint } from '../terrain/ground';
 import { createBuildings, type Buildings } from '../terrain/buildings';
 import type { TownData } from '../town/loader';
 import type { Waterways, World } from '../town/world';
@@ -34,7 +33,6 @@ import { keyIsTaken } from '../ui/keys';
 import { createMicroLabel } from '../ui/microLabel';
 import { AT_REST, easeLife, watchPiece, type Life } from './alive';
 import { buzz } from './birth';
-import { Blink, SIDE_SECONDS } from './blink';
 import { createNarrator, type Stop } from './narrator';
 import { covers, PieceView, type PlacedPiece } from './pieceView';
 import { createPlacement } from './placement';
@@ -46,7 +44,7 @@ import { resourceFor } from './learnMore';
 import { discover, findingsIn, Marks } from './progress';
 import { nearestSpot, OFF_TOWN, settle, whyInvalid, type Board } from './rules';
 import { Simulation } from './simulation';
-import { gainedCells, gainFocus, Today } from './today';
+import { Today } from './today';
 import { grabs, reopened, type Point } from './touch';
 import type { ZoneSpots } from './zones';
 
@@ -56,16 +54,14 @@ const PICK_M = 60;
 const PULSE_SECONDS = 1.8;
 /** El del efecto esponja, al acabar: más suave, y cuando el plano ya se está abriendo. */
 const SPONGE = { seconds: 2.4, force: 0.6, wait: 0.5 };
-/** Al pasar de Gaur a 2100 en la tarjeta, lo que se ven las áreas ganadas antes de apagarse, en segundos. */
-const GAINED_SECONDS = 0.8;
-/** Gestos con los que el jugador retoma el mando: cortan el parpadeo. */
-const GESTURES = ['pointerdown', 'wheel', 'keydown'] as const;
+/** Lo que tardan el agua y el mar en pasar de un resultado a otro al cambiar de vista en la tarjeta, en segundos. */
+const COMPARE_SECONDS = 0.8;
 /** Tras cambiar de paso, un doble clic no debe pulsar lo que aparece debajo. */
 const SETTLE_MS = 450;
 /** Parte del casco mojado que tiene que estar junto al río para aconsejar sobre el río y no sobre la lluvia. */
 const RIVER_SHARE = 0.1;
 /** Terreno que abarca la cámara narrativa en cada parada, en unidades de escena. */
-const SPANS = { piece: 4.4, river: 6.5, town: 5.4, gain: 4 };
+const SPANS = { piece: 4.4, river: 6.5, town: 5.4 };
 /** Sitio de la etiqueta sobre las casas del centro, en píxeles. */
 const TOWN_REACH_PX = 64;
 /** Paso del giro manual. */
@@ -78,7 +74,7 @@ export interface Game {
   /** Avanza las animaciones. Devuelve true si hay que redibujar. */
   update: (dt: number, now: number) => boolean;
   isRaining: () => boolean;
-  /** El juego lleva la cámara o compara Gaur con 2100: los topónimos se apartan. */
+  /** La cámara narrativa lleva la cámara. */
   isNarrating: () => boolean;
   /** Empieza una partida nueva en una maqueta recién montada. Se cumple cuando ya están los edificios, si los hay. */
   enterTown: (world: World, data: TownData) => Promise<void>;
@@ -107,8 +103,6 @@ interface Aftermath {
   peak: Water;
   /** Falta comparar con la misma tormenta sin piezas, que puede llegar más tarde. */
   pending: boolean;
-  /** Ha empezado con el parpadeo entre Gaur y 2100: no se le suma ningún otro efecto. */
-  blinks: boolean;
 }
 
 /** Escenario con el que se entra en cada localidad. */
@@ -191,10 +185,6 @@ export function createGame(deps: Deps): Game {
   let aftermath: Aftermath | null = null;
   /** El resultado de Gaur, para compararlo en 2100 con las mismas piezas y la misma lluvia. */
   const today = new Today();
-  /** Parpadeo en marcha entre Gaur y 2100. */
-  let blink: Blink | null = null;
-  /** La cámara está donde más cambia el agua y sigue siendo del juego: se abrirá al plano general si el jugador no la mueve. */
-  let focused = false;
   /** Lo que se ve en la maqueta al acabar la tormenta. */
   let seeing: View = 'with';
   /** Sitios de la colocación asistida para la pieza que está en la mano. */
@@ -678,91 +668,34 @@ export function createGame(deps: Deps): Game {
     simulation.setPaused(value || document.hidden);
     sound.setPaused(value || document.hidden);
   };
-  /** Pone al instante en la maqueta el resultado de hoy o el de la partida: el agua, las casas mojadas y el nivel del mar. */
-  const showSide = (side: 'today' | 'with'): void => {
-    const water = side === 'today' ? today.seenFrom(scenario)?.peak : aftermath?.peak;
-    if (!water || !stay) return;
-    stay.world.sea?.setEpoch(side === 'today' ? 'gaur' : scenario.epoch, true);
-    stay.world.flood.show(water, true);
-    stay.buildings?.peek(water.depths);
-    invalidate();
-  };
-  /** Acerca la cámara a un punto en lo que dura el primer Gaur: el primer salto a 2100 ya se ve de cerca y con la cámara quieta. */
-  const focusOn = (spot: MapPoint): void => {
-    if (!stay) return;
-    narrator.handOver();
-    focused = rig.startStory(stay.world.route.heightAt, () => {
-      focused = false;
-      stopBlink();
-    });
-    rig.showShot({ x: toScene(spot.x), z: toScene(spot.y), span: SPANS.gain, sway: 0 }, SIDE_SECONDS.gaur);
-  };
-  /** Abre al plano general, si la cámara no la ha movido el jugador. */
-  const openView = (): void => {
-    if (!focused) return;
-    focused = false;
-    rig.endStory(true);
-  };
-  const endBlink = (): void => {
-    blink = null;
-    hud.showBlink(null);
-    for (const type of GESTURES) document.removeEventListener(type, onGesture, true);
-  };
-  /** Corta el parpadeo en el acto y deja la maqueta en 2100, sin resalte. La cámara se queda donde está. */
-  const stopBlink = (): void => {
-    if (!blink) return;
-    endBlink();
-    stay?.world.flood.lightGained(0);
-    showSide('with');
-  };
-  const onGesture = (event: Event): void => {
-    // Una tecla que ya venía pulsada de antes no es un gesto nuevo.
-    if (!(event instanceof KeyboardEvent && event.repeat)) stopBlink();
-  };
-  /** Empieza a alternar entre Gaur y 2100. Solo escucha los gestos: siguen su camino hasta la maqueta o el botón. */
-  const startBlink = (): void => {
-    blink = new Blink();
-    for (const type of GESTURES) document.addEventListener(type, onGesture, { capture: true, passive: true });
-  };
-  const stepBlink = (dt: number): void => {
-    const turn = blink?.step(dt);
-    if (!turn || !stay) return;
-    if (turn === 'end') {
-      // Ya se ve 2100: solo queda apagar el resalte y volver a ver el valle entero.
-      endBlink();
-      openView();
-      return;
-    }
-    showSide(turn === 'gaur' ? 'today' : 'with');
-    stay.world.flood.lightGained(turn === 'gaur' ? 0 : SIDE_SECONDS.e2100);
-    hud.showBlink(turn);
-  };
   /**
-   * Cambia lo que se ve al acabar: la partida, la misma tormenta sin piezas o, en 2100, el resultado de hoy. Con `peeking`,
-   * mientras se mantiene pulsado, al instante.
+   * Cambia lo que se ve al acabar: la partida, la misma tormenta sin piezas o, en 2100, el resultado de hoy. El agua, las
+   * casas mojadas y el mar pasan poco a poco de uno a otro; con `peeking`, mientras se mantiene pulsado, y con movimiento
+   * reducido, al instante.
    */
   const showWater = (next: View, peeking = false): void => {
-    stopBlink();
     if (!stay || !aftermath) return;
-    const without = next === 'without';
-    const water = without ? simulation.baselinePeak(scenario) : aftermath.peak;
-    if (!water || (next === 'today' && !today.seenFrom(scenario))) return;
+    const water = {
+      with: aftermath.peak,
+      without: simulation.baselinePeak(scenario),
+      today: today.seenFrom(scenario)?.peak,
+    }[next];
+    if (!water) return;
     const { flood, sea } = stay.world;
-    const fromToday = seeing === 'today';
+    const without = next === 'without';
+    const seconds = peeking || reducedMotion.matches ? 0 : COMPARE_SECONDS;
     seeing = next;
     flood.setPieces(without ? [] : pieces);
     stay.view.group.visible = !without;
     if (next !== 'with') stay.surge.hide();
     makeRoom();
-    // Al volver de Gaur a 2100 se señala un momento lo que ha ganado el agua.
-    flood.lightGained(next === 'with' && fromToday ? GAINED_SECONDS : 0);
-    if (next === 'today' || (next === 'with' && fromToday)) {
-      showSide(next);
+    sea?.setEpoch(next === 'today' ? 'gaur' : scenario.epoch, seconds);
+    if (seconds > 0) {
+      flood.morphTo(water, seconds);
+      stay.buildings?.wet(water.depths);
     } else {
-      sea?.setEpoch(scenario.epoch, fromToday);
       flood.show(water, true);
-      if (peeking) stay.buildings?.peek(water.depths);
-      else stay.buildings?.wet(water.depths);
+      stay.buildings?.peek(water.depths);
     }
     hud.setView(next);
     refreshShadows();
@@ -773,7 +706,7 @@ export function createGame(deps: Deps): Game {
     const { world, ways, surge } = stay;
     const wall = pushingWall(pieces, peak, without, ways.terrain);
     outcome.effect = aftereffectOf({ pieces, pushed: wall !== null, coastal: world.coastal || world.town.isCoastal, won });
-    if (aftermath?.blinks) return;
+    if (seeing !== 'with') return;
     const start = performance.now();
     if (wall) {
       surge.show(wayOut(peak, wall, world.route.course, ways.terrain.n), peak.depths);
@@ -821,7 +754,7 @@ export function createGame(deps: Deps): Game {
       );
       const { route, ground } = stay.world;
       const along = (point: MapPoint): number => (route.course ? downstream(route.course, point) : -ground.metresAt(point));
-      if (without && !aftermath.blinks) stay.buildings?.flashSaved(aftermath.peak.depths, without, along);
+      if (without && seeing === 'with') stay.buildings?.flashSaved(aftermath.peak.depths, without, along);
     }
     hud.showOutcome(outcome);
     showProgress();
@@ -865,8 +798,6 @@ export function createGame(deps: Deps): Game {
     tellStorm();
   };
   const replay = (): void => {
-    stopBlink();
-    openView();
     hideUra();
     stage.setWeather(null);
     narrator.finish();
@@ -874,7 +805,6 @@ export function createGame(deps: Deps): Game {
     outcome = null;
     aftermath = null;
     stay?.surge.hide();
-    stay?.world.flood.lightGained(0);
     // Si se estaba viendo Gaur, el mar vuelve al de la época elegida.
     stay?.world.sea?.setEpoch(scenario.epoch);
     lives.clear();
@@ -895,8 +825,6 @@ export function createGame(deps: Deps): Game {
   const showUra = async (steps: number): Promise<void> => {
     const from = stay;
     if (!from) return;
-    stopBlink();
-    openView();
     const loading = uraSteps === 0;
     uraSteps = steps;
     if (loading) hud.setUra('loading');
@@ -1050,32 +978,19 @@ export function createGame(deps: Deps): Game {
       setTool(null);
       setLive(false);
       phase = 'result';
+      narrator.finish();
       stage.setWeather(null);
       hideUra();
       rain.setDensity(0);
       sound.endStorm();
       // Al acabar se enseña hasta dónde llegó el agua, que es lo que mide la cifra.
-      const reference = today.seenFrom(scenario);
-      const blinks = reference !== null && !reducedMotion.matches;
-      const terrain = stay?.ways?.terrain;
-      const gained =
-        reference && terrain
-          ? gainedCells(reference.peak.depths, peak.depths, connectedSea(terrain.zBase, terrain.sea, terrain.n))
-          : null;
-      const focus =
-        blinks && gained && terrain
-          ? gainFocus(gained, terrain.urban, stay?.buildings?.newlyWet(reference.peak.depths, peak.depths) ?? [])
-          : null;
-      // Quien se había alejado o miraba a otro lado también ve el salto: la cámara va a donde más cambia.
-      if (focus) focusOn(focus);
-      else narrator.finish();
       stay?.world.flood.morphTo(peak);
       stay?.world.flood.setFlowing(false, false);
       stay?.buildings?.wet(peak.depths);
       feel(peak, soak);
-      aftermath = { peak, pending: true, blinks };
+      aftermath = { peak, pending: true };
       seeing = 'with';
-      if (gained) stay?.world.flood.setGained(gained);
+      const reference = today.seenFrom(scenario);
       today.keep(scenario, pieces, { peak, percent });
       outcome = {
         percent,
@@ -1097,7 +1012,6 @@ export function createGame(deps: Deps): Game {
       hud.setView('with');
       hud.showOutcome(outcome);
       hud.setPhase('result');
-      if (blinks) startBlink();
       compare();
       invalidate();
     },
@@ -1114,8 +1028,6 @@ export function createGame(deps: Deps): Game {
 
   /** Deja la partida como al llegar: sin piezas, escenario inicial y paso 1. */
   const reset = (): void => {
-    stopBlink();
-    openView();
     closeDraft();
     setTool(null);
     setLive(false);
@@ -1203,7 +1115,7 @@ export function createGame(deps: Deps): Game {
 
   return {
     isRaining: () => phase === 'rain',
-    isNarrating: () => narrator.isOn() || blink !== null,
+    isNarrating: narrator.isOn,
     enterTown,
     leaveTown: () => {
       simulation.leaveTown();
@@ -1211,8 +1123,6 @@ export function createGame(deps: Deps): Game {
       stay = null;
     },
     suspend: () => {
-      stopBlink();
-      openView();
       closeDraft();
       setTool(null);
       select(null);
@@ -1237,9 +1147,8 @@ export function createGame(deps: Deps): Game {
     update: (dt, now) => {
       if (!stay) return false;
       const { world, view, buildings, surge } = stay;
-      let busy = phase === 'rain' || blink !== null;
+      let busy = phase === 'rain';
       showBuildings();
-      stepBlink(dt);
       if (canPlace() && (tool || draft) && !hud.isDialogOpen()) {
         const point = placement.stepSight(dt);
         if (point) {

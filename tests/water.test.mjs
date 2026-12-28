@@ -128,14 +128,6 @@ test('el agua es siempre azul: ningún color ni mezcla tira a verde, ocre o marr
   }
   const light = (hex) => rgb(hex).reduce((sum, value, k) => sum + value * [0.21, 0.72, 0.07][k], 0);
   assert.ok(light(WATER.clear) > light(WATER.calm) && light(WATER.calm) > light(WATER.river) && light(WATER.river) > light(WATER.swift));
-  // Lo ganado en 2100 es lo más claro de todo, casi blanco, y se despega de cualquier azul con fondo.
-  assert.ok(light(WATER.gained) > light(WATER.clear) && rgb(WATER.gained)[0] >= 140);
-  const linear = (value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
-  const luminance = (hex) => rgb(hex).reduce((sum, value, k) => sum + linear(value) * [0.2126, 0.7152, 0.0722][k], 0);
-  for (const base of ['river', 'swift', 'deep']) {
-    const contrast = (luminance(WATER.gained) + 0.05) / (luminance(WATER[base]) + 0.05);
-    assert.ok(contrast > 2.5, `${base}: ${contrast}`);
-  }
   // El dibujo del agua no usa más colores que esos y la espuma.
   const flood = readFileSync(new URL('../src/water/flood.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(flood, /#[0-9a-f]{6}|COLORS|ineral/i);

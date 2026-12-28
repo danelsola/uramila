@@ -26,8 +26,6 @@ export interface Buildings {
   wet: (depths: Uint16Array | null, keep?: boolean) => void;
   /** Compara dos resultados: pinta al instante los edificios inundados, sin transición. */
   peek: (depths: Uint16Array) => void;
-  /** Dónde están los edificios a la vista que se mojan con `after` y con `before` no. */
-  newlyWet: (before: Uint16Array, after: Uint16Array) => MapPoint[];
   /**
    * Ola dorada por los edificios secos con `mine` que se habrían mojado con `without`. `along` crece río abajo. Con
    * movimiento reducido no hay.
@@ -221,11 +219,6 @@ export function createBuildings(
       });
       wave = WAVE_SECONDS;
       paint();
-    },
-    newlyWet: (before, after) => {
-      const [was, is] = [resultOf(before), resultOf(after)];
-      const visible = new Set(shown);
-      return placed.filter((building, k) => is[k] && !was[k] && visible.has(building)).map(({ x, y }) => ({ x, y }));
     },
     flashSaved: (mine, without, along) => {
       if (reducedMotion.matches) return;

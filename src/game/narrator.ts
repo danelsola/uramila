@@ -25,8 +25,6 @@ export interface Narrator {
   cancel: () => void;
   /** Acaba y abre hasta el plano general. */
   finish: () => void;
-  /** Acaba sin soltar la cámara ni moverla: sigue llevándola el juego, con el mismo giro de partida. */
-  handOver: () => void;
   isOn: () => boolean;
 }
 
@@ -90,7 +88,6 @@ export function createNarrator(rig: CameraRig, label: MicroLabel, screenOf: (spo
       quiet();
       rig.endStory(true);
     },
-    handOver: quiet,
     isOn: () => on,
   };
 }

@@ -27,22 +27,18 @@ const TO_HALF = Uint16Array.from({ length: 65536 }, (_, mm) => DataUtils.toHalfF
 const RUSH = { from: 0.45, to: 2.4, perMetre: 0.16 };
 /** Al acabar la tormenta los trazos se quedan, más tenues: enseñan por dónde venía la crecida. */
 const RESTING = 0.6;
-/** Lo que tarda en apagarse el resalte de las áreas ganadas, en segundos. */
-const GAINED_FADE = 0.5;
+/** Lo que tarda en asentarse el agua al acabar la tormenta, en segundos. */
+const SETTLE_SECONDS = 1.2;
 
 export interface Flood {
   mesh: Mesh;
   /** Muestra el agua recibida del motor. Con `anew`, es otra: los trazos de corriente empiezan de cero. */
   show: (water: Water, anew?: boolean) => void;
-  /** Pasa poco a poco de lo que se ve a otra agua. */
-  morphTo: (water: Water) => void;
+  /** Pasa poco a poco, en esos segundos, de lo que se ve a otra agua. */
+  morphTo: (water: Water, seconds?: number) => void;
   /** Piezas que aclaran el agua o la hacen romper. */
   setPieces: (pieces: readonly Piece[]) => void;
   setOpacity: (value: number, now?: boolean) => void;
-  /** Celdas que el agua gana respecto a otra crecida, con un 1. No se ven hasta que se encienden. */
-  setGained: (cells: Uint8Array) => void;
-  /** Las enciende al instante en turquesa muy claro y, pasados esos segundos, se apagan poco a poco; con 0, en el acto y sin fundido. */
-  lightGained: (seconds: number) => void;
   /** Con la tormenta en marcha los trazos se ven enteros; con `paused`, se paran. */
   setFlowing: (storm: boolean, paused: boolean) => void;
   update: (dt: number) => boolean;
@@ -67,13 +63,6 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
   const currentMap = pairs(now.current, n);
   const mood = new Uint8Array(n * n * 2);
   const moodMap = pairs(mood, n);
-  const gained = new Uint8Array(n * n);
-  const gainedMap = new DataTexture(gained, n, n, RedFormat);
-  gainedMap.minFilter = gainedMap.magFilter = LinearFilter;
-  gainedMap.needsUpdate = true;
-  /** Fuerza del resalte de las áreas ganadas, de 0 a 1, y segundos que le quedan antes de apagarse. */
-  const light = { value: 0 };
-  let lit = 0;
   const opacity = { value: 0 };
   const streakOpacity = { value: 0 };
   /** Sin mar, nada queda por debajo de este nivel. */
@@ -93,8 +82,6 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       uDepth: { value: texture },
       uCurrent: { value: currentMap },
       uMood: { value: moodMap },
-      uGained: { value: gainedMap },
-      uLight: light,
       uOpacity: opacity,
       uSeaY: seaY,
       uTime: waterClock,
@@ -103,7 +90,6 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       uRiver: { value: new Color(WATER.river) },
       uClear: { value: new Color(WATER.clear) },
       uSwift: { value: new Color(WATER.swift) },
-      uGlow: { value: new Color(WATER.gained) },
       uFoam: { value: new Color(FOAM) },
       uDeep: { value: new Color(WATER.deep) },
     });
@@ -126,9 +112,9 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D uDepth, uCurrent, uMood, uGained;
-        uniform float uOpacity, uTime, uLight;
-        uniform vec3 uCyan, uRiver, uDeep, uClear, uSwift, uFoam, uGlow;
+        uniform sampler2D uDepth, uCurrent, uMood;
+        uniform float uOpacity, uTime;
+        uniform vec3 uCyan, uRiver, uDeep, uClear, uSwift, uFoam;
         varying vec2 vMapPos;
         ${BLEND_GLSL}
         ${RIPPLE_GLSL}
@@ -161,17 +147,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
           foam = lather * smoothstep(0.1, 0.42, grain);
         }
         diffuseColor.rgb = blendLayer(water, uFoam, 0.85 * foam);
-        diffuseColor.a = uOpacity * max(mix(0.4 + 0.2 * rush, 0.93 - 0.13 * mood.r, smoothstep(0.025, 0.5, depth)), 0.8 * foam);
-        // Lo que el agua gana respecto a hoy: un solo turquesa muy claro, liso y sin espuma.
-        float gained = uLight * smoothstep(0.3, 0.6, texture2D(uGained, mapAt).r);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uGlow * 0.25, gained);
-        diffuseColor.a = mix(diffuseColor.a, uOpacity * 0.96, gained);`,
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        // El color sale casi todo de luz propia: igual de claro en sombra que al sol, sin que la luz cálida lo ensucie.
-        totalEmissiveRadiance += uGlow * 0.85 * gained;`,
+        diffuseColor.a = uOpacity * max(mix(0.4 + 0.2 * rush, 0.93 - 0.13 * mood.r, smoothstep(0.025, 0.5, depth)), 0.8 * foam);`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -185,9 +161,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
 
   const mesh = new Mesh(terrain, material);
   mesh.name = 'uholdea';
-  // Lo encendidas que están las áreas ganadas: lo miran las pruebas.
-  mesh.userData.light = light;
-  mesh.userData.textures = [texture, currentMap, moodMap, gainedMap];
+  mesh.userData.textures = [texture, currentMap, moodMap];
   mesh.receiveShadow = true;
   mesh.renderOrder = 2;
   mesh.visible = false;
@@ -211,6 +185,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
   let from: Water | null = null;
   let to: Water | null = null;
   let progress = 0;
+  let lasting = SETTLE_SECONDS;
   const upload = (): void => {
     for (let i = 0; i < texels.length; i++) texels[i] = TO_HALF[now.depths[i]];
     texture.needsUpdate = currentMap.needsUpdate = true;
@@ -229,22 +204,15 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       upload();
       if (anew) streaks.feed(now, mood, true);
     },
-    morphTo: (water) => {
+    morphTo: (water, seconds = SETTLE_SECONDS) => {
       from = { depths: now.depths.slice(), current: now.current.slice() };
       to = water;
       progress = 0;
+      lasting = seconds;
     },
     setPieces: (pieces) => {
       mood.set(waterMood(pieces, ground.grid));
       moodMap.needsUpdate = true;
-    },
-    setGained: (cells) => {
-      cells.forEach((is, cell) => (gained[cell] = is * 255));
-      gainedMap.needsUpdate = true;
-    },
-    lightGained: (seconds) => {
-      lit = seconds;
-      light.value = seconds > 0 ? 1 : 0;
     },
     setFlowing: (storm, paused) => {
       strength = storm ? 1 : RESTING;
@@ -259,16 +227,11 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       if (sea) seaY.value = sea.position.y;
       let busy = false;
       if (from && to) {
-        progress = Math.min(1, progress + dt / 1.2);
+        progress = Math.min(1, progress + dt / lasting);
         blend(from.depths, to.depths, now.depths);
         blend(from.current, to.current, now.current);
         upload();
         if (progress === 1) from = to = null;
-        busy = true;
-      }
-      if (light.value > 0) {
-        if (lit > 0) lit -= dt;
-        else light.value = Math.max(0, light.value - dt / GAINED_FADE);
         busy = true;
       }
       if (opacity.value !== target) {

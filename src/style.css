@@ -2034,41 +2034,6 @@ dialog .credit {
   transform: translate(-50%, 0);
 }
 
-/* --- Año que se ve en el parpadeo entre Gaur y 2100: cambia de golpe, con el mismo ancho, y al acabar se apaga --- */
-.year {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
-  min-width: 3.4em;
-  padding: 0.08em 0.5em 0.12em;
-  border-radius: 1em;
-  box-shadow: 0 6px 22px rgb(22 42 64 / 0.32);
-  font-size: 3.5rem;
-  font-weight: 800;
-  line-height: 1.2;
-  text-align: center;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.45s;
-  pointer-events: none;
-}
-
-.year.show {
-  opacity: 1;
-  transition: none;
-}
-
-.year[data-side='gaur'] {
-  background: #fffcf5;
-  color: var(--ink);
-}
-
-.year[data-side='e2100'] {
-  background: #0a4fc4;
-  color: #fff;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .toast {
     transition: none;
@@ -3239,7 +3204,7 @@ dialog .credit {
   transition: opacity 0.6s;
 }
 
-.titled :is(.hud-top, .hud-bottom, .compass, .loading, .toast, .year) {
+.titled :is(.hud-top, .hud-bottom, .compass, .loading, .toast) {
   opacity: 0;
   visibility: hidden;
 }
@@ -4307,12 +4272,7 @@ dialog .credit {
   }
 }
 
-/* En el móvil, más pequeña; el sitio libre lo busca src/ui/yearPill.ts. */
 @media (pointer: coarse) and (max-width: 932px), (max-width: 639px), (max-height: 500px) {
-  .year {
-    font-size: 2.25rem;
-  }
-
   /* Plegada, los tres segmentos con su cifra caben justos: cada uno mide lo que su texto. */
   .result.folded .views.three {
     grid-template-columns: auto auto auto;
