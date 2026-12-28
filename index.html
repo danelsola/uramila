@@ -113,7 +113,6 @@
           <p class="title-line" data-i18n="hasiera.esaldia"></p>
           <button type="button" id="play" class="main-button" data-i18n="hasiera.jolastu"></button>
           <div class="title-links">
-            <button type="button" id="title-trailer" aria-haspopup="dialog"><span aria-hidden="true">▶</span> <span id="title-trailer-text"></span></button>
             <button type="button" id="title-credits" aria-haspopup="dialog" data-i18n="iturriak.titulua"></button>
             <button type="button" id="title-learn" aria-haspopup="dialog" data-i18n="fitxak.titulua"></button>
           </div>
@@ -145,6 +144,12 @@
       </div>
 
       <footer class="hud-bottom">
+        <!-- Primera partida guiada: una frase por paso; el halo va en el control que toca. La lleva src/ui/tour.ts. -->
+        <div id="tour" class="tour" role="group" data-i18n-aria="gida.izena" hidden>
+          <p id="tour-text"></p>
+          <button type="button" id="tour-skip" class="link-button" data-i18n="gida.saltatu"></button>
+        </div>
+
         <!-- Pista de los gestos táctiles, solo en la primera visita. La enseña src/ui/gestureHint.ts. -->
         <p id="gestures" class="gestures" data-i18n="maketa.keinuak"></p>
 
@@ -314,25 +319,18 @@
         </div>
       </dialog>
 
-      <!-- Tutorial: el vídeo se pide al abrirlo. Los rótulos van dentro; para quien no lo ve, el resumen está en #trailer-text. -->
-      <dialog id="trailer" class="trailer" aria-labelledby="trailer-title">
-        <h2 id="trailer-title" data-i18n="trailerra.titulua"></h2>
-        <div class="trailer-frame">
-          <video id="trailer-video" preload="none" controls controlslist="nodownload noremoteplayback" disablepictureinpicture playsinline muted aria-describedby="trailer-text" data-i18n-aria="trailerra.titulua"></video>
-          <p id="trailer-text" class="sr-only" data-i18n="trailerra.deskribapena"></p>
-          <p id="trailer-error" class="trailer-error" role="alert" data-i18n="trailerra.errorea" hidden></p>
-        </div>
-        <div class="dialog-foot"><button type="button" id="trailer-close" class="main-button" data-i18n="itxi"></button></div>
-      </dialog>
-
       <dialog id="sources" aria-labelledby="sources-title">
         <h2 id="sources-title" data-i18n="iturriak.titulua"></h2>
+        <button type="button" id="tour-again" class="link-button" data-i18n="gida.berriro"></button>
         <div id="sources-body"></div>
         <div class="dialog-foot"><button type="button" id="sources-close" class="main-button" data-i18n="itxi"></button></div>
       </dialog>
 
       <!-- Avisos para lectores de pantalla: localidad, resultado de la lluvia y lo que hace el agua. -->
       <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+
+      <!-- La guía tiene la suya, para que otro aviso no le quite la frase a medias. -->
+      <p id="tour-live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 
       <dialog id="learn" aria-labelledby="learn-title">
         <h2 id="learn-title" data-i18n="fitxak.titulua"></h2>

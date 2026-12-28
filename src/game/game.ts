@@ -58,6 +58,8 @@ export interface Game {
   /** Deja la partida en espera mientras carga otra localidad, y la recupera si no llega. */
   suspend: () => void;
   resume: () => void;
+  /** Vuelve al encuadre de la localidad que se ve, sin piezas. */
+  restart: () => void;
 }
 
 interface Deps {
@@ -747,6 +749,15 @@ export function createGame(deps: Deps): Game {
     resume: () => {
       suspended = false;
       hud.setPhase(phase);
+    },
+    restart: () => {
+      if (!stay || suspended || phase === 'rain') return;
+      setTool(null);
+      pieces = [];
+      selected = justPlaced = null;
+      replay();
+      setStep('frame');
+      changed();
     },
     update: (dt, now) => {
       if (!stay) return false;

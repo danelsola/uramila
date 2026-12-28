@@ -10,7 +10,7 @@ npm install
 npm run dev              # solo este PC
 npm run dev -- --host    # también desde el móvil, en la misma Wi-Fi
 npm run build            # comprueba tipos y genera dist/
-npm test                 # objetivos, pistas, zona del suelo, sentido del río y textos (tests/)
+npm test                 # objetivos, pistas, zona del suelo, sentido del río, textos y la guía jugada en Chrome (tests/; medio minuto)
 npm run audit            # revisa los 252 municipios (usa el Chrome instalado y el dist/ ya generado)
 ```
 
@@ -19,7 +19,6 @@ npm run audit            # revisa los 252 municipios (usa el Chrome instalado y 
 Todo está en `src/config.ts`; después hay que volver a compilar.
 
 - **Enlace al código**: `REPO_URL` apunta a <https://github.com/danelsola/uramila>, y los créditos enseñan el enlace. Si el repositorio cambia de sitio, hay que cambiarla ahí; si se deja vacía, el enlace no sale.
-- **Vídeo corto**: hay uno por idioma, `public/media/tutorial-eu.mp4` y `tutorial-es.mp4` (1280 × 720, 30 fps, H.264, 26 s, sin audio, unos 3,7 MB). Se hacen en el proyecto `../uramila-video/`. Para cambiarlos, basta con sustituir esos archivos; si cambia la duración, hay que corregirla también en `trailerra.botoia`. `vite.config.js` mira al compilar si están los dos: si falta alguno, el botón de la portada sale desactivado con «Bideo laburra laster prest / Vídeo corto disponible pronto» y no se pide nada al servidor.
 
 - **Tarjeta para compartir** (WhatsApp, Telegram): `public/og-uramila.png` (1200 × 630, unos 130 kB), hecha con la maqueta de Ondarroa. Las etiquetas `og:` y `twitter:` están en `index.html` con la dirección completa `https://uramila.eus/`; si la web se publica en otra, hay que cambiarla ahí.
 
@@ -29,7 +28,7 @@ Todo está en `src/config.ts`; después hay que volver a compilar.
 - **Tono de los textos**: el agua no es el enemigo y el juego no promete evitar inundaciones. Se habla de dar espacio al agua (urari lekua eman) y de reducir el impacto o los daños (kalteak murriztu); en castellano, las piezas «ralentizan» el agua, no la «frenan», salvo en la pista del bosque de ribera (`jokoa.emaitza.pista.basoa`), donde se eligió «frenar».
 - **Marca**: solo el nombre «Uramila» (`#title-name` y `.title h1`) va en Fraunces; el resto, en la sans-serif del sistema. `public/fonts/fraunces-uramila.woff2` (4 kB) se sirve en local y contiene únicamente las letras U, r, a, m, i, l, en negrita (peso 700) y con los ejes `opsz`, `SOFT` y `WONK`. Sale de `fraunces-latin-full-normal.woff2` (paquete `@fontsource-variable/fraunces` 6.0.1), recortado con `subset-font`. Para escribir otra palabra con esta letra hay que volver a recortarla.
 - **Giro lento** (`setDrift` en `src/scene/controls.ts`): una vuelta en algo menos de tres minutos. Al jugar, la cámara vuelve a donde la dejó el jugador o a la vista de la localidad. Con `prefers-reduced-motion` no gira. Los topónimos no se dibujan para no mezclarse con el texto.
-- **Vídeo corto** (`src/ui/trailer.ts`): es un tutorial con una partida real en Oiartzun («Gaur · Euri-jasa», una presa de madera en una regata de cabecera, dos bosques y dos suelos permeables: de 7,0 a 5,9 %), con la lluvia acelerada. Se pide al abrir la ventana, en el idioma activo. Es mudo, así que no hay botón de sonido. Los rótulos van dentro del vídeo, así que se puede ver a pantalla completa. Para lectores de pantalla hay un resumen en `trailerra.deskribapena`.
+- **Sin vídeo**: hasta el 28/12/2026 la portada enlazaba un tutorial de 26 s que nadie abría. Lo sustituye la primera partida guiada. Los vídeos siguen en el proyecto `../uramila-video/`.
 - **Gehiago jakin / Saber más** (`learnContent` en `src/ui/dialog.ts`): primero, una ficha propia que distingue los azudes de piedra u hormigón en desuso, que en Euskadi retiran URA, las diputaciones forales y proyectos como MERLIN con la EHU, de las barreras permeables de madera, habituales en Reino Unido y Centroeuropa (`fitxak.bereizketa`); después, ocho enlaces de Elhuyar y, debajo, «Zer egin dezaket nik? / ¿Qué puedo hacer yo?», con un atajo al principio. Los dos primeros apartados de esta última parte resumen las recomendaciones de 112 SOS Deiak (Gobierno Vasco), enlazadas al pie; el tercero, a largo plazo, es propio.
 - **Créditos y datos abiertos**: los abren la portada y el botón «i». Textos en `iturriak.kredituak` de `src/i18n/UI-TEXTOS-EU-ES.json`. El correo de contacto está en `CONTACT_EMAIL` (`src/config.ts`) y entra donde el texto pone `{posta}`.
 
@@ -58,10 +57,20 @@ Todo está en `src/config.ts`; después hay que volver a compilar.
 
 El paso (`frame`, `risk`, `place`) lo lleva `src/game/game.ts` y se refleja en `data-step` de `#app`; el CSS enseña solo la barra que toca.
 
+### Primera partida guiada
+
+La primera vez que se juega desde la portada, una pastilla con una frase y un halo en el control que toca llevan por seis pasos: elegir pueblo, ver las zonas de URA y pulsar «Piezak jarri», elegir pieza, ponerla, hacer llover y comparar con y sin piezas. No hay botones de «siguiente»: se avanza jugando.
+
+- **El paso sale del estado de la partida** (`tourStep` en `src/game/tour.ts`), que `src/ui/hud.ts` va contando. Si alguien se adelanta o deshace algo, ve el paso que le corresponde. Durante la lluvia y mientras carga otro pueblo no se ve nada.
+- **Mientras dura** (clase `touring` y `data-tour` en `#app`, `src/ui/tour.ts`): en el paso 1 no están los dos botones del encuadre; al elegir pueblo, las zonas de URA se abren solas y el botón principal es siempre «Piezak jarri»; no salen la ficha del reto, la frase de cada pieza ni la pista de los gestos táctiles, que espera a que acabe.
+- **Termina** al tocar «Zure piezekin / Piezarik gabe», al empezar otra partida, cambiar de escenario o de pueblo desde el resultado, o con «Saltatu». El navegador lo apunta en `ibaiari-gida` y ya no vuelve a salir. Se repite con «Gida berriro ikusi», en la ventana del botón «i»: vuelve al encuadre y quita las piezas.
+- **Con `?herria=`** se entra directo, sin guía.
+- **Accesibilidad**: cada paso se lee en su propia región `aria-live="polite"` (`#tour-live`), el foco va al control que toca al empezar y al saltar, y con `prefers-reduced-motion` el halo es un anillo fijo.
+
 ## Controles
 
 - Ratón: arrastrar gira, rueda hace zoom, botón derecho desplaza. Con una pieza elegida, el clic la coloca; también se puede arrastrar desde la barra.
-- Táctil (`pointer: coarse`): un dedo desplaza la maqueta y dos dedos hacen zoom y giran, también con una pieza elegida. El terreno sigue al dedo y ni el ángulo ni la distancia cambian (`clampPan` en `src/scene/controls.ts`). En la primera visita, al verse la maqueta sin la portada, una línea (`maketa.keinuak`, `src/ui/gestureHint.ts`) recuerda los gestos; se va al tocar la maqueta o a los 5 s, y el navegador lo apunta en `ibaiari-keinuak`.
+- Táctil (`pointer: coarse`): un dedo desplaza la maqueta y dos dedos hacen zoom y giran, también con una pieza elegida. El terreno sigue al dedo y ni el ángulo ni la distancia cambian (`clampPan` en `src/scene/controls.ts`). En la primera visita, al verse la maqueta sin la portada, una línea (`maketa.keinuak`, `src/ui/gestureHint.ts`) recuerda los gestos; se va al tocar la maqueta o a los 5 s, y el navegador lo apunta en `ibaiari-keinuak`. Si hay guía de primera partida, sale después.
 - Colocar con el dedo (`src/game/placement.ts` y `src/game/touch.ts`): un toque corto, de hasta 12 px, pone la pieza donde se toca; si el dedo se mueve más, es cámara y no pone nada. Con el dedo quieto 180 ms, o al arrastrar desde la bandeja, la pieza va 52 px por encima del dedo, con una diana en el punto exacto de caída (con aspa si ahí no se puede). Volver a la bandeja antes de soltar lo cancela.
 - Al girar el móvil, la cámara se vuelve a encuadrar siempre y conserva el ángulo, el centro y el zoom que hubiera elegido el jugador (`refit`).
 - **Modo móvil** (`compactView` en `src/config/app.ts` y el final de `src/style.css`, con el mismo corte): una sola barra arriba, con el botón del otro idioma. En vertical, bandeja compacta abajo; en apaisado, columna de piezas a la derecha y la maqueta más cerca. La frase de cada pieza se aparta al tocar la maqueta y vuelve al elegir otra. La pastilla de época y lluvia va en azul y con `▾`, para distinguirla de la del pueblo; la tarjeta de las zonas de URA es más baja, con el aviso oficial completo y 44 px de zona táctil por botón.

@@ -15,7 +15,7 @@ import { createHud } from './ui/hud';
 import { onLangChange } from './ui/i18n';
 import { createSelector } from './ui/selector';
 import { createTitleScreen } from './ui/titleScreen';
-import { createTrailer } from './ui/trailer';
+import { createTour } from './ui/tour';
 import { waterClock } from './water/sea';
 
 /** En reposo solo se mueve el brillo del agua: con unos 30 fotogramas por segundo sobra. */
@@ -23,10 +23,9 @@ const IDLE_FRAME_MS = 32;
 const CATALOG_URL = `${import.meta.env.BASE_URL}data/municipios-euskadi.json`;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#maketa')!;
-const hud = createHud();
+const tour = createTour();
+const hud = createHud(tour);
 const titleScreen = createTitleScreen();
-createTrailer();
-const trailer = document.querySelector<HTMLDialogElement>('#trailer')!;
 
 /** Escena, cámara y juego: se crean una sola vez y las localidades entran y salen de ellos. */
 function start(stage: Stage, catalog: Catalog): void {
@@ -65,8 +64,6 @@ function start(stage: Stage, catalog: Catalog): void {
     const elapsed = now - last;
     const dt = Math.min(elapsed / 1000, 0.05);
     last = now;
-    // Con el tráiler delante la maqueta descansa y deja la gráfica para el vídeo.
-    if (trailer.open) return;
     const lifted = stage.update(dt);
     const moved = rig.update(dt) || lifted;
     compass.turn(rig.bearing());
@@ -156,11 +153,33 @@ function start(stage: Stage, catalog: Catalog): void {
 
   let loading: AbortController | null = null;
   const gestureHint = createGestureHint(canvas);
-  /** La pista de los gestos espera a que se vea la maqueta: sin portada y ya cargada. */
+  /** La pista de los gestos espera a que se vea la maqueta, sin portada y ya cargada, y a que acabe la guía. */
   const hintGestures = (): void => {
-    if (mounted && !loading && !titleScreen.isOpen()) gestureHint();
+    if (mounted && !loading && !titleScreen.isOpen() && !tour.isActive()) gestureHint();
   };
+  /** La primera partida desde la portada va guiada; con un enlace a un pueblo se juega sin guía. */
+  const guideFirstGame = (): void => {
+    if (enteredByTitle && !titleScreen.isOpen()) tour.startIfNew();
+  };
+  titleScreen.onToggle(guideFirstGame);
+  guideFirstGame();
   titleScreen.onToggle(hintGestures);
+  tour.onToggle(hintGestures);
+  const sources = document.querySelector<HTMLDialogElement>('#sources')!;
+  document.querySelector('#tour-again')!.addEventListener('click', () => {
+    // Al cerrarse, la ventana devuelve el foco a su botón; después pasa al primer control de la guía.
+    sources.addEventListener(
+      'close',
+      () => {
+        titleScreen.close();
+        game.restart();
+        tour.start();
+        document.querySelector<HTMLElement>('#town-pill')!.focus({ preventScroll: true });
+      },
+      { once: true },
+    );
+    sources.close();
+  });
   /** La localidad que se ve o, si otra está en camino, esa. */
   let wanted: string | null = null;
   /** Vuelve a la localidad que sigue montada. */
@@ -212,6 +231,9 @@ function start(stage: Stage, catalog: Catalog): void {
 /** Localidad que pide la dirección, si la hay. */
 const askedTown = (): string | null => new URLSearchParams(location.search).get('herria') || null;
 
+/** Se mira al llegar: después, la dirección cambia con cada pueblo que se elige. */
+const enteredByTitle = askedTown() === null;
+
 /** Deja en la barra de direcciones un enlace a la localidad; Ondarroa es la de siempre y no lo necesita. */
 function share(town: Town): void {
   const url = new URL(location.href);
@@ -222,7 +244,7 @@ function share(town: Town): void {
 
 async function begin(): Promise<void> {
   // Un enlace compartido va directo a su localidad; si no, se entra por la portada.
-  if (askedTown() === null) {
+  if (enteredByTitle) {
     hud.setTown(HOME, true);
     titleScreen.open();
   }

@@ -30,8 +30,8 @@ export function createTitleScreen(): TitleScreen {
     toggle(false);
     screen.dispatchEvent(new Event('close'));
     if (!focusInside) return;
-    // Se sigue por el primer paso del juego, si está a la vista.
-    const next = document.querySelector<HTMLElement>('#see-risk');
+    // Se sigue por el primer paso del juego o de la guía, si está a la vista.
+    const next = document.querySelector<HTMLElement>(app.classList.contains('touring') ? '#town-pill' : '#see-risk');
     (next?.offsetParent ? next : canvas).focus({ preventScroll: true });
   };
   const open = (): void => {

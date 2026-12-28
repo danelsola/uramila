@@ -12,6 +12,7 @@ import { covering } from './titleScreen';
 import { announce } from './live';
 import { makeMovable } from './movable';
 import { shareTown } from './share';
+import type { Tour } from './tour';
 import {
   currentLang,
   fill,
@@ -207,7 +208,8 @@ const URA_YEARS = ['10', '100', '500'] as const;
 /** Píxeles que hay que mover un icono para que cuente como arrastre. */
 const DRAG_PX = 10;
 
-export function createHud(): Hud {
+/** `tour`: la primera partida guiada, que se entera por aquí de cada paso del juego. */
+export function createHud(tour: Tour): Hud {
   const app = byId('app');
   const loading = byId('loading');
   const notice = byId('notice');
@@ -289,7 +291,8 @@ export function createHud(): Hud {
   /** Paso 2 de la entrada: la leyenda del nivel activo y el botón que lleva al siguiente. */
   const renderGuided = (): void => {
     const shown = Math.max(1, uraSteps);
-    const last = shown === URA_YEARS.length;
+    // Con la guía, el botón principal lleva a las piezas desde cualquier nivel.
+    const last = shown === URA_YEARS.length || tour.isActive();
     const years = (k: number): string => t(`uraGeruza.t${URA_YEARS[k - 1]}`);
     guidedButtons.forEach((button, k) => press(button, k + 1 === shown));
     setText(byId('guided-line'), `uraGeruza.azalpena.t${URA_YEARS[shown - 1]}`);
@@ -488,6 +491,7 @@ export function createHud(): Hud {
     byId('live').textContent = '';
   };
   onLangChange(renderAll);
+  tour.onToggle(renderGuided);
   for (const button of langButtons) {
     button.addEventListener('click', () => {
       setLang(button.dataset.lang as Lang);
@@ -583,6 +587,11 @@ export function createHud(): Hud {
   };
   const showCard = (): void => {
     if (!nextCard) return;
+    // Con la guía a la vista sobra: diría otra cosa a la vez.
+    if (tour.isActive()) {
+      nextCard = null;
+      return;
+    }
     // Nunca encima de la portada ni de otra ventana: espera a que se cierre.
     const open = covering();
     if (open) {
@@ -717,6 +726,7 @@ export function createHud(): Hud {
           foldedForUra = false;
           setFold(false);
           announce(button.querySelector('span')!.textContent, floodedText());
+          tour.finish();
         });
       }
       // Arriba se empieza por el riesgo más alto; desde la tarjeta se compara con el mapa entero.
@@ -726,8 +736,9 @@ export function createHud(): Hud {
         buttons.forEach((button, k) => button.addEventListener('click', () => handlers.onUra(k + 1)));
       }
       seeRisk.addEventListener('click', () => handlers.onUra(1));
+      tour.onMap(() => handlers.onUra(1));
       guidedNext.addEventListener('click', () => {
-        if (uraSteps < URA_YEARS.length) handlers.onUra(uraSteps + 1);
+        if (uraSteps < URA_YEARS.length && !tour.isActive()) handlers.onUra(uraSteps + 1);
         else handlers.onPieces();
       });
       for (const button of document.querySelectorAll('[data-to-pieces]')) {
@@ -788,6 +799,7 @@ export function createHud(): Hud {
     setPhase: (phase) => {
       const focusInside = document.activeElement?.closest('.hud-top, .hud-bottom') != null;
       app.dataset.phase = phase;
+      tour.update({ phase });
       loading.hidden = phase !== 'loading';
       openPanel(false);
       clearNotice();
@@ -815,6 +827,7 @@ export function createHud(): Hud {
       // El foco sigue al paso: el botón que lo tenía desaparece.
       const focusInside = document.activeElement?.closest('.hud-bottom') != null;
       app.dataset.step = step;
+      tour.update({ step });
       openPanel(false);
       renderExplorer();
       if (!focusInside) return;
@@ -827,6 +840,7 @@ export function createHud(): Hud {
     setTool: (type) => {
       for (const button of pieceButtons) press(button, button.dataset.piece === type);
       heldPiece = type;
+      tour.update({ holding: type !== null });
       renderGuide();
       renderZones();
       if (type) openPanel(false);
@@ -836,6 +850,7 @@ export function createHud(): Hud {
       undo.disabled = clear.disabled = count === 0;
       if (count < placed && app.dataset.phase === 'prep') announce(fill('jokoa.lagundua.kenduta', { n: String(count) }));
       placed = count;
+      tour.update({ pieces: count });
       if (count > 0) learnt = true;
       renderGuide();
     },

@@ -17,12 +17,18 @@
       "jolastu": "Jolastu",
       "itzuli": "Uramila. Itzuli hasierako pantailara"
     },
-    "trailerra": {
-      "botoia": "Ikusi bideo laburra (26 s)",
-      "laster": "Bideo laburra laster prest",
-      "titulua": "Bideo laburra",
-      "errorea": "Ezin izan da bideoa kargatu.",
-      "deskribapena": "Aukeratu Euskadiko 252 udalerrietako edozein. Jarri piezak, urari lekua emateko. Hasi euria, eta biratu eta hurbildu maketa 3Dn. Alderatu emaitza eta ikusi URAren uholde-eremu ofizialak."
+    "gida": {
+      "izena": "Lehen partidaren gida",
+      "saltatu": "Saltatu",
+      "berriro": "Gida berriro ikusi",
+      "urratsak": {
+        "u1": "Hasteko, sakatu hemen herria aukeratzeko (bilatu zurea, aukeratu bat edo probatu ausazkoa).",
+        "u2": "Begiratu non gainezkatzen duen ibaiak (% 10, % 1, % 0,2); sakatu \"Piezak jarri\" hasteko.",
+        "u3": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
+        "u4": "Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).",
+        "u5": "Jarri nahi beste pieza eta sakatu \"Euria egin\" emaitza ikusteko.",
+        "u6": "Konparatu zure piezekin eta piezarik gabe. Gero probatu 2050 edo euri jasa!"
+      }
     },
     "herria": {
       "_oharra": "// Berrikusita (2026-12-24)",
@@ -232,7 +238,7 @@
       "kendu": "Kendu pieza",
       "biratu": "Biratu pieza 30° (R)",
       "azkena": "Azken pieza",
-      "hasi": "Euria hasi",
+      "hasi": "Euria egin",
       "aurrerapena": "Ekaitzaren aurrerapena",
       "bizkor": "2x: abiadura bikoitza",
       "pausatu": "Pausatu",
@@ -520,12 +526,18 @@
       "jolastu": "Jugar",
       "itzuli": "Uramila. Volver a la portada"
     },
-    "trailerra": {
-      "botoia": "Ver vídeo corto (26 s)",
-      "laster": "Vídeo corto disponible pronto",
-      "titulua": "Vídeo corto",
-      "errorea": "No se ha podido cargar el vídeo.",
-      "deskribapena": "Elige cualquiera de los 252 municipios de Euskadi. Coloca piezas para dar espacio al agua. Lanza la lluvia y gira y acerca la maqueta en 3D. Compara el resultado y consulta las zonas inundables de URA."
+    "gida": {
+      "izena": "Guía de la primera partida",
+      "saltatu": "Saltar",
+      "berriro": "Volver a ver la guía",
+      "urratsak": {
+        "u1": "Para empezar, pulsa aquí para elegir pueblo (busca el tuyo, elige un ejemplo o prueba uno aleatorio).",
+        "u2": "Mira dónde desborda el río (10 %, 1 %, 0,2 %); pulsa \"Colocar piezas\" para empezar.",
+        "u3": "Elige una pieza, por ejemplo el bosque de ribera.",
+        "u4": "Toca junto al río para colocarla (puedes poner hasta 6).",
+        "u5": "Coloca más piezas si quieres y pulsa \"Hacer llover\" para ver el resultado.",
+        "u6": "Compara con y sin tus piezas. Luego prueba 2050 o lluvia torrencial."
+      }
     },
     "herria": {
       "titulua": "Elige localidad",
@@ -733,7 +745,7 @@
       "kendu": "Quitar pieza",
       "biratu": "Girar la pieza 30° (R)",
       "azkena": "Última pieza",
-      "hasi": "Empezar la lluvia",
+      "hasi": "Hacer llover",
       "aurrerapena": "Progreso de la tormenta",
       "bizkor": "2x: velocidad doble",
       "pausatu": "Pausar",

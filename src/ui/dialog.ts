@@ -201,7 +201,7 @@ export function createDialog(
 }
 
 /** Abre y cierra una ventana, y devuelve el foco al botón que la abrió. */
-export function wireDialog(
+function wireDialog(
   dialog: HTMLDialogElement,
   openers: readonly HTMLButtonElement[],
   closer: HTMLButtonElement,
