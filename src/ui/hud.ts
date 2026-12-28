@@ -93,7 +93,7 @@ export interface HudHandlers {
   onReplay: () => void;
   /** Vuelve a las piezas, en la misma localidad, con otra época o lluvia. */
   onHarder: (change: Partial<Scenario>) => void;
-  /** Las mismas piezas en 2100 con euri-jasa, y a llover. */
+  /** Las mismas piezas y la misma lluvia en 2100, y a llover. */
   onTo2100: () => void;
   onPause: () => void;
   /** `peeking`: mientras se mantiene pulsado «sin piezas»; tiene que verse al instante. */
@@ -144,6 +144,8 @@ export interface Hud {
   setProgress: (fraction: number) => void;
   /** Crónica: una línea que aparece arriba unos segundos. */
   showStormEvent: (event: StormEvent) => void;
+  /** En el mismo aviso, qué es la línea que enseña hasta dónde llegó hoy el agua. */
+  explainTrace: () => void;
   showOutcome: (outcome: Outcome) => void;
   /** Escalón visible del mapa oficial, de 1 a 3; 0 si está cerrado. `blank`: en ese escalón no hay zonas inundables. */
   setUra: (state: number | 'loading', blank?: boolean) => void;
@@ -551,6 +553,18 @@ export function createHud(tour: Tour): Hud {
     toast.classList.remove('show');
   };
 
+  /** Aviso de la tormenta, con el icono de una pieza o, sin ella, el del agua. */
+  const showToast = (key: string, piece: PieceType | null): void => {
+    hideToast();
+    const icon = piece && document.querySelector(`.bar [data-piece='${piece}'] svg`);
+    if (icon) byId('toast-icon').replaceChildren(icon.cloneNode(true));
+    else byId('toast-icon').innerHTML = SEA_ICON;
+    setText(byId('toast-text'), key);
+    toast.classList.add('show');
+    announce(t(key));
+    toastTimer = window.setTimeout(hideToast, TOAST_MS);
+  };
+
   let noticeTimer = 0;
   const clearNotice = (): void => {
     clearTimeout(noticeTimer);
@@ -660,7 +674,7 @@ export function createHud(tour: Tour): Hud {
       }
       byId('to-2100').addEventListener('click', () => {
         handlers.onTo2100();
-        announce(t('jokoa.e2100'), t('jokoa.euriJasa'), t('jokoa.emaitza.piezekin'));
+        announce(t('jokoa.e2100'), t(`jokoa.${scenario.rain}`), t('jokoa.emaitza.piezekin'));
       });
       byId('pause').addEventListener('click', handlers.onPause);
       for (const button of viewButtons) {
@@ -854,17 +868,8 @@ export function createHud(tour: Tour): Hud {
       progress.style.setProperty('--done', String(fraction));
       progress.setAttribute('aria-valuenow', String(Math.round(fraction * 100)));
     },
-    showStormEvent: (event) => {
-      hideToast();
-      const piece = EVENT_PIECE[event];
-      const icon = piece && document.querySelector(`.bar [data-piece='${piece}'] svg`);
-      if (icon) byId('toast-icon').replaceChildren(icon.cloneNode(true));
-      else byId('toast-icon').innerHTML = SEA_ICON;
-      setText(byId('toast-text'), `jokoa.kronika.${event}`);
-      toast.classList.add('show');
-      announce(t(`jokoa.kronika.${event}`));
-      toastTimer = window.setTimeout(hideToast, TOAST_MS);
-    },
+    showStormEvent: (event) => showToast(`jokoa.kronika.${event}`, EVENT_PIECE[event]),
+    explainTrace: () => showToast('jokoa.kronika.gaurkoArrastoa', null),
     showOutcome: (next) => {
       outcome = next;
       renderOutcome();

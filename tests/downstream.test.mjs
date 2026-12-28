@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { aftereffectOf, flowPath, pushingWall, wayOut, worth2100 } from '../src/game/downstream.ts';
-import { GRID } from '../src/sim/config.ts';
+import { GRID, RAINS } from '../src/sim/config.ts';
 import { wallSides } from '../src/sim/pieces.ts';
 import { noWater, speedOf } from '../src/sim/wire.ts';
 
@@ -92,4 +92,6 @@ test('2100 se ofrece tras una reducción que se note, hoy o en 2050', () => {
   assert.equal(worth2100(today, 'urrun', 20, 20), false);
   assert.equal(worth2100(today, null, 0, 0), false);
   assert.equal(worth2100({ ...today, epoch: 'e2100' }, 'irabazi', 15, 20), false);
+  // La lluvia no cuenta: 2100 se prueba con la misma que hoy.
+  for (const rain of RAINS) assert.equal(worth2100({ ...today, rain }, 'irabazi', 15, 20), true);
 });

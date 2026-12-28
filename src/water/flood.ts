@@ -16,9 +16,11 @@ import { FASTEST, noWater, STILL, type Water } from '../sim/wire';
 import { toScene, type GroundSurface } from '../terrain/ground';
 import { BLEND_GLSL } from '../terrain/materials';
 import { waterMood } from './mood';
+import type { Outline } from './outline';
 import { FOAM, WATER } from './palette';
 import { RIPPLE_GLSL, waterClock } from './sea';
 import { createStreaks } from './streaks';
+import { createTrace } from './trace';
 
 /** Milímetros a metros en coma flotante de 16 bits, que la GPU sí sabe interpolar. */
 const TO_HALF = Uint16Array.from({ length: 65536 }, (_, mm) => DataUtils.toHalfFloat(mm / 1000));
@@ -37,6 +39,10 @@ export interface Flood {
   /** Piezas que aclaran el agua o la hacen romper. */
   setPieces: (pieces: readonly Piece[]) => void;
   setOpacity: (value: number, now?: boolean) => void;
+  /** Línea hasta donde llegó antes el agua; null la borra. */
+  setTrace: (outline: Outline | null) => void;
+  /** Esconde la línea o la vuelve a enseñar, al instante. */
+  showTrace: (shown: boolean) => void;
   /** Con la tormenta en marcha los trazos se ven enteros; con `paused`, se paran. */
   setFlowing: (storm: boolean, paused: boolean) => void;
   update: (dt: number) => boolean;
@@ -174,7 +180,8 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
     out[at + 2] = toScene(y);
   };
   const streaks = createStreaks(n, QUALITY.streaks, streakOpacity, place);
-  mesh.add(streaks.mesh);
+  const trace = createTrace(terrain, { depth: texture, seaY, yPerMetre, opacity });
+  mesh.add(streaks.mesh, trace.mesh);
   streaks.feed(now, mood, true);
   let strength = 1;
   let stopped = false;
@@ -213,6 +220,8 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       strength = storm ? 1 : RESTING;
       stopped = paused;
     },
+    setTrace: trace.set,
+    showTrace: trace.show,
     setOpacity: (value, now = false) => {
       target = value;
       if (now) opacity.value = value;
@@ -220,7 +229,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
     },
     update: (dt) => {
       if (sea) seaY.value = sea.position.y;
-      let busy = false;
+      let busy = trace.update(dt);
       if (from && to) {
         progress = Math.min(1, progress + dt / 1.2);
         blend(from.depths, to.depths, now.depths);

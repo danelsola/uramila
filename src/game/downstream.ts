@@ -116,6 +116,6 @@ export function aftereffectOf({ pieces, pushed, coastal, won }: EffectFacts): Af
 /** Parte de la inundación que hay que haber evitado, sin llegar al objetivo, para que tenga sentido llevarla a 2100. */
 const WORTH = 0.1;
 
-/** ¿Merece la pena probar las mismas piezas en 2100? Solo si han reducido algo que se note y no se ha jugado ya ahí. */
+/** ¿Merece la pena probar las mismas piezas en 2100, con la misma lluvia? Con cualquiera, si han reducido algo que se note y no se ha jugado ya ahí. */
 export const worth2100 = ({ epoch }: Scenario, verdict: Verdict | null, percent: number, baseline: number): boolean =>
   epoch !== 'e2100' && (verdict === 'irabazi' || (verdict === 'gertu' && percent <= baseline * (1 - WORTH)));

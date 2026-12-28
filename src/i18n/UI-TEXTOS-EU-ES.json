@@ -297,7 +297,8 @@
         "lurzoruaXurgatzen": "Lurzoru iragazkorra ura xurgatzen ari da",
         "lurzoruaBeteta": "Lurzoru iragazkorra urez bete da",
         "horma": "Hormak ura ibaian behera desbideratu du",
-        "itsasoa": "Itsaso altuak ibaiaren irteera oztopatzen du"
+        "itsasoa": "Itsaso altuak ibaiaren irteera oztopatzen du",
+        "gaurkoArrastoa": "Gaur, honaino iritsi zen ura"
       },
       "erronka": {
         "_oharra": "// Berrikusita (2026-12-24)",
@@ -863,7 +864,8 @@
         "lurzoruaXurgatzen": "El suelo permeable está absorbiendo agua",
         "lurzoruaBeteta": "El suelo permeable se ha saturado",
         "horma": "El muro ha desviado el agua río abajo",
-        "itsasoa": "El mar alto dificulta la salida del río"
+        "itsasoa": "El mar alto dificulta la salida del río",
+        "gaurkoArrastoa": "Hoy el agua llegó hasta aquí"
       },
       "erronka": {
         "helburua": "Objetivo: {n} o menos",

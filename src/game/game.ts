@@ -27,6 +27,7 @@ import type { MapPoint } from '../terrain/ground';
 import { createBuildings, type Buildings } from '../terrain/buildings';
 import type { TownData } from '../town/loader';
 import type { Waterways, World } from '../town/world';
+import { outlineOf } from '../water/outline';
 import { createDraftChip } from '../ui/draftChip';
 import type { Hud, Outcome, PrepStep } from '../ui/hud';
 import { keyIsTaken } from '../ui/keys';
@@ -44,6 +45,7 @@ import { resourceFor } from './learnMore';
 import { discover, findingsIn, Marks } from './progress';
 import { nearestSpot, OFF_TOWN, settle, whyInvalid, type Board } from './rules';
 import { Simulation } from './simulation';
+import { Today } from './today';
 import { grabs, reopened, type Point } from './touch';
 import type { ZoneSpots } from './zones';
 
@@ -82,6 +84,8 @@ export interface Game {
   resume: () => void;
   /** Vuelve al encuadre de la localidad que se ve, sin piezas. */
   restart: () => void;
+  /** Se ha abierto la portada: la huella de hoy sobre la tormenta de 2100 ya no viene a cuento. */
+  dropTrace: () => void;
 }
 
 interface Deps {
@@ -180,6 +184,8 @@ export function createGame(deps: Deps): Game {
   let liveLeft = false;
   let paused = false;
   let aftermath: Aftermath | null = null;
+  /** Hasta dónde llegó el agua en Gaur, para verlo en 2100 con las mismas piezas y la misma lluvia. */
+  const today = new Today();
   /** Sitios de la colocación asistida para la pieza que está en la mano. */
   let spots: ZoneSpots | null = null;
   const board = (): Board | null => stay?.ways?.board ?? null;
@@ -223,8 +229,14 @@ export function createGame(deps: Deps): Game {
         : null;
     hud.setZones(spots);
   };
+  /** Quita de la maqueta la huella de hoy si ya no hay con qué compararla. */
+  const syncTrace = (): void => {
+    if (!today.seenFrom(scenario)) stay?.world.flood.setTrace(null);
+  };
   const changed = (): void => {
     piecesDirty = true;
+    today.followPieces(pieces);
+    syncTrace();
     findSpots();
     makeRoom();
     hud.setCount(pieces.length, MAX_PIECES);
@@ -666,6 +678,8 @@ export function createGame(deps: Deps): Game {
     if (!water || !stay) return;
     stay.world.flood.show(water, true);
     stay.world.flood.setPieces(withPieces ? pieces : []);
+    // La huella de hoy es de la partida con piezas: con la otra agua no se compara.
+    stay.world.flood.showTrace(withPieces);
     stay.view.group.visible = withPieces;
     if (!withPieces) stay.surge.hide();
     makeRoom();
@@ -734,12 +748,31 @@ export function createGame(deps: Deps): Game {
     invalidate();
   };
   const setScenario = (change: Partial<Scenario>): void => {
-    scenario = { ...scenario, ...change };
+    const next = { ...scenario, ...change };
+    today.followScenario(scenario, next);
+    scenario = next;
+    syncTrace();
     hud.setScenario(scenario);
     stay?.world.sea?.setEpoch(scenario.epoch);
     stay?.ways?.falls.setFlow(riverFlow(0), null);
     simulation.prepareBaseline(scenario);
     showProgress();
+    invalidate();
+  };
+  /** Dibuja hasta dónde llegó hoy el agua, si se compara con lo de hoy. Devuelve si hay línea. */
+  const traceToday = ({ world, ways }: Stay): boolean => {
+    const depths = today.seenFrom(scenario);
+    const terrain = ways?.terrain;
+    const sea = terrain?.sea.includes(1) ? terrain.zBase.map((z) => (z < 0 ? 1 : 0)) : null;
+    const outline = depths && outlineOf(depths, QUALITY.segments, sea, terrain?.urban);
+    world.flood.setTrace(outline);
+    return outline !== null;
+  };
+  /** Con la comparación de 2100 a la vista, otra referencia encima la borra. En Gaur aún no hay línea que quitar. */
+  const dropTrace = (): void => {
+    if (scenario.epoch !== 'e2100') return;
+    today.forget();
+    syncTrace();
     invalidate();
   };
   const canRain = (): boolean =>
@@ -761,7 +794,9 @@ export function createGame(deps: Deps): Game {
     enliven();
     stay.world.flood.show(noWater(QUALITY.segments), true);
     stay.world.flood.setOpacity(1, true);
-    simulation.start(scenario, pieces);
+    const explained = traceToday(stay) && today.tell();
+    if (explained) hud.explainTrace();
+    simulation.start(scenario, pieces, explained);
     sound.startStorm(scenario.rain);
     seen = 0;
     rain.setKind(scenario.rain);
@@ -794,6 +829,7 @@ export function createGame(deps: Deps): Game {
   const showUra = async (steps: number): Promise<void> => {
     const from = stay;
     if (!from) return;
+    dropTrace();
     const loading = uraSteps === 0;
     uraSteps = steps;
     if (loading) hud.setUra('loading');
@@ -888,9 +924,9 @@ export function createGame(deps: Deps): Game {
       setScenario(change);
     },
     onTo2100: () => {
-      // Las piezas no se tocan: cambia lo que les cae encima.
+      // Ni las piezas ni el tipo de lluvia se tocan: solo cambia la época, para comparar hoy con 2100.
       replay();
-      setScenario({ epoch: 'e2100', rain: 'euriJasa' });
+      setScenario({ epoch: 'e2100' });
       start();
     },
     onPause: () => setPaused(!paused),
@@ -958,6 +994,7 @@ export function createGame(deps: Deps): Game {
       stay?.buildings?.wet(peak.depths);
       feel(peak, soak);
       aftermath = { peak, pending: true };
+      today.keep(scenario, pieces, peak.depths);
       outcome = {
         percent,
         baseline: undefined,
@@ -1003,6 +1040,8 @@ export function createGame(deps: Deps): Game {
     lives.clear();
     outcome = null;
     aftermath = null;
+    today.forget();
+    syncTrace();
     uraSteps = 0;
     risen = -1;
     phase = 'prep';
@@ -1108,6 +1147,7 @@ export function createGame(deps: Deps): Game {
       setStep('frame');
       changed();
     },
+    dropTrace,
     update: (dt, now) => {
       if (!stay) return false;
       const { world, view, buildings, surge } = stay;

@@ -176,7 +176,9 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
       const [first, second] = await page.evaluate(() => window.starts);
       assert.equal(first.pieces.length, 3);
       assert.deepEqual(second.pieces, first.pieces);
-      assert.deepEqual(second.scenario, { epoch: 'e2100', rain: 'euriJasa' });
+      // Solo cambia la época: la lluvia es la misma que la de la primera partida.
+      assert.equal(first.scenario.epoch, 'gaur');
+      assert.deepEqual(second.scenario, { ...first.scenario, epoch: 'e2100' });
       await finish(page);
       // Ya se está en 2100: no se vuelve a ofrecer.
       assert.equal(await button.isVisible(), false);
