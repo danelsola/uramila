@@ -78,7 +78,7 @@ describe('la línea del cierre', () => {
     const { eu, es } = JSON.parse(readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8'));
     assert.equal(eu.jokoa.emaitza.ondorioa.behera, 'Hormigoizko hormak ura azkarrago bultzatu du beheko herrira.');
     assert.equal(es.jokoa.emaitza.ondorioa.behera, 'El muro de hormigón ha empujado el agua más rápido hacia el pueblo aguas abajo.');
-    assert.match(eu.jokoa.emaitza.ondorioa.belakia, /^Belaki efektua: /);
+    assert.match(eu.jokoa.emaitza.ondorioa.belakia, /^Belaki-efektua: /);
     assert.match(es.jokoa.emaitza.ondorioa.belakia, /^Efecto esponja: /);
   });
 });

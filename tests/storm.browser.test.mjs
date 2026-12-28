@@ -65,6 +65,7 @@ async function rain(options, pieces, kind = 'euriJasa', { fast = true, lang = 'e
   const base = await camera(page);
   await page.evaluate((fast) => {
     document.querySelector('#start').click();
+    document.querySelector('#rain-sheet[open] #rain-go')?.click(); // En el móvil, la cápsula.
     if (fast !== (document.querySelector('#fast').getAttribute('aria-pressed') === 'true')) document.querySelector('#fast').click();
   }, fast);
   await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });

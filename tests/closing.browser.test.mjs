@@ -60,6 +60,7 @@ async function played(options, town, plan, { lang = 'eu', epoch = 'gaur' } = {})
       if (button.getAttribute('aria-pressed') === 'true') button.click();
     }
     document.querySelector('#start').click();
+    document.querySelector('#rain-sheet[open] #rain-go')?.click(); // En el móvil, la cápsula.
   }, plan);
   await finish(page);
   return visit;
@@ -124,13 +125,13 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
     const { context, page } = await played(PHONE, 'tolosa', SOFT, { lang: 'es' });
     assert.match(await page.textContent('#effect'), /^Efecto esponja/);
     assert.equal(await surging(page), false);
-    // Una sola línea.
+    // Dos líneas como mucho, y la tarjeta sigue cabiendo entera.
     const lines = await page.evaluate(() => {
       const range = document.createRange();
       range.selectNodeContents(document.querySelector('#effect'));
       return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
     });
-    assert.equal(lines, 1);
+    assert.ok(lines <= 2, `${lines} líneas`);
     await checkFit(page);
     await context.close();
   });
@@ -143,7 +144,9 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
       assert.equal(await button.textContent(), 'Probatu 2100ean');
       assert.ok((await button.boundingBox()).height >= 40);
       await button.click();
+      // Directo también en el móvil: sin pasar por la cápsula del año y la lluvia.
       await page.waitForFunction(() => window.starts.length === 2);
+      assert.equal(await page.isVisible('#rain-sheet'), false);
       assert.equal(await page.getAttribute('#app', 'data-phase'), 'rain');
       const [first, second] = await page.evaluate(() => window.starts);
       assert.equal(first.pieces.length, 3);

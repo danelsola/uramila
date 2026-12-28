@@ -991,6 +991,95 @@ dialog .credit {
   }
 }
 
+/* --- Cápsula de la lluvia: año, tipo de lluvia y a llover (solo en el móvil) --- */
+.rain-sheet {
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  border-radius: 28px;
+}
+
+/* La maqueta sigue a la vista detrás. */
+.rain-sheet::backdrop {
+  background: rgb(59 45 32 / 0.22);
+}
+
+/* La ventana no tiene márgenes propios: un toque entre dos botones no cuenta como fuera. */
+.rain-body {
+  display: grid;
+  gap: 12px;
+  padding: 6px 14px 14px;
+}
+
+.rain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 4px;
+}
+
+.rain-head h2 {
+  font-size: 1rem;
+}
+
+#rain-close {
+  margin-right: -8px;
+  border-radius: 24px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.rain-sheet .choices {
+  display: grid;
+  gap: 8px;
+}
+
+.rain-sheet .choice {
+  gap: 6px;
+}
+
+.rain-sheet .choice button {
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 4px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #8c7a63;
+}
+
+/* En los más estrechos, «persistente» y «torrencial» también caben enteros en negrita. */
+@media (max-width: 359px) {
+  .rain-sheet .choice button {
+    padding: 0 2px;
+    font-size: 0.8125rem;
+  }
+}
+
+.rain-sheet .choice button[aria-pressed='true'] {
+  background: var(--accent);
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.rain-sheet .main-button {
+  margin-top: 4px;
+  min-height: 56px;
+  border-radius: 28px;
+  font-size: 1.125rem;
+}
+
+/* La ventana recorta lo que sobresale, y detrás no late nada más. */
+#app #rain-go[data-halo] {
+  --reach: 13px;
+}
+
+#app:has(.rain-sheet[open]) #start[data-halo] {
+  animation: none;
+  box-shadow: none;
+}
+
 /* --- Sin mapa oficial, sus botones no están --- */
 #app.no-map :is(#ura-top, #ura, #see-risk),
 #app[data-phase='loading'] #ura-top {
@@ -1435,12 +1524,11 @@ dialog .credit {
 }
 
 /*
- * Los pasos 2, 3, 4 y 7 van sobre la barra de abajo, junto al botón que toca, y en PC también el 6. El 1, justo debajo del
- * selector de pueblo; el 5 y, en el móvil, el 6, bajo la barra de arriba, con el río libre, igual que cualquiera mientras
- * las zonas de la colocación asistida están abiertas sobre la barra; y el 8, al lado de la tarjeta final.
+ * Los pasos 2, 3, 4, 6 y 7 van sobre la barra de abajo, junto al botón que toca. El 1, justo debajo del selector de pueblo;
+ * el 5, bajo la barra de arriba, con el río libre, igual que cualquiera mientras las zonas de la colocación asistida están
+ * abiertas sobre la barra; y el 8, al lado de la tarjeta final.
  */
 #app:is([data-tour='1'], [data-tour='5'], [data-tour='8']) .tour,
-#app:where(:not(.docked))[data-tour='6'] .tour,
 #app:has(#assist:focus-within) .tour {
   position: fixed;
 }
@@ -1452,7 +1540,6 @@ dialog .credit {
 }
 
 #app[data-tour='5'] .tour,
-#app:where(:not(.docked))[data-tour='6'] .tour,
 #app:has(#assist:focus-within) .tour {
   /* Por debajo también de la pastilla del pueblo: con un nombre largo llega hasta el centro. */
   top: calc(108px + env(safe-area-inset-top));
@@ -3391,7 +3478,9 @@ dialog .credit {
   .hud-top .lang button[aria-pressed='true'],
   #app[data-step='place'][data-phase='prep'] .brand,
   #app[data-step='risk'][data-phase='prep'] .brand,
-  /* Con las piezas y con la lluvia, la maqueta despejada: el mapa oficial está antes y después. */
+  /* Con las piezas y con la lluvia, la maqueta despejada: el año y la lluvia se eligen al pulsar «Euria egin»… */
+  #app[data-step='place'] .scenario,
+  /* … y el mapa oficial está antes y después. */
   #app[data-phase='prep']:not([data-step='risk']) .ura-top,
   #app[data-phase='rain'] .ura-top,
   #app.exploring .ura-top,
@@ -4044,7 +4133,7 @@ dialog .credit {
   }
 
   /* Arriba ocupa el sitio de la marca, y la brújula baja. */
-  #app:is([data-tour='1'], [data-tour='5'], [data-tour='6'], [data-tour='8']) .tour,
+  #app:is([data-tour='1'], [data-tour='5'], [data-tour='8']) .tour,
   #app:has(#assist:focus-within) .tour {
     inset: calc(66px + env(safe-area-inset-top)) 8px auto;
     width: auto;
@@ -4056,7 +4145,7 @@ dialog .credit {
     visibility: hidden;
   }
 
-  #app:is([data-tour='1'], [data-tour='5'], [data-tour='6'], [data-tour='8']) .compass {
+  #app:is([data-tour='1'], [data-tour='5'], [data-tour='8']) .compass {
     top: calc(126px + env(safe-area-inset-top));
   }
 
@@ -4090,7 +4179,7 @@ dialog .credit {
 }
 
 @media (pointer: coarse) and (max-width: 932px) and (orientation: landscape), (max-width: 639px) and (orientation: landscape), (max-height: 500px) and (orientation: landscape) {
-  #app:is([data-tour='1'], [data-tour='5'], [data-tour='6']) .tour,
+  #app:is([data-tour='1'], [data-tour='5']) .tour,
   #app:has(#assist:focus-within) .tour {
     top: calc(66px + env(safe-area-inset-top));
     right: auto;
@@ -4323,15 +4412,6 @@ dialog .credit {
     line-height: 1.2;
     text-align: center;
   }
-
-  /* La frase del año y la lluvia es la más larga: un punto menos, y cabe en dos líneas. */
-  #app[data-tour='6'] .tour {
-    font-size: 0.75rem;
-  }
-
-  #app[data-tour='6'] #tour-skip {
-    padding-inline: 4px;
-  }
 }
 
 /* A 360 px, las mismas frases con las letras un pelo más juntas: una línea menos en cada una. */
@@ -4340,17 +4420,5 @@ dialog .credit {
   .guided .map-blank:not([hidden]) + .map-note {
     padding-inline: 4px;
     letter-spacing: -0.02em;
-  }
-}
-
-/* En las pantallas más estrechas, la frase del año y la lluvia ocupa tres líneas. */
-@media (pointer: coarse) and (max-width: 359px) and (orientation: portrait) {
-  #app[data-tour='6'] #tour-text {
-    padding: 4px 0;
-    line-height: 1.2;
-  }
-
-  #app[data-tour='6'] .compass {
-    top: calc(136px + env(safe-area-inset-top));
   }
 }

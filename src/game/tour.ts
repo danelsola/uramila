@@ -14,7 +14,7 @@ export interface TourFacts {
   /** Lleva una pieza en la mano. */
   holding: boolean;
   pieces: number;
-  /** Ya ha abierto o tocado el selector de año y lluvia. */
+  /** Ya ha tocado el selector de año y lluvia. En el móvil, siempre: se elige al hacer llover. */
   weather: boolean;
 }
 

@@ -1,4 +1,4 @@
-import { touchScreen } from '../config/app';
+import { compactView, touchScreen } from '../config/app';
 import { TOUR_START, tourEnds, tourStep, type TourFacts, type TourStep } from '../game/tour';
 import { setText } from './i18n';
 
@@ -12,9 +12,10 @@ const TARGETS: Record<TourStep, string | null> = {
   3: '#guided-next, #straight',
   4: '.bar [data-piece="basoa"]',
   5: null,
-  // En el móvil, la pastilla que lo abre; en PC, el selector entero, en la barra de abajo.
-  6: '#scenario-pill, .docked #choices',
-  7: '#start',
+  // Solo en PC, donde el selector está en la barra de abajo.
+  6: '#choices',
+  // En el móvil, después, el botón de la cápsula donde se eligen el año y la lluvia.
+  7: '#start, #rain-go',
   8: '#views',
 };
 
@@ -146,8 +147,9 @@ export function createTour(): Tour {
   const start = (): void => {
     mapOpened = false;
     toggle(true);
-    // El paso 2 enseña a girar con el ratón; con el dedo, la maqueta se mueve como cualquier mapa y no hace falta.
-    update({ chosen: false, explored: touchScreen.matches, weather: false });
+    // El paso 2 enseña a girar con el ratón; con el dedo, la maqueta se mueve como cualquier mapa y no hace falta. Y el 6, el
+    // selector de la barra: en el móvil, el año y la lluvia los pregunta la cápsula al hacer llover.
+    update({ chosen: false, explored: touchScreen.matches, weather: compactView.matches });
   };
   const explored = (): void => {
     if (shown === 2) update({ explored: true });
@@ -159,8 +161,11 @@ export function createTour(): Tour {
     pill.focus({ preventScroll: true });
     explored();
   });
-  // Basta con abrirlo o tocarlo, aunque no se cambie nada.
-  for (const id of ['#scenario', '#choices']) document.querySelector(id)!.addEventListener('click', () => update({ weather: true }));
+  // Basta con tocarlo, aunque no se cambie nada.
+  document.querySelector('#choices')!.addEventListener('click', () => update({ weather: true }));
+  compactView.addEventListener('change', () => {
+    if (compactView.matches) update({ weather: true });
+  });
   touchScreen.addEventListener('change', () => {
     if (!active || shown === null) return;
     if (touchScreen.matches) explored();

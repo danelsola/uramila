@@ -260,6 +260,7 @@
       "biratu": "Biratu pieza 30° (R)",
       "azkena": "Azken pieza",
       "hasi": "Euria egin",
+      "euriaHasi": "Euria hasi",
       "aurrerapena": "Ekaitzaren aurrerapena",
       "bizkor": "2x: abiadura bikoitza",
       "pausatu": "Pausatu",
@@ -399,7 +400,7 @@
         "ondorioa": {
           "_oharra": "// Berrikusita (2026-12-28)",
           "behera": "Hormigoizko hormak ura azkarrago bultzatu du beheko herrira.",
-          "belakia": "Belaki efektua: basoak eta lurzoruak ura xurgatu dute."
+          "belakia": "Belaki-efektua: basoak eta lurzoruak ura xurgatu dute."
         },
         "puntuak": "{n} puntu"
       },
@@ -496,7 +497,7 @@
         },
         {
           "id": "zuhaitzak",
-          "galdera": "Zer egin dezakete zuhaitzek euri bortitzen aurrean?",
+          "galdera": "Nola laguntzen dute zuhaitzek euri-jasen aurrean?",
           "izena": "Zuhaitzen garrantzia hirietan",
           "gida": "Hirietako zuhaitzek eta lurzoru iragazkorrak euri bortitza xurgatzeko eta kalteak apaltzeko duten rola.",
           "url": "https://aldizkaria.elhuyar.eus/analisiak/zuhaitzen-garrantzia-hirietan/",
@@ -512,7 +513,7 @@
         },
         {
           "id": "uholdeak",
-          "galdera": "Hormak ala lekua ibaiari?",
+          "galdera": "Hormak jarri ala ibaiari lekua utzi?",
           "izena": "Uholdeak: konponbide berriak betiko arazoari",
           "gida": "Ibaiari lekua uztea zergatik den askotan eraginkorragoa hormak altxatzea edo kanalizatzea baino.",
           "url": "https://zientzia.eus/artikuluak/uholdeak-konponbide-berriak-betiko-arazoari/",
@@ -818,6 +819,7 @@
       "biratu": "Girar la pieza 30° (R)",
       "azkena": "Última pieza",
       "hasi": "Hacer llover",
+      "euriaHasi": "Empezar lluvia",
       "aurrerapena": "Progreso de la tormenta",
       "bizkor": "2x: velocidad doble",
       "pausatu": "Pausar",
@@ -945,7 +947,7 @@
         "probatu2100": "Probar en 2100",
         "ondorioa": {
           "behera": "El muro de hormigón ha empujado el agua más rápido hacia el pueblo aguas abajo.",
-          "belakia": "Efecto esponja: el bosque y el suelo absorben agua."
+          "belakia": "Efecto esponja: el bosque y el suelo han absorbido el agua."
         },
         "puntuak": "{n} puntos"
       },

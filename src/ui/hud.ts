@@ -5,7 +5,7 @@ import type { Aftereffect } from '../game/downstream';
 import type { Hint } from '../game/hint';
 import type { ResourceId } from '../game/learnMore';
 import type { Whereabouts, Zone, ZoneSpots } from '../game/zones';
-import { touchScreen } from '../config/app';
+import { compactView, touchScreen } from '../config/app';
 import type { Epoch, PieceType, Rain, Scenario } from '../sim/config';
 import type { Town } from '../town/frame';
 import { createDialog, learnContent, sourcesContent } from './dialog';
@@ -14,6 +14,7 @@ import { covering } from './titleScreen';
 import { connectHold, createHoldView } from './holdView';
 import { announce } from './live';
 import { makeMovable } from './movable';
+import { createRainSheet } from './rainSheet';
 import { shareTown } from './share';
 import type { Tour } from './tour';
 import {
@@ -84,6 +85,8 @@ export interface HudHandlers {
   onClear: () => void;
   onRemove: () => void;
   onStart: () => void;
+  /** En el móvil, antes de elegir año y lluvia: deja puesta la pieza que se ajustaba. False si aún no se puede hacer llover. */
+  onAskRain: () => boolean;
   onFast: (fast: boolean) => void;
   onSkip: () => void;
   onReplay: () => void;
@@ -224,7 +227,7 @@ const DRAG_PX = 10;
 /** `tour`: la primera partida guiada, que se entera por aquí de cada paso del juego. */
 export function createHud(tour: Tour): Hud {
   // Antes de buscar nada: el selector de año y lluvia puede cambiar de sitio.
-  dockChoices();
+  const rainSheet = createRainSheet(dockChoices());
   const app = byId('app');
   const loading = byId('loading');
   const notice = byId('notice');
@@ -730,7 +733,14 @@ export function createHud(tour: Tour): Hud {
       undo.addEventListener('click', handlers.onUndo);
       clear.addEventListener('click', handlers.onClear);
       byId('remove').addEventListener('click', handlers.onRemove);
-      byId('start').addEventListener('click', handlers.onStart);
+      byId('start').addEventListener('click', () => {
+        if (!compactView.matches) handlers.onStart();
+        else if (handlers.onAskRain()) rainSheet.open();
+      });
+      byId('rain-go').addEventListener('click', () => {
+        rainSheet.close();
+        handlers.onStart();
+      });
       fast.addEventListener('click', () => {
         const on = fast.getAttribute('aria-pressed') !== 'true';
         press(fast, on);

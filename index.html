@@ -348,6 +348,18 @@
         </div>
       </dialog>
 
+      <!-- Solo en el móvil: año, lluvia y a llover. La abre src/ui/rainSheet.ts, que trae aquí #choices. -->
+      <dialog id="rain-sheet" class="rain-sheet" aria-labelledby="rain-title">
+        <div class="rain-body">
+          <div class="rain-head">
+            <h2 id="rain-title" data-i18n="jokoa.aukeratu"></h2>
+            <button type="button" id="rain-close" data-i18n-aria="itxi"><span aria-hidden="true">×</span></button>
+          </div>
+          <div id="rain-choices"></div>
+          <button type="button" id="rain-go" class="main-button" data-i18n="jokoa.euriaHasi"></button>
+        </div>
+      </dialog>
+
       <dialog id="sources" aria-labelledby="sources-title">
         <h2 id="sources-title" data-i18n="iturriak.titulua"></h2>
         <button type="button" id="tour-again" class="link-button" data-i18n="gida.berriro"></button>

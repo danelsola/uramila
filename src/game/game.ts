@@ -742,9 +742,10 @@ export function createGame(deps: Deps): Game {
     showProgress();
     invalidate();
   };
+  const canRain = (): boolean =>
+    stay !== null && simulation.isReady && phase === 'prep' && step === 'place' && performance.now() - stepAt >= SETTLE_MS;
   const start = (): void => {
-    if (!stay || !simulation.isReady || phase !== 'prep' || step !== 'place') return;
-    if (performance.now() - stepAt < SETTLE_MS) return;
+    if (!stay || !canRain()) return;
     // La tormenta empieza sin el mapa oficial encima; el botón lo vuelve a poner.
     hideUra();
     settleDraft();
@@ -852,6 +853,12 @@ export function createGame(deps: Deps): Game {
     },
     onRemove: () => remove(selected),
     onStart: start,
+    onAskRain: () => {
+      if (!canRain()) return false;
+      // La que no cabe sigue ajustándose por si se vuelve atrás; al empezar la lluvia se va, como siempre.
+      if (draft?.problem === null) confirmDraft();
+      return true;
+    },
     onFast: (fast) => simulation.setSpeed(fast ? 2 : 1),
     onSkip: () => {
       settleDraft();

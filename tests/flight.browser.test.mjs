@@ -91,6 +91,7 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
       await page.tap('#draft-place');
     } else await page.mouse.click(width / 2, height * 0.56);
     await page.click('#start');
+    if (options === PHONE) await page.tap('#rain-go');
     await page.click('#skip');
     await page.click('#replay');
     await page.waitForSelector('#app[data-phase="prep"]', { state: 'attached' });
@@ -260,6 +261,7 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
     near(board.tilt, 65);
     await page.waitForFunction(() => !document.querySelector('#start').disabled);
     await page.tap('#start');
+    await page.tap('#rain-go');
     await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
     // Se mide en cuanto llega: medio segundo después sale la cámara narrativa, que va a 40°.
     const turn = await (await page.waitForFunction(() => {

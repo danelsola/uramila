@@ -75,18 +75,20 @@ describe('año y lluvia', { concurrency: 3 }, () => {
     });
   }
 
-  test('en móvil sigue en su pastilla de arriba, y al ensanchar la ventana cambia de sitio sin perder el foco', async (t) => {
+  test('en móvil está en la pastilla del encuadre y no con las piezas, y al ensanchar la ventana cambia de sitio sin perder el foco', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page } = await chrome.visit(PHONE, '?herria=tolosa');
-    await page.tap('#straight');
     const where = () => page.evaluate(() => [document.querySelector('#choices').parentElement.id || 'bar', document.querySelector('#app').classList.contains('docked')]);
     assert.deepEqual(await where(), ['scenario-panel', false]);
     assert.equal(await page.isVisible('#choices .choice'), false);
-    assert.ok((await page.locator('.bar').boundingBox()).height <= 120);
     await page.tap('#scenario-pill');
     assert.ok(await page.isVisible('#choices .choice'));
     await page.tap('[data-epoch="e2050"]');
     assert.match(await page.textContent('#scenario-name'), /2050/);
+    await page.tap('#straight');
+    await page.waitForSelector('.bar', { state: 'visible' });
+    assert.equal(await page.isVisible('#scenario'), false);
+    assert.ok((await page.locator('.bar').boundingBox()).height <= 120);
     await context.close();
 
     const wide = await chrome.visit({ viewport: { width: 1280, height: 800 } }, '?herria=tolosa');

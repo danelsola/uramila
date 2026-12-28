@@ -191,17 +191,22 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await page.touchscreen.tap(width / 2, height * 0.53);
     await strip(5, null); // Aún se está ajustando.
     await page.tap('#draft-place');
-    assert.equal(await strip(6, 'scenario-pill'), 'Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu "Euria egin".');
-    // En dos de los tres se abre el selector; en el otro se hace llover sin tocarlo.
-    if (phone !== SIDEWAYS) {
-      await page.tap('#scenario-pill');
-      await page.waitForSelector('#scenario-panel.open');
-      assert.equal(await page.getAttribute('#start', 'data-halo'), '');
-      await page.tap('#scenario [data-epoch="e2050"]');
-      await page.tap('#scenario-pill');
-      await strip(7, 'start');
-    }
+    // Sin paso 6: el selector de arriba no está, y el año y la lluvia se eligen en la cápsula.
+    assert.equal(await strip(7, 'start'), 'Jarri beste pieza bat edo sakatu "Euria egin".');
+    assert.equal(await page.isVisible('#scenario'), false);
     await page.tap('#start');
+    await page.waitForSelector('#rain-sheet', { state: 'visible' });
+    assert.equal(await page.isVisible('#tour'), false); // La guía calla; el halo lleva al botón de la cápsula.
+    assert.equal(await page.getAttribute('#rain-go', 'data-halo'), '');
+    // En uno de los tres se vuelve atrás: la guía sigue donde estaba.
+    if (phone === PHONE) {
+      await page.tap('#rain-close');
+      await strip(7, 'start');
+      await page.tap('#start');
+    }
+    // Y en otro se hace llover sin tocar nada.
+    if (phone !== SIDEWAYS) await page.tap('#rain-sheet [data-epoch="e2050"]');
+    await page.tap('#rain-go');
     await page.tap('#skip');
     await strip(8, 'views');
     await page.tap('#replay'); // Empezar otra partida también la completa.

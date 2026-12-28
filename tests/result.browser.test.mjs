@@ -57,6 +57,7 @@ async function played(options) {
       if (button.getAttribute('aria-pressed') === 'true') button.click();
     }
     document.querySelector('#start').click();
+    document.querySelector('#rain-sheet[open] #rain-go')?.click(); // En el móvil, la cápsula.
   });
   await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
   await page.click('#skip');

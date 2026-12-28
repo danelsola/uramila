@@ -214,6 +214,7 @@ describe('maqueta con el dedo', { concurrency: 6 }, () => {
     await page.tap('#draft-turn');
     assert.equal(await page.isVisible('#draft'), true);
     await page.tap('#start');
+    await page.tap('#rain-go');
     await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
     assert.equal(await page.isVisible('#draft'), false);
     assert.match(await count(page), /^1/);
