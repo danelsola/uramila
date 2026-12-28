@@ -28,7 +28,7 @@ export interface GestureHint {
 }
 
 /**
- * Pista de los gestos táctiles: una línea sobre la maqueta, solo en la primera visita y solo en pantallas
+ * Pista de los gestos táctiles: una frase sobre la maqueta, solo en la primera visita y solo en pantallas
  * táctiles. No recibe toques; se va al tocar la maqueta o a los cinco segundos.
  */
 export function createGestureHint(canvas: HTMLCanvasElement): GestureHint {

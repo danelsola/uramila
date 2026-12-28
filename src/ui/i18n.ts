@@ -44,6 +44,18 @@ export function t(key: string): string {
 export const fill = (key: string, values: Record<string, string>): string =>
   t(key).replace(/\{(\w+)\}/g, (gap, name: string) => values[name] ?? gap);
 
+/** Escribe un texto. Lo que va entre <strong> y </strong> sale en negrita; cualquier otra marca se lee tal cual, sin pasar a HTML. */
+function write(element: HTMLElement, text: string): void {
+  // Al partir por un grupo, los trozos impares son los de dentro de las marcas.
+  const parts = text.split(/<strong>(.*?)<\/strong>/).map((part, k) => {
+    if (k % 2 === 0) return part;
+    const strong = document.createElement('strong');
+    strong.textContent = part;
+    return strong;
+  });
+  element.replaceChildren(...parts.filter((part) => part !== ''));
+}
+
 /** Asigna una clave a un elemento; se volverá a traducir al cambiar de idioma. */
 export function setText(element: HTMLElement, key: string | null): void {
   if (key === null) {
@@ -51,7 +63,7 @@ export function setText(element: HTMLElement, key: string | null): void {
     element.textContent = '';
   } else {
     element.dataset.i18n = key;
-    element.textContent = t(key);
+    write(element, t(key));
   }
 }
 
@@ -62,7 +74,7 @@ export const onLangChange = (listener: () => void): void => void listeners.push(
 export function translatePage(): void {
   document.documentElement.lang = lang;
   for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
-    el.textContent = t(el.dataset.i18n ?? '');
+    write(el, t(el.dataset.i18n ?? ''));
   }
   for (const el of document.querySelectorAll<HTMLElement>('[data-i18n-aria]')) {
     const name = t(el.dataset.i18nAria ?? '');

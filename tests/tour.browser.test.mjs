@@ -73,6 +73,7 @@ after(async () => {
 const SETTLED_MS = 800;
 const PC = { viewport: { width: 1440, height: 900 } };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+const NARROW = { ...PHONE, viewport: { width: 320, height: 568 } };
 const SIDEWAYS = { ...PHONE, viewport: { width: 844, height: 390 } };
 
 async function visit(options = PC, query = '') {
@@ -96,6 +97,8 @@ async function visit(options = PC, query = '') {
 async function step(page, n, halo) {
   await page.waitForSelector(`#app[data-tour="${n}"]`, { state: 'attached' });
   await page.waitForSelector('#tour', { state: 'visible' });
+  // La portada se va con un fundido: hasta que acaba, sus botones siguen ahí.
+  await page.waitForSelector('#title-screen', { state: 'hidden' });
   const got = await page.evaluate(() => {
     const box = (element) => element.getBoundingClientRect();
     const seen = (element) => element.checkVisibility({ visibilityProperty: true });
@@ -142,6 +145,17 @@ const fingers = (page) =>
     const { animationName } = getComputedStyle(picture.querySelector('.fingers'));
     return picture.checkVisibility() && { animationName, pointerEvents: getComputedStyle(picture).pointerEvents };
   });
+/** Lo que se lee, lo que va en negrita y si el texto cabe en su sitio y en la pantalla. */
+const reads = (page, selector) =>
+  page.evaluate((selector) => {
+    const element = document.querySelector(selector);
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    return {
+      text: element.textContent,
+      bold: [...element.children].map(({ localName, textContent }) => `${localName}: ${textContent}`),
+      fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight && element.scrollWidth <= element.clientWidth,
+    };
+  }, selector);
 const flag = (page) => page.evaluate(() => localStorage.getItem('ibaiari-gida'));
 /** ¿Se ve la pista de los gestos táctiles? */
 const hinted = (page) => page.evaluate(() => document.querySelector('#gestures').classList.contains('show'));
@@ -221,7 +235,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     assert.equal(await fingers(page), false);
     await page.click('#town-pill');
     await page.locator('#towns').press('Escape'); // Se queda con el pueblo inicial.
-    assert.match(await step(page, 2, null), /2 hatz batera alboetara: biratu/);
+    assert.match(await step(page, 2, null), /^Hatz batekin mugitu; bi hatzekin batera alboetara biratu;/);
     assert.deepEqual(await fingers(page), { animationName: 'two-fingers', pointerEvents: 'none' });
     await page.tap('#compass');
     await step(page, 3, 'guided-next');
@@ -341,7 +355,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
   test('en móvil, saltar la guía antes del paso 2 deja la pista de los gestos; en el 2, no', async (t) => {
     if (missing) return t.skip(missing);
     for (const at of [1, 2]) {
-      const { context, page } = await visit({ ...PHONE, reducedMotion: 'reduce' });
+      const { context, page } = await visit({ ...NARROW, reducedMotion: 'reduce' });
       await page.click('#play');
       await step(page, 1, 'town-pill');
       if (at === 2) {
@@ -349,10 +363,19 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
         await page.locator('#towns').press('Escape');
         await step(page, 2, null);
         assert.equal((await fingers(page)).animationName, 'none'); // Quieto, pero a la vista.
+        assert.deepEqual(await reads(page, '#tour-text'), {
+          text: 'Hatz batekin mugitu; bi hatzekin batera alboetara biratu; pintzarekin zooma egin; iparrorratzak 90° biratzen du.',
+          bold: ['strong: Hatz batekin', 'strong: bi hatzekin', 'strong: pintzarekin', 'strong: iparrorratzak'],
+          fits: true,
+        });
       }
       await page.click('#tour-skip');
       await free(page);
       assert.equal(await hinted(page), at === 1);
+      if (at === 1) {
+        const text = 'Hatz batekin mugitu; bi hatzekin biratu eta zooma egin.';
+        assert.deepEqual(await reads(page, '#gestures'), { text, bold: ['strong: Hatz batekin', 'strong: bi hatzekin'], fits: true });
+      }
       await context.close();
     }
     const { context, page } = await visit(PHONE, '?herria=tolosa');
