@@ -1,5 +1,5 @@
 import { Group, Material, Mesh, Sprite, Texture, type BufferGeometry, type InstancedMesh } from 'three';
-import { MODEL_SIZE, QUALITY } from '../config/app';
+import { MODEL_SIZE, QUALITY, touchScreen } from '../config/app';
 import { asphalted } from '../overlays/masks';
 import type { Masks } from '../overlays/overlays';
 import { createFlowMarks, type FlowMarks } from '../scene/flowMarks';
@@ -7,7 +7,7 @@ import { createLabels, type Labels } from '../scene/labels';
 import { VIEW_TILT } from '../scene/controls';
 import { FORCING_DT, isBig } from '../sim/config';
 import type { Terrain } from '../sim/engine';
-import { riverCrossings } from '../sim/course';
+import { otherExits, riverCrossings } from '../sim/course';
 import { planHydrology, type Hydrology, type Inlet } from '../sim/hydrology';
 import { surveyGround } from '../sim/orient';
 import { findStreams } from '../sim/snap';
@@ -129,8 +129,10 @@ export function createWorld({ town, frame, relief }: TownData): World {
       // Si el río acaba en el mar o en una ría, el sentido ya se ve y la marea lo invierte: sin flechas.
       if (!coastal && !plan.sea.includes(1)) {
         const named = RIVERS[town.id] ?? [];
-        const crossings = riverCrossings({ n, sideM: frame.sideM, cells, river: plan.river, named, inlets });
-        world.flow = createFlowMarks(ground, crossings);
+        const course = { n, sideM: frame.sideM, cells, river: plan.river, named, inlets };
+        const main = riverCrossings(course);
+        // En las divisorias de aguas, también la salida de los demás cauces parecidos; de momento, solo en móvil.
+        world.flow = createFlowMarks(ground, touchScreen.matches ? [...main, ...otherExits(course, main)] : main);
         root.add(world.flow.group);
       }
       const survey = surveyGround(cells, plan.river, { n, sideM: frame.sideM, wide: !manual });

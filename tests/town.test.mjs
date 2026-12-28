@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { OFF_TOWN, whyInvalid } from '../src/game/rules.ts';
 import { townCentre } from '../src/game/zones.ts';
 import { asphalted, coversTown } from '../src/overlays/masks.ts';
-import { riverCrossings } from '../src/sim/course.ts';
+import { otherExits, riverCrossings } from '../src/sim/course.ts';
 import { Catalog } from '../src/town/catalog.ts';
 
 const n = 64;
@@ -72,6 +72,36 @@ test('el río entra por el borde alto y sale por el bajo; el afluente no cuenta'
 test('en un llano sin datos de la red, o sin río con nombre, no hay flechas', () => {
   assert.deepEqual(flow(() => 5), []);
   assert.deepEqual(flow((x) => x, { named: [] }), []);
+});
+
+// Una divisoria: el río con nombre sale por el este y una red parecida, por el sur; hay además una regata corta al oeste.
+const divide = (length, extra = {}) => {
+  const river = mask((x, y) => (y === 20 && x >= 24) || (x === 20 && y >= n - length) || (y === 50 && x < 8));
+  const cells = Float32Array.from({ length: n * n }, (_, i) => 200 - 2 * Math.hypot((i % n) - 22, Math.floor(i / n) - 20));
+  const course = { n, sideM: 3800, inlets: [], river, cells, named: [[0.45, 0.32], [0.7, 0.32], [0.95, 0.32]], ...extra };
+  return otherExits(course, riverCrossings({ ...course, inlets: [] }));
+};
+
+test('en una divisoria llevan flecha de salida los cauces comparables; los cortos, no', () => {
+  const [south, ...rest] = divide(36);
+  assert.equal(rest.length, 0);
+  assert.equal(south.kind, 'out');
+  assert.ok(Math.abs(south.x - 20.5 / n) < 0.02 && south.y > 0.98 && south.dy > 0.9);
+  assert.deepEqual(divide(14), []); // Menos de la mitad que el principal.
+});
+
+test('si entra un río de fuera, o no se sabe cuál es el principal, no hay más flechas', () => {
+  assert.deepEqual(divide(36, { inlets: [[0.99, 0.2, 50, 0.5, 0.99]] }), []);
+  assert.deepEqual(divide(36, { named: [] }), []);
+});
+
+test('nunca hay más de tres salidas', () => {
+  const river = mask((x, y) => (y === 32 && x > 36) || (y === 32 && x < 28) || (x === 32 && y > 36) || (x === 32 && y < 28));
+  const cells = Float32Array.from({ length: n * n }, (_, i) => 200 - 2 * Math.hypot((i % n) - 32, Math.floor(i / n) - 32));
+  const course = { n, sideM: 3800, inlets: [], river, cells, named: [[0.6, 0.51], [0.75, 0.51], [0.95, 0.51]] };
+  const main = riverCrossings(course);
+  assert.deepEqual(main.map(({ kind }) => kind), ['out']);
+  assert.equal(otherExits(course, main).length, 2);
 });
 
 // --- Pueblo aleatorio y textos ---

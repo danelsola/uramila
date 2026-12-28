@@ -12,8 +12,10 @@ const TARGETS: Record<TourStep, string | null> = {
   3: '#guided-next, #straight',
   4: '.bar [data-piece="basoa"]',
   5: null,
-  6: '#start',
-  7: '#views',
+  // En el móvil, la pastilla que lo abre; con sitio de sobra, el selector entero.
+  6: '#scenario-pill, #scenario-panel',
+  7: '#start',
+  8: '#views',
 };
 
 /** Con el dedo las piezas se ponen de otra forma, y las frases son más cortas para no tapar la maqueta. */
@@ -145,7 +147,7 @@ export function createTour(): Tour {
     mapOpened = false;
     toggle(true);
     // El paso 2 enseña a girar con el ratón; con el dedo, la maqueta se mueve como cualquier mapa y no hace falta.
-    update({ chosen: false, explored: touchScreen.matches });
+    update({ chosen: false, explored: touchScreen.matches, weather: false });
   };
   const explored = (): void => {
     if (shown === 2) update({ explored: true });
@@ -157,6 +159,8 @@ export function createTour(): Tour {
     pill.focus({ preventScroll: true });
     explored();
   });
+  // Basta con abrirlo o tocarlo, aunque no se cambie nada.
+  document.querySelector('#scenario')!.addEventListener('click', () => update({ weather: true }));
   touchScreen.addEventListener('change', () => {
     if (!active || shown === null) return;
     if (touchScreen.matches) explored();

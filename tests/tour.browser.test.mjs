@@ -79,7 +79,7 @@ const tapModel = (page) => {
 };
 
 describe('primera partida guiada', { concurrency: 7 }, () => {
-  test('los siete pasos en PC, en castellano y con un pueblo aleatorio', async (t) => {
+  test('los ocho pasos en PC, en castellano y con un pueblo aleatorio', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors, loaded } = await visit();
     assert.equal(await page.locator('#title-trailer, video').count(), 0);
@@ -118,12 +118,14 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await page.click('.bar [data-piece="basoa"]');
     await step(page, 5, null);
     await tapModel(page);
-    assert.match(await step(page, 6, 'start'), /Hacer llover/);
+    assert.equal(await step(page, 6, 'scenario-panel'), 'Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa "Hacer llover".');
+    await page.click('[data-epoch="gaur"]'); // Basta con tocarlo, aunque ya estuviera elegido.
+    assert.match(await step(page, 7, 'start'), /Hacer llover/);
     await page.click('#start');
     await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
     assert.equal(await page.isVisible('#tour'), false);
     await page.click('#skip');
-    assert.match(await step(page, 7, 'views'), /^Compara/);
+    assert.match(await step(page, 8, 'views'), /^Compara/);
     assert.equal(await flag(page), null);
     await page.click('#views [data-view="without"]');
     await free(page);
@@ -162,10 +164,19 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await page.touchscreen.tap(width / 2, height * 0.53);
     await strip(5, null); // Aún se está ajustando.
     await page.tap('#draft-place');
-    await strip(6, 'start');
+    assert.equal(await strip(6, 'scenario-pill'), 'Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu "Euria egin".');
+    // En dos de los tres se abre el selector; en el otro se hace llover sin tocarlo.
+    if (phone !== SIDEWAYS) {
+      await page.tap('#scenario-pill');
+      await page.waitForSelector('#scenario-panel.open');
+      assert.equal(await page.getAttribute('#start', 'data-halo'), '');
+      await page.tap('#scenario [data-epoch="e2050"]');
+      await page.tap('#scenario-pill');
+      await strip(7, 'start');
+    }
     await page.tap('#start');
     await page.tap('#skip');
-    await strip(7, 'views');
+    await strip(8, 'views');
     await page.tap('#replay'); // Empezar otra partida también la completa.
     await free(page);
     assert.equal(await flag(page), '1');
@@ -233,7 +244,10 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     // Colocación asistida: la primera zona con sitio.
     await page.focus('#assist button:not([aria-disabled="true"])');
     await page.keyboard.press('Enter');
-    await step(page, 6, 'start');
+    await step(page, 6, 'scenario-panel');
+    await page.focus('[data-epoch="e2050"]');
+    await page.keyboard.press('Enter');
+    await step(page, 7, 'start');
     await context.close();
   });
 

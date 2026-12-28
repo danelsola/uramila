@@ -224,4 +224,28 @@ describe('maqueta con el dedo', { concurrency: 6 }, () => {
     assert.deepEqual(errors, []);
     await context.close();
   });
+
+  for (const [held, phone] of [['390×844', PHONE], ['360×800', SMALL]]) test(`en ${held}, el aviso de URA sin zonas inundables ocupa menos del 30 %`, async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await chrome.visit(phone, '', false);
+    await page.click('#play');
+    await page.click('#town-pill');
+    await page.locator('#towns').press('Escape');
+    await page.waitForSelector('#guided-blank', { state: 'visible' });
+    const { height } = await page.locator('#guided').boundingBox();
+    assert.ok(height < phone.viewport.height * 0.3, `${height} px`);
+    // El aviso y el descargo siguen enteros, en la misma caja; la leyenda repetida solo se oye.
+    const [blank, note, line] = await page.evaluate(() =>
+      ['#guided-blank', '#guided .map-note', '#guided-line'].map((which) => {
+        const element = document.querySelector(which);
+        const { top, bottom, height } = element.getBoundingClientRect();
+        return { top, bottom, height, whole: element.scrollHeight <= element.clientHeight, text: element.textContent };
+      }),
+    );
+    assert.ok(Math.abs(note.top - blank.bottom) < 1 && blank.whole && note.whole);
+    assert.ok(line.height <= 1 && line.text.length > 0);
+    assert.equal(await page.isVisible('#guided-blank a[href^="https://opendata.euskadi.eus"]'), true);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
 });

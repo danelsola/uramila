@@ -27,8 +27,9 @@
         "u3": "Begiratu uholde-eremuak eta sakatu \"Piezak jarri\".",
         "u4": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
         "u5": "Ukitu ibaiertza, mugitu pieza eta sakatu \"Jarri\".",
-        "u6": "Jarri beste pieza bat edo sakatu \"Euria egin\".",
-        "u7": "Konparatu zure piezekin eta piezarik gabe."
+        "u6": "Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu \"Euria egin\".",
+        "u7": "Jarri beste pieza bat edo sakatu \"Euria egin\".",
+        "u8": "Konparatu zure piezekin eta piezarik gabe."
       },
       "urratsak": {
         "u1": "Hasteko, sakatu hemen herria aukeratzeko (bilatu zurea, aukeratu bat edo probatu ausazkoa).",
@@ -36,8 +37,9 @@
         "u3": "Begiratu non gainezkatzen duen ibaiak (% 10, % 1, % 0,2); sakatu \"Piezak jarri\" hasteko.",
         "u4": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
         "u5": "Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).",
-        "u6": "Jarri nahi beste pieza eta sakatu \"Euria egin\" emaitza ikusteko.",
-        "u7": "Konparatu zure piezekin eta piezarik gabe. Gero probatu 2050 edo euri-jasa!"
+        "u6": "Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu \"Euria egin\".",
+        "u7": "Jarri nahi beste pieza eta sakatu \"Euria egin\" emaitza ikusteko.",
+        "u8": "Konparatu zure piezekin eta piezarik gabe. Gero probatu 2050 edo euri-jasa!"
       }
     },
     "herria": {
@@ -555,8 +557,9 @@
         "u3": "Mira las zonas inundables y pulsa \"Colocar piezas\".",
         "u4": "Elige una pieza, por ejemplo el bosque de ribera.",
         "u5": "Toca la orilla, ajusta la pieza y pulsa \"Colocar\".",
-        "u6": "Coloca otra pieza o pulsa \"Hacer llover\".",
-        "u7": "Compara con y sin tus piezas."
+        "u6": "Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa \"Hacer llover\".",
+        "u7": "Coloca otra pieza o pulsa \"Hacer llover\".",
+        "u8": "Compara con y sin tus piezas."
       },
       "urratsak": {
         "u1": "Para empezar, pulsa aquí para elegir pueblo (busca el tuyo, elige un ejemplo o prueba uno aleatorio).",
@@ -564,8 +567,9 @@
         "u3": "Mira dónde desborda el río (10 %, 1 %, 0,2 %); pulsa \"Colocar piezas\" para empezar.",
         "u4": "Elige una pieza, por ejemplo el bosque de ribera.",
         "u5": "Toca junto al río para colocarla (puedes poner hasta 6).",
-        "u6": "Coloca más piezas si quieres y pulsa \"Hacer llover\" para ver el resultado.",
-        "u7": "Compara con y sin tus piezas. Luego prueba 2050 o lluvia torrencial."
+        "u6": "Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa \"Hacer llover\".",
+        "u7": "Coloca más piezas si quieres y pulsa \"Hacer llover\" para ver el resultado.",
+        "u8": "Compara con y sin tus piezas. Luego prueba 2050 o lluvia torrencial."
       }
     },
     "herria": {
