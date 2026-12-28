@@ -12,8 +12,8 @@ export const WATER = {
   deep: '#1F4E79',
   /** Deprisa o rompiendo contra un muro: azul intenso. */
   swift: '#1558A6',
-  /** Lo que el agua gana en 2100 respecto a hoy: azul eléctrico, solo mientras se comparan. */
-  gained: '#0078FF',
+  /** Lo que el agua gana en 2100 respecto a hoy: turquesa casi blanco, el más claro de todos. Solo mientras se comparan. */
+  gained: '#9AF5FF',
 } as const;
 
 /** Espuma y crestas. */

@@ -958,7 +958,7 @@
         "mugitu": "Mover la tarjeta: arrástrala, pulsa para llevarla al otro lado o usa las flechas",
         "piezekin": "Con tus piezas",
         "piezarikGabe": "Sin piezas",
-        "gaurZen": "2100 · Hoy era % {n}",
+        "gaurZen": "2100 · Hoy era {n} %",
         "ikuspegia": "Inundación en la maqueta",
         "berriro": "Volver a intentarlo",
         "guztiak": "Ver todos",

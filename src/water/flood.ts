@@ -27,8 +27,8 @@ const TO_HALF = Uint16Array.from({ length: 65536 }, (_, mm) => DataUtils.toHalfF
 const RUSH = { from: 0.45, to: 2.4, perMetre: 0.16 };
 /** Al acabar la tormenta los trazos se quedan, más tenues: enseñan por dónde venía la crecida. */
 const RESTING = 0.6;
-/** Lo que tarda en apagarse el azul de las áreas ganadas, en segundos. */
-const GAINED_FADE = 0.4;
+/** Lo que tarda en apagarse el resalte de las áreas ganadas, en segundos. */
+const GAINED_FADE = 0.5;
 
 export interface Flood {
   mesh: Mesh;
@@ -41,7 +41,7 @@ export interface Flood {
   setOpacity: (value: number, now?: boolean) => void;
   /** Celdas que el agua gana respecto a otra crecida, con un 1. No se ven hasta que se encienden. */
   setGained: (cells: Uint8Array) => void;
-  /** Las enciende al instante en azul intenso y, pasados esos segundos, se apagan poco a poco; con 0, en el acto y sin fundido. */
+  /** Las enciende al instante en turquesa muy claro y, pasados esos segundos, se apagan poco a poco; con 0, en el acto y sin fundido. */
   lightGained: (seconds: number) => void;
   /** Con la tormenta en marcha los trazos se ven enteros; con `paused`, se paran. */
   setFlowing: (storm: boolean, paused: boolean) => void;
@@ -71,7 +71,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
   const gainedMap = new DataTexture(gained, n, n, RedFormat);
   gainedMap.minFilter = gainedMap.magFilter = LinearFilter;
   gainedMap.needsUpdate = true;
-  /** Fuerza del azul de las áreas ganadas, de 0 a 1, y segundos que le quedan antes de apagarse. */
+  /** Fuerza del resalte de las áreas ganadas, de 0 a 1, y segundos que le quedan antes de apagarse. */
   const light = { value: 0 };
   let lit = 0;
   const opacity = { value: 0 };
@@ -103,7 +103,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
       uRiver: { value: new Color(WATER.river) },
       uClear: { value: new Color(WATER.clear) },
       uSwift: { value: new Color(WATER.swift) },
-      uElectric: { value: new Color(WATER.gained) },
+      uGlow: { value: new Color(WATER.gained) },
       uFoam: { value: new Color(FOAM) },
       uDeep: { value: new Color(WATER.deep) },
     });
@@ -128,7 +128,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
         `#include <common>
         uniform sampler2D uDepth, uCurrent, uMood, uGained;
         uniform float uOpacity, uTime, uLight;
-        uniform vec3 uCyan, uRiver, uDeep, uClear, uSwift, uFoam, uElectric;
+        uniform vec3 uCyan, uRiver, uDeep, uClear, uSwift, uFoam, uGlow;
         varying vec2 vMapPos;
         ${BLEND_GLSL}
         ${RIPPLE_GLSL}
@@ -162,16 +162,16 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
         }
         diffuseColor.rgb = blendLayer(water, uFoam, 0.85 * foam);
         diffuseColor.a = uOpacity * max(mix(0.4 + 0.2 * rush, 0.93 - 0.13 * mood.r, smoothstep(0.025, 0.5, depth)), 0.8 * foam);
-        // Lo que el agua gana respecto a hoy: un solo azul, liso y sin espuma.
+        // Lo que el agua gana respecto a hoy: un solo turquesa muy claro, liso y sin espuma.
         float gained = uLight * smoothstep(0.3, 0.6, texture2D(uGained, mapAt).r);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uElectric * 0.45, gained);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uGlow * 0.25, gained);
         diffuseColor.a = mix(diffuseColor.a, uOpacity * 0.96, gained);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        // El color sale casi todo de luz propia: igual de azul en sombra que al sol, sin que la luz cálida lo vuelva violeta.
-        totalEmissiveRadiance += uElectric * 0.75 * gained;`,
+        // El color sale casi todo de luz propia: igual de claro en sombra que al sol, sin que la luz cálida lo ensucie.
+        totalEmissiveRadiance += uGlow * 0.85 * gained;`,
       )
       .replace(
         '#include <normal_fragment_maps>',

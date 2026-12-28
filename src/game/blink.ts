@@ -5,11 +5,11 @@ export type Side = Extract<Epoch, 'gaur' | 'e2100'>;
 
 const PULSES = 3;
 /**
- * Lo que dura cada lado, en segundos. Algo más de medio: así nunca se llega a dos cambios por segundo, y cada destello
- * (ida y vuelta) pasa del segundo. El límite de WCAG 2.3.1 son tres destellos por segundo.
+ * Lo que dura cada lado, en segundos: da tiempo a leer el año y a ver qué ha cambiado, y 2100, que es lo nuevo, algo más.
+ * Son menos de 1,4 cambios por segundo; el límite de WCAG 2.3.1 son tres destellos (ida y vuelta) por segundo.
  */
-export const SIDE_SECONDS = 0.52;
-export const BLINK_SECONDS = 2 * PULSES * SIDE_SECONDS;
+export const SIDE_SECONDS: Readonly<Record<Side, number>> = { gaur: 0.75, e2100: 0.85 };
+export const BLINK_SECONDS = PULSES * (SIDE_SECONDS.gaur + SIDE_SECONDS.e2100);
 
 export class Blink {
   private turn = -1;
@@ -21,10 +21,13 @@ export class Blink {
    */
   step(dt: number): Side | 'end' | null {
     this.held += dt;
-    if (this.turn >= 0 && this.held < SIDE_SECONDS) return null;
+    if (this.turn >= 0 && this.held < SIDE_SECONDS[this.side()]) return null;
     this.held = 0;
     this.turn++;
-    if (this.turn >= 2 * PULSES) return 'end';
+    return this.turn >= 2 * PULSES ? 'end' : this.side();
+  }
+
+  private side(): Side {
     return this.turn % 2 === 0 ? 'gaur' : 'e2100';
   }
 }
