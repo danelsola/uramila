@@ -1,5 +1,5 @@
 import { Group, Material, Mesh, Sprite, Texture, type BufferGeometry, type InstancedMesh } from 'three';
-import { MODEL_SIZE, QUALITY, touchScreen } from '../config/app';
+import { MODEL_SIZE, QUALITY } from '../config/app';
 import { asphalted } from '../overlays/masks';
 import type { Masks } from '../overlays/overlays';
 import { createFlowMarks, type FlowMarks } from '../scene/flowMarks';
@@ -131,8 +131,8 @@ export function createWorld({ town, frame, relief }: TownData): World {
         const named = RIVERS[town.id] ?? [];
         const course = { n, sideM: frame.sideM, cells, river: plan.river, named, inlets };
         const main = riverCrossings(course);
-        // En las divisorias de aguas, también la salida de los demás cauces parecidos; de momento, solo en móvil.
-        world.flow = createFlowMarks(ground, touchScreen.matches ? [...main, ...otherExits(course, main)] : main);
+        // En las divisorias de aguas, también la salida de los demás cauces parecidos.
+        world.flow = createFlowMarks(ground, [...main, ...otherExits(course, main)]);
         root.add(world.flow.group);
       }
       const survey = surveyGround(cells, plan.river, { n, sideM: frame.sideM, wide: !manual });
