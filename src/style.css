@@ -1361,7 +1361,8 @@ dialog .credit {
 
 #app:is([data-tour='5'], [data-tour='6']) .tour,
 #app:has(#assist:focus-within) .tour {
-  top: calc(84px + env(safe-area-inset-top));
+  /* Por debajo también de la pastilla del pueblo: con un nombre largo llega hasta el centro. */
+  top: calc(108px + env(safe-area-inset-top));
   right: 0;
   left: 0;
   width: fit-content;
@@ -1374,13 +1375,20 @@ dialog .credit {
   max-width: calc(100vw - 516px);
 }
 
-/* Tableta en vertical: la tarjeta va al centro y la pastilla, arriba. */
-@media (min-width: 640px) and (max-width: 899px) and (min-height: 501px) {
+/* Sin ancho para una sola fila, el año y la lluvia ocupan varias: la pastilla baja con ellos o se queda a su izquierda. */
+@media (min-width: 640px) and (max-width: 1099px) and (min-height: 501px) {
+  #app[data-tour='1'] .tour {
+    max-width: 370px;
+  }
+
   #app:is([data-tour='5'], [data-tour='6']) .tour,
   #app:has(#assist:focus-within) .tour {
     top: calc(184px + env(safe-area-inset-top));
   }
+}
 
+/* Tableta en vertical: la tarjeta va al centro y la pastilla, arriba. */
+@media (min-width: 640px) and (max-width: 899px) and (min-height: 501px) {
   #app[data-tour='8'] .tour {
     inset: calc(116px + env(safe-area-inset-top)) 0 auto;
     width: fit-content;

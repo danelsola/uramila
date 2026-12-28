@@ -139,6 +139,33 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await context.close();
   });
 
+  for (const [width, height] of [[1440, 900], [1264, 800], [1024, 768]]) test(`en PC a ${width} px, la guía no tapa un nombre de pueblo largo`, async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, loaded } = await visit({ viewport: { width, height } });
+    await page.click('#title-screen [data-lang="es"]');
+    await page.click('#play');
+    await page.click('#town-pill');
+    await page.fill('#town-search', 'karrantza');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => new URLSearchParams(location.search).has('herria'));
+    await loaded();
+    assert.match(await page.textContent('#town-name'), /^Karrantza Harana \/ Valle de Carranza/); // El más largo de los 252.
+    await step(page, 2, null);
+    await page.click('#tour-next');
+    await step(page, 3, 'guided-next');
+    await page.click('#guided-next');
+    await step(page, 4, 'basoa');
+    await page.click('.bar [data-piece="basoa"]');
+    await step(page, 5, null);
+    await tapModel(page);
+    await step(page, 6, 'scenario-panel');
+    // Al repetir la guía ahí mismo, el paso 1 tampoco toca el año y la lluvia.
+    await page.click('#info');
+    await page.click('#tour-again');
+    await step(page, 1, 'town-pill');
+    await context.close();
+  });
+
   for (const [held, phone] of [['vertical', PHONE], ['apaisado', SIDEWAYS], ['muy estrecho', NARROW]]) test(`en móvil ${held} la guía no explica gestos y nunca ocupa más de una franja`, async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors } = await visit(phone);
