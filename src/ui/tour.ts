@@ -1,18 +1,23 @@
+import { touchScreen } from '../config/app';
 import { TOUR_START, tourEnds, tourStep, type TourFacts, type TourStep } from '../game/tour';
 import { setText } from './i18n';
 
 const STORAGE_KEY = 'ibaiari-gida';
 
-/** El control que toca en cada paso: lleva el halo. En el 4 se toca la maqueta, y ahí no hay halo. */
+/** El control que toca en cada paso: lleva el halo. En el 2 y el 5 se toca la maqueta, y ahí no hay halo. */
 const TARGETS: Record<TourStep, string | null> = {
   1: '#town-pill',
+  2: null,
   // Sin el mapa de URA a la vista, a las piezas se va desde la barra del encuadre.
-  2: '#guided-next, #straight',
-  3: '.bar [data-piece="basoa"]',
-  4: null,
-  5: '#start',
-  6: '#views',
+  3: '#guided-next, #straight',
+  4: '.bar [data-piece="basoa"]',
+  5: null,
+  6: '#start',
+  7: '#views',
 };
+
+/** La maqueta se mueve de una forma con los dedos y de otra con el ratón. */
+const textKey = (step: TourStep): string => `gida.urratsak.u${step}${step === 2 && touchScreen.matches ? 'ukimena' : ''}`;
 
 export interface Tour {
   isActive: () => boolean;
@@ -24,10 +29,14 @@ export interface Tour {
   finish: () => void;
   /** Cuenta lo que ha cambiado en la partida; la guía decide si avanza. */
   update: (change: Partial<TourFacts>) => void;
-  /** Cómo abrir las zonas de URA: el paso 2 empieza con ellas a la vista. */
+  /** El jugador ha movido la maqueta o va directo a lo siguiente: el paso 2 queda hecho. En los demás no cuenta. */
+  explored: () => void;
+  /** Cómo abrir las zonas de URA: el paso 3 empieza con ellas a la vista. */
   onMap: (open: () => void) => void;
   /** Avisa al empezar y al terminar. */
   onToggle: (listener: (active: boolean) => void) => void;
+  /** Avisa cuando ha enseñado los gestos táctiles. */
+  onGesturesTaught: (listener: () => void) => void;
 }
 
 const seen = (): boolean => {
@@ -53,6 +62,7 @@ export function createTour(): Tour {
   const text = document.querySelector<HTMLElement>('#tour-text')!;
   const live = document.querySelector<HTMLElement>('#tour-live')!;
   const skip = document.querySelector<HTMLButtonElement>('#tour-skip')!;
+  const next = document.querySelector<HTMLButtonElement>('#tour-next')!;
   const listeners: ((active: boolean) => void)[] = [];
 
   let facts: TourFacts = { ...TOUR_START };
@@ -62,10 +72,17 @@ export function createTour(): Tour {
   /** Las zonas de URA se abren solas una vez por pueblo: si alguien las cierra, no se insiste. */
   let mapOpened = false;
   let openMap = (): void => {};
+  let gesturesTaught = (): void => {};
 
   const targets = (step: TourStep | null): HTMLElement[] => {
     const selector = step && TARGETS[step];
     return selector ? [...document.querySelectorAll<HTMLElement>(selector)] : [];
+  };
+
+  const say = (step: TourStep): void => {
+    setText(live, textKey(step));
+    setText(text, textKey(step));
+    if (step === 2 && touchScreen.matches) gesturesTaught();
   };
 
   const show = (step: TourStep | null): void => {
@@ -74,13 +91,14 @@ export function createTour(): Tour {
     for (const target of targets(step)) target.dataset.halo = '';
     shown = step;
     pill.hidden = step === null;
-    setText(live, step && `gida.urratsak.u${step}`);
+    next.hidden = step !== 2;
     if (step === null) {
+      setText(live, null);
       delete app.dataset.tour;
       return;
     }
     app.dataset.tour = String(step);
-    setText(text, `gida.urratsak.u${step}`);
+    say(step);
   };
 
   const toggle = (next: boolean): void => {
@@ -93,12 +111,12 @@ export function createTour(): Tour {
   const finish = (): void => {
     if (!active) return;
     remember();
-    const next = targets(shown).find((target) => target.offsetParent !== null);
+    const control = targets(shown).find((target) => target.offsetParent !== null);
     const focusInside = pill.contains(document.activeElement);
     show(null);
     toggle(false);
     // El botón de saltar desaparece: el foco pasa al control del que hablaba.
-    if (focusInside) (next ?? document.querySelector<HTMLElement>('#maketa')!).focus({ preventScroll: true });
+    if (focusInside) (control ?? document.querySelector<HTMLElement>('#maketa')!).focus({ preventScroll: true });
   };
 
   const render = (): void => {
@@ -109,8 +127,10 @@ export function createTour(): Tour {
       return;
     }
     show(tourStep(facts));
+    // Quien ya ha llegado más lejos con un pueblo elegido no vuelve al paso 2.
+    if (facts.chosen && shown !== null && shown > 2) facts.explored = true;
     if (facts.phase === 'loading') mapOpened = false;
-    if (shown !== 2 || mapOpened) return;
+    if (shown !== 3 || mapOpened) return;
     mapOpened = true;
     if (facts.step === 'frame') openMap();
   };
@@ -128,10 +148,21 @@ export function createTour(): Tour {
   const start = (): void => {
     mapOpened = false;
     toggle(true);
-    update({ chosen: false });
+    update({ chosen: false, explored: false });
+  };
+  const explored = (): void => {
+    if (shown === 2) update({ explored: true });
   };
 
   skip.addEventListener('click', finish);
+  next.addEventListener('click', () => {
+    // El botón desaparece: el foco espera en la pastilla y, al abrirse las zonas de URA, pasa a su botón principal.
+    pill.focus({ preventScroll: true });
+    explored();
+  });
+  touchScreen.addEventListener('change', () => {
+    if (shown === 2) say(2);
+  });
   // Elegir pueblo, sortearlo o cerrar sin cambiar: en los tres casos el selector se cierra.
   document.querySelector('#towns')!.addEventListener('close', () => update({ chosen: true }));
 
@@ -143,9 +174,13 @@ export function createTour(): Tour {
     },
     finish,
     update,
+    explored,
     onMap: (open) => {
       openMap = open;
     },
     onToggle: (listener) => void listeners.push(listener),
+    onGesturesTaught: (listener) => {
+      gesturesTaught = listener;
+    },
   };
 }

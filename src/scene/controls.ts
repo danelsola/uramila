@@ -32,6 +32,8 @@ const DRIFT_SPEED = MathUtils.degToRad(2.2);
 const DRIFT_CLOSER = { wide: 0.8, tall: 0.62 };
 /** Regreso de la portada al punto de vista del juego. */
 const RETURN_SECONDS = 1.1;
+/** Pausa tras la que se da por terminado un movimiento: así no se corta un gesto a medias. */
+const MOVED_MS = 500;
 const PAN_LIMIT = MODEL_SIZE * 0.42;
 
 /** Hacia dónde queda la cámara. El giro va en grados, desde el norte hacia el este. */
@@ -72,6 +74,8 @@ export interface CameraRig {
   setDrift: (drifting: boolean) => void;
   /** Mientras haya una pieza que girar, la tecla R es suya y no recoloca la cámara. */
   setTurning: (turning: boolean) => void;
+  /** Avisa cuando el jugador acaba de mover la cámara, con lo que sea: dedos, ratón, teclado o brújula. */
+  onMoved: (listener: () => void) => void;
 }
 
 export function createCameraRig(
@@ -107,9 +111,29 @@ export function createCameraRig(
   let left: { offset: Vector3; target: Vector3 } | null = null;
 
   let touched = false;
+  let onMoved = (): void => {};
+  let movedTimer = 0;
+  /** Alguien está moviendo la cámara o acaba de hacerlo; cada movimiento nuevo retrasa el aviso. */
+  const noteMove = (): void => {
+    clearTimeout(movedTimer);
+    movedTimer = window.setTimeout(() => onMoved(), MOVED_MS);
+  };
+  /** Gesto en curso y si ya ha movido algo: un toque sin arrastrar no cuenta. */
+  let gesture = false;
+  let gestureMoved = false;
   controls.addEventListener('start', () => {
     touched = true;
     glide = null;
+    gesture = true;
+    clearTimeout(movedTimer);
+  });
+  controls.addEventListener('change', () => {
+    if (gesture) gestureMoved = true;
+  });
+  controls.addEventListener('end', () => {
+    gesture = false;
+    if (gestureMoved) noteMove();
+    gestureMoved = false;
   });
 
   /** Distancia mínima a la que toda la maqueta cabe en pantalla. */
@@ -233,6 +257,7 @@ export function createCameraRig(
     if (speed < 0.002) return false;
 
     touched = true;
+    noteMove();
     offset.subVectors(camera.position, controls.target);
     spherical.setFromVector3(offset);
     spherical.theta += velocity.theta * dt;
@@ -347,6 +372,7 @@ export function createCameraRig(
       const from = camera.position.clone().sub(controls.target);
       const target = controls.target.clone();
       // Un segundo toque se suma al giro en marcha, hasta media vuelta: más allá giraría al revés.
+      noteMove();
       const to = new Spherical().setFromVector3(glide?.to ?? from);
       const goal = glide?.goal ?? target;
       to.theta += Math.PI / 2;
@@ -359,6 +385,7 @@ export function createCameraRig(
     },
     bearing: () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z),
     faceNorth: () => {
+      noteMove();
       stopInertia();
       touched = true;
       const from = camera.position.clone().sub(controls.target);
@@ -375,6 +402,9 @@ export function createCameraRig(
     },
     setTurning: (value) => {
       turning = value;
+    },
+    onMoved: (listener) => {
+      onMoved = listener;
     },
     update: (dt) => {
       if (drifting) {

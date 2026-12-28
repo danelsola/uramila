@@ -145,8 +145,9 @@
 
       <footer class="hud-bottom">
         <!-- Primera partida guiada: una frase por paso; el halo va en el control que toca. La lleva src/ui/tour.ts. -->
-        <div id="tour" class="tour" role="group" data-i18n-aria="gida.izena" hidden>
+        <div id="tour" class="tour" role="group" tabindex="-1" data-i18n-aria="gida.izena" hidden>
           <p id="tour-text"></p>
+          <button type="button" id="tour-next" data-i18n="gida.jarraitu" hidden></button>
           <button type="button" id="tour-skip" class="link-button" data-i18n="gida.saltatu"></button>
         </div>
 

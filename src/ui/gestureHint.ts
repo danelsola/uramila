@@ -20,15 +20,22 @@ const remember = (): void => {
   }
 };
 
+export interface GestureHint {
+  /** Enseña la pista, si toca. */
+  show: () => void;
+  /** Ya se han explicado de otra forma: no hace falta. */
+  skip: () => void;
+}
+
 /**
  * Pista de los gestos táctiles: una línea sobre la maqueta, solo en la primera visita y solo en pantallas
- * táctiles. No recibe toques; se va al tocar la maqueta o a los cinco segundos. Devuelve cómo pedirla.
+ * táctiles. No recibe toques; se va al tocar la maqueta o a los cinco segundos.
  */
-export function createGestureHint(canvas: HTMLCanvasElement): () => void {
+export function createGestureHint(canvas: HTMLCanvasElement): GestureHint {
   const pill = document.querySelector<HTMLElement>('#gestures')!;
   let done = false;
 
-  return () => {
+  const show = (): void => {
     if (done || !touchScreen.matches) return;
     done = true;
     if (seen()) return;
@@ -41,5 +48,12 @@ export function createGestureHint(canvas: HTMLCanvasElement): () => void {
     };
     const timer = window.setTimeout(hide, SHOWN_MS);
     canvas.addEventListener('pointerdown', hide, { passive: true });
+  };
+  return {
+    show,
+    skip: () => {
+      done = true;
+      remember();
+    },
   };
 }

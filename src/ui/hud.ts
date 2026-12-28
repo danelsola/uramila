@@ -735,7 +735,10 @@ export function createHud(tour: Tour): Hud {
       for (const buttons of [stepButtons, guidedButtons]) {
         buttons.forEach((button, k) => button.addEventListener('click', () => handlers.onUra(k + 1)));
       }
-      seeRisk.addEventListener('click', () => handlers.onUra(1));
+      seeRisk.addEventListener('click', () => {
+        handlers.onUra(1);
+        tour.explored();
+      });
       tour.onMap(() => handlers.onUra(1));
       guidedNext.addEventListener('click', () => {
         if (uraSteps < URA_YEARS.length && !tour.isActive()) handlers.onUra(uraSteps + 1);

@@ -69,6 +69,8 @@ after(async () => {
   await dev?.close();
 });
 
+/** Más de lo que espera la guía desde que la maqueta se queda quieta. */
+const SETTLED_MS = 800;
 const PC = { viewport: { width: 1440, height: 900 } };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
@@ -121,6 +123,8 @@ async function step(page, n, halo) {
 }
 
 const flag = (page) => page.evaluate(() => localStorage.getItem('ibaiari-gida'));
+/** ¿Se ve la pista de los gestos táctiles? */
+const hinted = (page) => page.evaluate(() => document.querySelector('#gestures').classList.contains('show'));
 const free = (page) => page.waitForSelector('#app:not(.touring) #tour', { state: 'hidden' });
 /** Toca la maqueta un poco por debajo de su centro, en terreno seco. */
 const tapModel = (page) => {
@@ -128,8 +132,8 @@ const tapModel = (page) => {
   return page.locator('#maketa').click({ position: { x: width / 2, y: height * 0.53 } });
 };
 
-describe('primera partida guiada', { concurrency: 5 }, () => {
-  test('los seis pasos en PC, en castellano y con un pueblo aleatorio', async (t) => {
+describe('primera partida guiada', { concurrency: 7 }, () => {
+  test('los siete pasos en PC, en castellano y con un pueblo aleatorio', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors, loaded } = await visit();
     assert.equal(await page.locator('#title-trailer, video').count(), 0);
@@ -143,25 +147,37 @@ describe('primera partida guiada', { concurrency: 5 }, () => {
     await page.click('#town-random');
     await page.waitForFunction(() => new URLSearchParams(location.search).has('herria'));
     await loaded();
-    assert.match(await step(page, 2, 'guided-next'), /Colocar piezas/);
+    assert.equal(await step(page, 2, null), 'Arrastra la maqueta para girarla y usa la rueda para hacer zoom.');
+    assert.equal(await page.textContent('#tour-next'), 'Seguir');
+    // Un clic sin arrastrar no es explorar; y mientras se arrastra no se corta el gesto.
+    await tapModel(page);
+    await page.waitForTimeout(SETTLED_MS);
+    await step(page, 2, null);
+    await page.mouse.down();
+    await page.mouse.move(820, 500, { steps: 5 });
+    await page.waitForTimeout(SETTLED_MS);
+    await step(page, 2, null);
+    await page.mouse.up();
+    assert.match(await step(page, 3, 'guided-next'), /Colocar piezas/);
+    assert.equal(await page.isVisible('#tour-next'), false);
     assert.equal(await page.textContent('#guided-next'), 'Colocar piezas');
     // Curiosear con los tres riesgos no cambia de paso.
     await page.click('#guided [data-ura="500"]');
     await page.waitForSelector('#guided [data-ura="500"][aria-pressed="true"]');
-    await step(page, 2, 'guided-next');
+    await step(page, 3, 'guided-next');
     await page.click('#guided-next');
-    await step(page, 3, 'basoa');
+    await step(page, 4, 'basoa');
     await page.click('.bar [data-piece="lurzorua"]'); // Vale cualquier pieza.
-    await step(page, 4, null);
+    await step(page, 5, null);
     await page.click('.bar [data-piece="basoa"]');
-    await step(page, 4, null);
+    await step(page, 5, null);
     await tapModel(page);
-    assert.match(await step(page, 5, 'start'), /Hacer llover/);
+    assert.match(await step(page, 6, 'start'), /Hacer llover/);
     await page.click('#start');
     await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
     assert.equal(await page.isVisible('#tour'), false);
     await page.click('#skip');
-    assert.match(await step(page, 6, 'views'), /^Compara/);
+    assert.match(await step(page, 7, 'views'), /^Compara/);
     assert.equal(await flag(page), null);
     await page.click('#views [data-view="without"]');
     await free(page);
@@ -175,29 +191,32 @@ describe('primera partida guiada', { concurrency: 5 }, () => {
     await context.close();
   });
 
-  test('los seis pasos en móvil: la pista de los gestos espera a que acabe la guía', async (t) => {
+  test('los siete pasos en móvil: la guía enseña los gestos y la pista ya no sale', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors } = await visit(PHONE);
-    const gestures = () => page.evaluate(() => document.querySelector('#gestures').classList.contains('show'));
+    const gestures = () => hinted(page);
     await page.click('#play');
     await step(page, 1, 'town-pill');
     await page.click('#town-pill');
     await page.locator('#towns').press('Escape'); // Se queda con el pueblo inicial.
-    await step(page, 2, 'guided-next');
+    assert.match(await step(page, 2, null), /^Mugitu maketa hatz batekin/);
+    await page.tap('#compass');
+    await step(page, 3, 'guided-next');
     await page.click('#guided-next');
-    await step(page, 3, 'basoa');
+    await step(page, 4, 'basoa');
     await page.click('.bar [data-piece="basoa"]');
-    await step(page, 4, null);
+    await step(page, 5, null);
     await tapModel(page);
-    await step(page, 5, 'start');
+    await step(page, 6, 'start');
     await page.click('#start');
     await page.click('#skip');
-    await step(page, 6, 'views');
+    await step(page, 7, 'views');
     assert.equal(await gestures(), false);
     await page.click('#replay'); // Empezar otra partida también la completa.
     await free(page);
     assert.equal(await flag(page), '1');
-    assert.equal(await gestures(), true);
+    assert.equal(await gestures(), false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('ibaiari-keinuak')), '1');
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -248,17 +267,72 @@ describe('primera partida guiada', { concurrency: 5 }, () => {
     await page.keyboard.type('tolosa');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => location.search === '?herria=tolosa');
-    await step(page, 2, 'guided-next');
-    await page.focus('#guided-next');
+    await step(page, 2, null);
+    await page.focus('#tour-next');
     await page.keyboard.press('Enter');
-    await step(page, 3, 'basoa');
+    await step(page, 3, 'guided-next');
+    // El botón «Jarraitu» ya no está: el foco ha pasado al que toca.
+    assert.equal(await focused(), 'guided-next');
+    await page.keyboard.press('Enter');
+    await step(page, 4, 'basoa');
     assert.equal(await focused(), 'basoa');
     await page.keyboard.press('Enter');
-    await step(page, 4, null);
+    await step(page, 5, null);
     // Colocación asistida: la primera zona con sitio.
     await page.focus('#assist button:not([aria-disabled="true"])');
     await page.keyboard.press('Enter');
-    await step(page, 5, 'start');
+    await step(page, 6, 'start');
+    await context.close();
+  });
+
+  test('paso 2: con la rueda, con las flechas o yendo directo a las zonas o a las piezas', async (t) => {
+    if (missing) return t.skip(missing);
+    const ways = [
+      [3, 'guided-next', (page) => page.mouse.move(720, 450).then(() => page.mouse.wheel(0, -300))],
+      [3, 'guided-next', (page) => page.keyboard.press('ArrowLeft', { delay: 200 })],
+      [3, 'guided-next', (page) => page.click('#see-risk')],
+      [4, 'basoa', (page) => page.click('#straight')],
+    ];
+    const { context, page } = await visit();
+    await page.click('#play');
+    for (const [next, halo, go] of ways) {
+      await step(page, 1, 'town-pill');
+      await page.click('#town-pill');
+      await page.locator('#towns').press('Escape');
+      await step(page, 2, null);
+      await go(page);
+      await step(page, next, halo);
+      // Cerrar las zonas de URA no devuelve al paso 2.
+      if (next === 3) {
+        await page.click('#ura-top');
+        await page.waitForSelector('#see-risk', { state: 'visible' });
+        await step(page, 3, 'straight');
+      }
+      await page.click('#info');
+      await page.click('#tour-again');
+    }
+    await context.close();
+  });
+
+  test('en móvil, saltar la guía antes del paso 2 deja la pista de los gestos; en el 2, no', async (t) => {
+    if (missing) return t.skip(missing);
+    for (const at of [1, 2]) {
+      const { context, page } = await visit(PHONE);
+      await page.click('#play');
+      await step(page, 1, 'town-pill');
+      if (at === 2) {
+        await page.click('#town-pill');
+        await page.locator('#towns').press('Escape');
+        await step(page, 2, null);
+      }
+      await page.click('#tour-skip');
+      await free(page);
+      assert.equal(await hinted(page), at === 1);
+      await context.close();
+    }
+    const { context, page } = await visit(PHONE, '?herria=tolosa');
+    assert.equal(await page.isVisible('#tour'), false);
+    await page.waitForFunction(() => document.querySelector('#gestures').classList.contains('show'));
     await context.close();
   });
 

@@ -19,15 +19,18 @@
     },
     "gida": {
       "izena": "Lehen partidaren gida",
+      "jarraitu": "Jarraitu",
       "saltatu": "Saltatu",
       "berriro": "Gida berriro ikusi",
       "urratsak": {
         "u1": "Hasteko, sakatu hemen herria aukeratzeko (bilatu zurea, aukeratu bat edo probatu ausazkoa).",
-        "u2": "Begiratu non gainezkatzen duen ibaiak (% 10, % 1, % 0,2); sakatu \"Piezak jarri\" hasteko.",
-        "u3": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
-        "u4": "Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).",
-        "u5": "Jarri nahi beste pieza eta sakatu \"Euria egin\" emaitza ikusteko.",
-        "u6": "Konparatu zure piezekin eta piezarik gabe. Gero probatu 2050 edo euri jasa!"
+        "u2": "Arrastatu maketa biratzeko eta erabili gurpila zooma egiteko.",
+        "u2ukimena": "Mugitu maketa hatz batekin eta egin zoom edo biratu bi hatzekin (iparrorratzak 90° biratzen du).",
+        "u3": "Begiratu non gainezkatzen duen ibaiak (% 10, % 1, % 0,2); sakatu \"Piezak jarri\" hasteko.",
+        "u4": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
+        "u5": "Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).",
+        "u6": "Jarri nahi beste pieza eta sakatu \"Euria egin\" emaitza ikusteko.",
+        "u7": "Konparatu zure piezekin eta piezarik gabe. Gero probatu 2050 edo euri-jasa!"
       }
     },
     "herria": {
@@ -528,15 +531,18 @@
     },
     "gida": {
       "izena": "Guía de la primera partida",
+      "jarraitu": "Seguir",
       "saltatu": "Saltar",
       "berriro": "Volver a ver la guía",
       "urratsak": {
         "u1": "Para empezar, pulsa aquí para elegir pueblo (busca el tuyo, elige un ejemplo o prueba uno aleatorio).",
-        "u2": "Mira dónde desborda el río (10 %, 1 %, 0,2 %); pulsa \"Colocar piezas\" para empezar.",
-        "u3": "Elige una pieza, por ejemplo el bosque de ribera.",
-        "u4": "Toca junto al río para colocarla (puedes poner hasta 6).",
-        "u5": "Coloca más piezas si quieres y pulsa \"Hacer llover\" para ver el resultado.",
-        "u6": "Compara con y sin tus piezas. Luego prueba 2050 o lluvia torrencial."
+        "u2": "Arrastra la maqueta para girarla y usa la rueda para hacer zoom.",
+        "u2ukimena": "Mueve la maqueta con un dedo y haz zoom o gira con dos dedos (la brújula gira 90°).",
+        "u3": "Mira dónde desborda el río (10 %, 1 %, 0,2 %); pulsa \"Colocar piezas\" para empezar.",
+        "u4": "Elige una pieza, por ejemplo el bosque de ribera.",
+        "u5": "Toca junto al río para colocarla (puedes poner hasta 6).",
+        "u6": "Coloca más piezas si quieres y pulsa \"Hacer llover\" para ver el resultado.",
+        "u7": "Compara con y sin tus piezas. Luego prueba 2050 o lluvia torrencial."
       }
     },
     "herria": {

@@ -1220,6 +1220,28 @@ dialog .credit {
   text-wrap: pretty;
 }
 
+#tour-next {
+  flex: none;
+  min-height: 44px;
+  margin-left: 6px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: rgb(31 78 121 / 0.1);
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+
+#tour-next:hover {
+  background: rgb(31 78 121 / 0.18);
+}
+
+/* Paso 2: manda la maqueta. Los dos caminos siguen a mano, pero sin llamar la atención. */
+#app[data-tour='2'] #see-risk {
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+}
+
 #tour-skip {
   flex: none;
   margin: 0;
@@ -1263,11 +1285,11 @@ dialog .credit {
 }
 
 /*
- * Los pasos 2, 3 y 5 van sobre la barra de abajo, junto al botón que toca. El 1, justo debajo del selector; el 4, bajo
+ * Los pasos 2, 3, 4 y 6 van sobre la barra de abajo, junto al botón que toca. El 1, justo debajo del selector; el 5, bajo
  * la barra de arriba, con el río libre, igual que cualquiera mientras las zonas de la colocación asistida están
- * abiertas sobre la barra; y el 6, al lado de la tarjeta final.
+ * abiertas sobre la barra; y el 7, al lado de la tarjeta final.
  */
-#app:is([data-tour='1'], [data-tour='4'], [data-tour='6']) .tour,
+#app:is([data-tour='1'], [data-tour='5'], [data-tour='7']) .tour,
 #app:has(#assist:focus-within) .tour {
   position: fixed;
 }
@@ -1278,7 +1300,7 @@ dialog .credit {
   max-width: 440px;
 }
 
-#app[data-tour='4'] .tour,
+#app[data-tour='5'] .tour,
 #app:has(#assist:focus-within) .tour {
   top: calc(84px + env(safe-area-inset-top));
   right: 0;
@@ -1287,7 +1309,7 @@ dialog .credit {
   margin-inline: auto;
 }
 
-#app[data-tour='6'] .tour {
+#app[data-tour='7'] .tour {
   bottom: calc(20px + env(safe-area-inset-bottom));
   left: calc(var(--gap) + 416px + env(safe-area-inset-left));
   max-width: calc(100vw - 516px);
@@ -1295,12 +1317,12 @@ dialog .credit {
 
 /* Tableta en vertical: la tarjeta va al centro y la pastilla, arriba. */
 @media (min-width: 640px) and (max-width: 899px) and (min-height: 501px) {
-  #app[data-tour='4'] .tour,
+  #app[data-tour='5'] .tour,
   #app:has(#assist:focus-within) .tour {
     top: calc(184px + env(safe-area-inset-top));
   }
 
-  #app[data-tour='6'] .tour {
+  #app[data-tour='7'] .tour {
     inset: calc(116px + env(safe-area-inset-top)) 0 auto;
     width: fit-content;
     max-width: 440px;
@@ -3735,7 +3757,7 @@ dialog .credit {
   }
 
   /* Arriba ocupa el sitio de la marca, y la brújula baja. */
-  #app:is([data-tour='1'], [data-tour='4'], [data-tour='6']) .tour,
+  #app:is([data-tour='1'], [data-tour='5'], [data-tour='7']) .tour,
   #app:has(#assist:focus-within) .tour {
     inset: calc(66px + env(safe-area-inset-top)) 8px auto;
     width: auto;
@@ -3743,11 +3765,11 @@ dialog .credit {
     margin-inline: auto;
   }
 
-  #app:is([data-tour='1'], [data-tour='6']) .brand {
+  #app:is([data-tour='1'], [data-tour='7']) .brand {
     visibility: hidden;
   }
 
-  #app:is([data-tour='1'], [data-tour='4'], [data-tour='6']) .compass {
+  #app:is([data-tour='1'], [data-tour='5'], [data-tour='7']) .compass {
     top: calc(126px + env(safe-area-inset-top));
   }
 
@@ -3774,7 +3796,7 @@ dialog .credit {
 }
 
 @media (pointer: coarse) and (max-width: 932px) and (orientation: landscape), (max-width: 639px) and (orientation: landscape), (max-height: 500px) and (orientation: landscape) {
-  #app:is([data-tour='1'], [data-tour='4']) .tour,
+  #app:is([data-tour='1'], [data-tour='5']) .tour,
   #app:has(#assist:focus-within) .tour {
     top: calc(66px + env(safe-area-inset-top));
     right: auto;
@@ -3782,15 +3804,20 @@ dialog .credit {
     max-width: 420px;
   }
 
-  #app[data-tour='4'] .tour {
+  /* Más ancha y más baja: tapa menos maqueta. */
+  #app[data-tour='2'] .tour {
+    max-width: 600px;
+  }
+
+  #app[data-tour='5'] .tour {
     max-width: 330px;
   }
 
-  #app[data-tour='2'] .hud-bottom {
+  #app[data-tour='3'] .hud-bottom {
     padding-right: calc(296px + env(safe-area-inset-right));
   }
 
-  #app[data-tour='6'] .tour {
+  #app[data-tour='7'] .tour {
     bottom: calc(10px + env(safe-area-inset-bottom));
     left: calc(340px + env(safe-area-inset-left));
     max-width: calc(100vw - 356px);
