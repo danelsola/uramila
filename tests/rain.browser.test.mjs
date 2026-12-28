@@ -29,8 +29,8 @@ const count = (page) => page.textContent('#counter');
 const isOpen = (page) => page.isVisible('#rain-sheet');
 
 /** Entra en la colocación, sin guía. */
-async function toPieces(options, lang = 'eu') {
-  const visit = await chrome.visit(options, '?herria=tolosa', true, listen);
+async function toPieces(options, lang = 'eu', town = 'tolosa') {
+  const visit = await chrome.visit(options, `?herria=${town}`, true, listen);
   const { page } = visit;
   await page.waitForFunction(() => !document.querySelector('#start').disabled);
   await page.evaluate((lang) => document.querySelector(`[data-lang="${lang}"]`).click(), lang);
@@ -72,6 +72,7 @@ const layout = (page) =>
       inside: left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight,
       off: [Math.abs((left + right - innerWidth) / 2), Math.abs((top + bottom - innerHeight) / 2)],
       scrolls: sheet.scrollHeight > sheet.clientHeight || sheet.scrollWidth > sheet.clientWidth,
+      note: contrast(getComputedStyle(document.querySelector('#rain-note')).color, paper),
       buttons,
     };
   });
@@ -97,6 +98,20 @@ describe('la cápsula de la lluvia', { concurrency: 3 }, () => {
         assert.equal(cut, false, `${name} no cabe`);
         assert.ok(text >= 4.5 && (edge === null || edge >= 3), `${name}: contraste ${text} y ${edge}`);
       }
+      // Hoy no hay aviso ni hueco; con 2050 y 2100 sale, y la cápsula sigue entera. Tolosa no tiene mar.
+      const note = page.locator('#rain-note');
+      assert.equal(await note.textContent(), '');
+      assert.equal((await note.boundingBox())?.height ?? 0, 0);
+      for (const epoch of ['e2050', 'e2100']) {
+        await page.tap(`#rain-sheet [data-epoch="${epoch}"]`);
+        assert.equal(await note.textContent(), lang === 'eu' ? 'Agertoki sinplifikatua: euri biziagoa' : 'Escenario simplificado: lluvia más intensa');
+        assert.ok(await note.isVisible());
+        const grown = await layout(page);
+        assert.deepEqual({ inside: grown.inside, scrolls: grown.scrolls }, { inside: true, scrolls: false });
+        assert.ok(grown.note >= 4.5, `aviso: contraste ${grown.note}`);
+      }
+      await page.tap('#rain-sheet [data-epoch="gaur"]');
+      assert.equal(await note.textContent(), '');
       assert.deepEqual(errors, []);
       await context.close();
     });
@@ -150,6 +165,20 @@ describe('la cápsula de la lluvia', { concurrency: 3 }, () => {
     assert.deepEqual(after, [false, 'rain']);
     await page.waitForFunction(() => window.starts.length === 1);
     assert.deepEqual(await starts(page), [{ epoch: 'e2050', rain: 'euriJasa', pieces: 1 }]);
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  test('en la costa, el aviso de 2050 y 2100 dice también cuánto sube el mar', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await toPieces(NARROW, 'es', 'ondarroa');
+    await page.tap('#start');
+    for (const [epoch, sea] of [['e2050', 26], ['e2100', 75]]) {
+      await page.tap(`#rain-sheet [data-epoch="${epoch}"]`);
+      assert.equal(await page.textContent('#rain-note'), `Escenario simplificado: lluvia más intensa y mar +${sea} cm`);
+      const { inside, scrolls } = await layout(page);
+      assert.deepEqual({ inside, scrolls }, { inside: true, scrolls: false });
+    }
     assert.deepEqual(errors, []);
     await context.close();
   });

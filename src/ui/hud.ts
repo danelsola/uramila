@@ -323,7 +323,10 @@ export function createHud(tour: Tour): Hud {
   const renderScenario = (): void => {
     const { epoch } = scenario;
     byId('climate').hidden = epoch === 'gaur';
-    byId('climate-change').textContent = epoch === 'gaur' ? '' : t(`jokoa.klima.${coastal ? 'kostaldea' : 'barnealdea'}.${epoch}`);
+    const change = epoch === 'gaur' ? '' : t(`jokoa.klima.${coastal ? 'kostaldea' : 'barnealdea'}.${epoch}`);
+    byId('climate-change').textContent = change;
+    // En el móvil, lo mismo en una línea dentro de la cápsula de la lluvia.
+    byId('rain-note').textContent = change && fill('jokoa.klima.laburra', { n: change[0].toLowerCase() + change.slice(1) });
     for (const [key, dot] of dots) {
       dot.className = [won.has(key) ? 'won' : '', key === cellKey(scenario) ? 'here' : ''].join(' ').trim();
     }

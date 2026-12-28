@@ -1094,6 +1094,19 @@ dialog .credit {
   font-weight: 700;
 }
 
+/* Qué cambia en 2050 y 2100. Con «Gaur» está vacía y no deja hueco. */
+.rain-note {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.rain-note:empty {
+  position: absolute;
+}
+
 .rain-sheet .main-button {
   margin-top: 4px;
   min-height: 56px;

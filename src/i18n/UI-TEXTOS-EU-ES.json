@@ -428,6 +428,7 @@
           "e2050": "Euri biziagoa",
           "e2100": "Euri biziagoa"
         },
+        "laburra": "Agertoki sinplifikatua: {n}",
         "oharra": "Agertoki dibulgatibo sinplifikatua, klima-proiekzioetan inspiratua; ez da iragarpen zehatza."
       },
       "lagundua": {
@@ -981,6 +982,7 @@
           "e2050": "Lluvia más intensa",
           "e2100": "Lluvia más intensa"
         },
+        "laburra": "Escenario simplificado: {n}",
         "oharra": "Escenario divulgativo simplificado, inspirado en proyecciones climáticas; no es una predicción exacta."
       },
       "lagundua": {
