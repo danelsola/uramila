@@ -16,8 +16,10 @@ import {
   WebGLRenderer,
   type Object3D,
 } from 'three';
-import { BASE_Y, COLORS, MODEL_SIZE, QUALITY, isDesktopView, isLowView, reducedMotion } from '../config/app';
+import { BASE_Y, MODEL_SIZE, QUALITY, isDesktopView, isLowView, reducedMotion } from '../config/app';
+import type { Rain } from '../sim/config';
 import { HOME_AZIMUTH } from '../town/scale';
+import { CLEAR_SKY, FLASH_GAP, FLASH_POWER, FLASH_SECONDS, flashAt, MOODS, SKY_SECONDS, type Mood } from './weather';
 
 /** La vista sube unos píxeles para dejar sitio al botón inferior. */
 export const VIEW_SHIFT_PX = 28;
@@ -78,6 +80,10 @@ export interface Stage {
    * vertical y hacia un lado en el móvil apaisado.
    */
   setCover: (card: Cover | null) => void;
+  /** Cielo y luz de la lluvia que cae; con null, poco a poco, los claros de siempre. */
+  setWeather: (rain: Rain | null) => void;
+  /** Un relámpago suave en la luz ambiental. Con movimiento reducido no hay. */
+  flash: () => void;
   update: (dt: number) => boolean;
   /** Recibe la duración de cada fotograma en movimiento y baja la resolución si no va fluido. */
   reportFrame: (ms: number) => void;
@@ -95,12 +101,13 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   renderer.shadowMap.autoUpdate = false;
 
   const scene = new Scene();
-  scene.background = new Color(COLORS.studio);
+  const studio = new Color(CLEAR_SKY.studio);
+  scene.background = studio;
 
-  const sky = new HemisphereLight('#FBF9F5', '#CBBEAA', 1.9);
+  const sky = new HemisphereLight(CLEAR_SKY.sky, CLEAR_SKY.ground, CLEAR_SKY.skyPower);
 
   // Sol rasante desde el oeste-suroeste, a 28° de altura: esculpe los pliegues del valle.
-  const sun = new DirectionalLight('#FFF0DC', 2.4);
+  const sun = new DirectionalLight(CLEAR_SKY.sun, CLEAR_SKY.sunPower);
   sun.position.set(-12.2, 7.0, 5.05);
   sun.castShadow = true;
   sun.shadow.mapSize.set(QUALITY.shadowMap, QUALITY.shadowMap);
@@ -114,7 +121,7 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   area.far = 28;
 
   // Relleno suave desde el lado de la cámara, para que el corte de madera no quede negro.
-  const fill = new DirectionalLight('#DCE9F2', 1.2);
+  const fill = new DirectionalLight('#DCE9F2', CLEAR_SKY.fillPower);
   fill.position.set(6, 5, -9);
 
   const shadow = contactShadow();
@@ -123,6 +130,39 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
   const UP = new Vector3(0, 1, 0);
 
   const camera = new PerspectiveCamera(30, 1, 0.5, 160);
+
+  /** El cielo de ahora, de dónde viene y a dónde va; `turned` va de 0 a 1. */
+  const tones = (mood: Mood) => ({
+    colors: [mood.studio, mood.sky, mood.ground, mood.sun].map((color) => new Color(color)),
+    powers: [mood.skyPower, mood.sunPower, mood.fillPower],
+  });
+  const now = tones(CLEAR_SKY);
+  let from = tones(CLEAR_SKY);
+  let to = tones(CLEAR_SKY);
+  let turned = 1;
+  let weather: Rain | null = null;
+  /** Segundos desde el último relámpago. */
+  let sinceFlash = Infinity;
+  const WHITE = new Color('#FFFFFF');
+  const stepWeather = (dt: number): boolean => {
+    const flashing = sinceFlash < FLASH_SECONDS;
+    sinceFlash += dt;
+    if (turned === 1 && !flashing) return false;
+    turned = Math.min(1, turned + dt / SKY_SECONDS);
+    const t = MathUtils.smoothstep(turned, 0, 1);
+    now.colors.forEach((color, k) => color.lerpColors(from.colors[k], to.colors[k], t));
+    now.powers.forEach((_, k) => (now.powers[k] = MathUtils.lerp(from.powers[k], to.powers[k], t)));
+    const flash = flashAt(sinceFlash);
+    const [background, above, below, light] = now.colors;
+    studio.lerpColors(background, WHITE, flash * FLASH_POWER.studio);
+    sky.color.copy(above);
+    sky.groundColor.copy(below);
+    sun.color.copy(light);
+    sky.intensity = now.powers[0] * (1 + flash * FLASH_POWER.sky);
+    sun.intensity = now.powers[1];
+    fill.intensity = now.powers[2];
+    return true;
+  };
 
   let maxRatio: number = QUALITY.maxPixelRatio;
   let cover: Cover | null = null;
@@ -200,10 +240,21 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     setCover: (card) => {
       cover = card;
     },
+    setWeather: (rain) => {
+      if (rain === weather) return;
+      weather = rain;
+      from = { colors: now.colors.map((color) => color.clone()), powers: [...now.powers] };
+      to = tones(rain ? MOODS[rain] : CLEAR_SKY);
+      turned = 0;
+    },
+    flash: () => {
+      if (!reducedMotion.matches && sinceFlash >= FLASH_GAP) sinceFlash = 0;
+    },
     update: (dt) => {
+      const changing = stepWeather(dt);
       const up = liftGoal() - lift;
       const aside = slideGoal() - slide;
-      if (up === 0 && aside === 0) return false;
+      if (up === 0 && aside === 0) return changing;
       const step = (gap: number): number =>
         reducedMotion.matches || Math.abs(gap) < 0.5 ? gap : gap * Math.min(1, dt * 7);
       lift += step(up);

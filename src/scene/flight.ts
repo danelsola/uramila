@@ -1,3 +1,4 @@
+import { CatmullRomCurve3, Vector3 } from 'three';
 import type { Inlet } from '../sim/hydrology.ts';
 
 /** Vuelo de bienvenida sobre un pueblo recién cargado: por dónde va la cámara. Sin dependencias del navegador. */
@@ -5,24 +6,48 @@ import type { Inlet } from '../sim/hydrology.ts';
 const RAD = Math.PI / 180;
 /** Lado de la maqueta: el mismo `MODEL_SIZE` de `src/config/app.ts`, que solo se puede leer en el navegador. */
 const SIDE = 10;
+/** Altura del centro de giro de la cámara: el plano del suelo en el que se apoyan las poses. */
+const FLOOR = -0.1;
 
-/** Duración en segundos: algo más cuanto más gira. */
-const SECONDS = { least: 2.6, most: 2.9 };
-/** Giro alrededor de la maqueta, en radianes. Con más de `most`, en tres segundos marea. */
-const SWEEP = { least: 35 * RAD, most: 80 * RAD, noRiver: 55 * RAD };
-/** Al empezar, la cámara está algo más cerca y más alta que en el encuadre final. */
+/** Duración en segundos: algo más cuanto más río hay. */
+const SECONDS = { least: 3.5, most: 4 };
+/** Largo de río, en unidades de escena, a partir del que el vuelo dura lo máximo. */
+const LONG = 11;
+/** Parte del vuelo en la que se sigue el río; después la cámara se eleva y se abre hasta el encuadre. */
+export const RISE = 0.72;
+/** Hasta aquí se sigue avanzando sobre el río, ya frenando: el despegue no arranca en parado. */
+const GLIDE_END = 0.9;
+/** Donde el encuadre mira valle arriba hay que dar la vuelta: cuanto mayor es, antes empieza, y así no marea. */
+const EARLIER = 0.4;
+/**
+ * La cámara mira al río así de inclinada y a esta distancia. En vertical, más lejos, porque la pantalla es estrecha, y más
+ * inclinada, porque es alta: si no, media pantalla quedaría más allá de la maqueta.
+ */
+const LOOK = { wide: { down: 37 * RAD, near: 4.6 }, tall: { down: 50 * RAD, near: 7.8 } };
+/** Aire sobre el terreno que hay debajo y a los lados, y sobre las laderas que se cruzan en la mirada. */
+export const CLEARANCE = 0.9;
+const BESIDE = 0.8;
+const SIGHT = 0.1;
+/** Lo que la cámara puede empezar por detrás de la cabecera, sin salirse de la maqueta. */
+const BEHIND = 2;
+const INSIDE = 4.9;
+/** Hasta dónde llega la mirada desde el centro: algo más que el borde, porque el plano del suelo queda bajo el terreno. */
+const GAZE = 5.8;
+/** Media ventana con la que se suavizan los meandros, en unidades de escena. Se usa la primera que no marea. */
+const WINDOWS = [0.8, 1.2, 1.7, 2.3, 3, 4, 5];
+/** Giro máximo mientras se sigue el río, en radianes por segundo. */
+const CALM = 50 * RAD;
+/** Fotogramas en los que se prepara el vuelo, y a cada lado cuántos reparten el giro, por cada ventana de arriba. */
+const FRAMES = 240;
+const SPREAD = 9;
+
+/** Sin río claro, barrido suave alrededor de la maqueta: giro, acercamiento y altura de más al empezar. */
+const SWEEP = 55 * RAD;
 const CLOSER = 0.74;
 const HIGHER = 8 * RAD;
-/** Aire mínimo sobre la cota más alta y distancia mínima al centro de giro, para que el mapa no se vea pixelado. */
-const CLEARANCE = 4;
+/** En el barrido, aire mínimo sobre la cota más alta y distancia mínima, para que el mapa no se vea pixelado. */
+const ABOVE = 4;
 const NEAREST = 12;
-/** Cuánto se aparta la mirada del centro de la maqueta para seguir el río, y qué tramo recorre. */
-const REACH = 0.62;
-const STRETCH = { from: 0.12, to: 0.85 };
-/** Media ventana con la que se suavizan los meandros, en fracción del recorrido. */
-const SMOOTH = 0.12;
-/** Parte del vuelo en la que se deja el punto de partida, cuando no se empieza de cero. */
-const JOIN = 0.5;
 
 /** Un río más corto que esto, en fracción del lado, no marca la dirección del valle. */
 const SHORTEST = 0.15;
@@ -92,6 +117,18 @@ export function mainCourse(
   return a < b ? course : course.reverse();
 }
 
+/** Los puntos del río no llegan al corte de la maqueta: se alarga hasta por donde entra y sale, si está cerca. */
+const TO_EDGE = 0.18;
+export function toEdges(course: readonly Spot[], inlets: readonly Inlet[]): Spot[] {
+  const closest = (end: Spot, doors: readonly Spot[]): Spot[] => {
+    const gap = ([x, y]: Spot): number => Math.hypot(x - end[0], y - end[1]);
+    return doors.filter((door) => gap(door) < TO_EDGE).sort((a, b) => gap(a) - gap(b)).slice(0, 1);
+  };
+  const entries = inlets.map(([x, y]): Spot => [x, y]);
+  const exits = inlets.flatMap(([, , , x, y]): Spot[] => (x === null || y === null ? [] : [[x, y]]));
+  return [...closest(course[0], entries), ...course, ...closest(course[course.length - 1], exits)];
+}
+
 /** Dónde está la cámara: giro y altura en radianes alrededor de un punto del suelo de la maqueta. */
 export interface Pose {
   /** Como `theta` en `Spherical` de three. */
@@ -105,83 +142,243 @@ export interface Pose {
 
 export interface Flight {
   seconds: number;
-  /** Punto del vuelo, con `t` de 0 a 1. `home` es la distancia del encuadre final, que cambia con la ventana. */
-  at: (t: number, home: number) => Pose;
+  /** Punto del vuelo, con `t` de 0 a 1. */
+  at: (t: number) => Pose;
 }
 
 export interface Route {
+  /** Río principal, de la cabecera a la salida; null si no está claro. */
   course: readonly Spot[] | null;
   /** Cota más alta del relieve, en unidades de escena. */
   top: number;
+  /** Cota del terreno o del mar en un punto de la escena. */
+  heightAt: (x: number, z: number) => number;
+}
+
+/** Encuadre en el que se aterriza, con su distancia y la proporción de la pantalla. */
+export interface Landing {
+  turn: number;
+  tilt: number;
+  radius: number;
+  aspect: number;
 }
 
 export const easeInOutCubic = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+const clamp = (v: number, low = 0, high = 1): number => Math.min(high, Math.max(low, v));
 const smooth = (t: number): number => t * t * (3 - 2 * t);
+const step = (from: number, to: number, t: number): number => smooth(clamp((t - from) / (to - from)));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Ángulo equivalente entre -π y π: el giro más corto. */
 const wrap = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-/** Punto a `s` del recorrido (de 0 a 1), en unidades de escena desde el centro. */
-function along(course: readonly Spot[]): (s: number) => { x: number; z: number } {
-  const reached = [0];
-  for (let k = 1; k < course.length; k++) {
-    reached.push(reached[k - 1] + Math.hypot(course[k][0] - course[k - 1][0], course[k][1] - course[k - 1][1]));
+/** Dónde queda la cámara de una pose. */
+export function eyeOf({ turn, tilt, radius, x, z }: Pose): { x: number; y: number; z: number } {
+  const flat = radius * Math.cos(tilt);
+  return { x: x + flat * Math.sin(turn), y: FLOOR + radius * Math.sin(tilt), z: z + flat * Math.cos(turn) };
+}
+
+const onModel = (x: number, z: number): boolean => Math.max(Math.abs(x), Math.abs(z)) <= SIDE / 2;
+
+/** Lo más alto del terreno justo debajo y a los lados: por ahí no puede pasar la cámara. */
+function terrainNear({ heightAt }: Route, x: number, z: number): number {
+  let high = 0;
+  for (const reach of [0, BESIDE / 2, BESIDE]) {
+    for (let k = 0; k < (reach > 0 ? 8 : 1); k++) {
+      const [px, pz] = [x + reach * Math.cos((k * Math.PI) / 4), z + reach * Math.sin((k * Math.PI) / 4)];
+      if (onModel(px, pz)) high = Math.max(high, heightAt(px, pz));
+    }
   }
-  const total = reached[reached.length - 1];
-  return (s) => {
-    const want = Math.min(1, Math.max(0, s)) * total;
-    const k = Math.max(1, reached.findIndex((length) => length >= want));
-    const part = (want - reached[k - 1]) / Math.max(1e-9, reached[k] - reached[k - 1]);
-    return {
-      x: (mix(course[k - 1][0], course[k][0], part) - 0.5) * SIDE,
-      z: (mix(course[k - 1][1], course[k][1], part) - 0.5) * SIDE,
-    };
+  return high;
+}
+
+/** Altura mínima de la cámara en una pose: ni roza el terreno ni una ladera tapa lo que mira. */
+function lowestEye(route: Route, pose: Pose): number {
+  const eye = eyeOf(pose);
+  let height = terrainNear(route, eye.x, eye.z) + CLEARANCE;
+  for (let f = 0.1; f < 0.65; f += 0.05) {
+    const [x, z] = [mix(eye.x, pose.x, f), mix(eye.z, pose.z, f)];
+    if (onModel(x, z)) height = Math.max(height, (route.heightAt(x, z) + SIGHT - FLOOR * f) / (1 - f));
+  }
+  return height;
+}
+
+/** Curva suave del río, en unidades de escena. Más allá de sus extremos sigue recta. */
+interface River {
+  length: number;
+  at: (distance: number) => { x: number; z: number };
+}
+
+const PARTS = 96;
+function smoothRiver(course: readonly Spot[], window: number): River {
+  const spots = course.map(([x, y]) => new Vector3((x - 0.5) * SIDE, 0, (y - 0.5) * SIDE));
+  const drawn = new CatmullRomCurve3(spots, false, 'centripetal');
+  const even = drawn.getSpacedPoints(PARTS);
+  const gap = drawn.getLength() / PARTS;
+  // Cerca de los extremos la ventana se estrecha: la cabecera y la desembocadura no se mueven.
+  const calm = even.map((_, k) => {
+    const reach = Math.min(k, PARTS - k, Math.round(window / gap));
+    const mean = new Vector3();
+    for (let j = k - reach; j <= k + reach; j++) mean.add(even[j]);
+    return mean.divideScalar(2 * reach + 1);
+  });
+  const curve = new CatmullRomCurve3(calm, false, 'centripetal');
+  const length = curve.getLength();
+  // El rumbo de los extremos, el de un tramo: el de un solo punto depende de cómo se dibujó el cauce.
+  const run = Math.min(PARTS, Math.ceil(0.8 / gap));
+  const before = { spot: calm[0], way: calm[run].clone().sub(calm[0]).normalize() };
+  const after = { spot: calm[PARTS], way: calm[PARTS].clone().sub(calm[PARTS - run]).normalize() };
+  return {
+    length,
+    at: (distance) => {
+      if (distance >= 0 && distance <= length) return curve.getPointAt(distance / length);
+      const { spot, way } = distance < 0 ? before : after;
+      return spot.clone().addScaledVector(way, distance < 0 ? distance : distance - length);
+    },
   };
 }
 
-/**
- * Vuelo hasta el encuadre `end`. La cámara empieza del lado de la cabecera, mirando al tramo alto, y la mirada baja con
- * el río mientras gira hasta el encuadre. Si este mira valle arriba, el giro completo marearía: empieza de costado, a
- * `SWEEP.most`. Sin río claro, solo gira. Con `from` no hay corte: sale de ahí, sin más giro que el que falte.
- */
-export function planFlight({ course, top }: Route, end: { turn: number; tilt: number }, from: Pose | null = null): Flight {
-  const river = course && along(course);
-  const window = [-1, -0.5, 0, 0.5, 1];
-  const gaze = (s: number): { x: number; z: number } => {
-    if (!river) return { x: 0, z: 0 };
-    const spots = window.map((k) => river(s + k * SMOOTH));
-    const mean = (axis: 'x' | 'z'): number => (REACH * spots.reduce((sum, spot) => sum + spot[axis], 0)) / spots.length;
-    return { x: mean('x'), z: mean('z') };
+/** Avance sobre el río, de 0 a 1: ritmo constante y un frenado largo al final. */
+const CRUISE = 0.55;
+function advance(t: number): number {
+  const u = clamp(t / GLIDE_END);
+  const gone = u < CRUISE ? u : u - (u - CRUISE) ** 2 / (2 * (1 - CRUISE));
+  return gone / ((1 + CRUISE) / 2);
+}
+
+/** Lo que hay que subir en cada fotograma, sin escalones: el máximo de alrededor y, encima, su media. */
+function envelope(needs: readonly number[], reach: number): number[] {
+  const around = (list: readonly number[], k: number): number[] => list.slice(Math.max(0, k - reach), k + reach + 1);
+  const high = needs.map((_, k) => Math.max(...around(needs, k)));
+  return high.map((_, k) => {
+    const near = around(high, k);
+    return near.reduce((sum, v) => sum + v, 0) / near.length;
+  });
+}
+
+/** Media de cada valor con los de alrededor, como si la lista siguiera igual más allá de sus extremos. */
+const averaged = (list: readonly number[], reach: number): number[] =>
+  list.map((_, k) => {
+    let sum = 0;
+    for (let j = k - reach; j <= k + reach; j++) sum += list[clamp(j, 0, list.length - 1)];
+    return sum / (2 * reach + 1);
+  });
+
+/** Entre dos fotogramas preparados, en línea recta. */
+function between(frames: readonly Pose[]): (t: number) => Pose {
+  return (t) => {
+    const at = clamp(t) * (frames.length - 1);
+    const k = Math.min(frames.length - 2, Math.floor(at));
+    const part = (key: keyof Pose): number => mix(frames[k][key], frames[k + 1][key], at - k);
+    return { turn: part('turn'), tilt: part('tilt'), radius: part('radius'), x: part('x'), z: part('z') };
   };
+}
 
-  let sweep = SWEEP.noRiver;
-  if (from) {
-    sweep = wrap(from.turn - end.turn);
-  } else if (river) {
-    const [head, mouth] = [river(0), river(1)];
-    const upstream = wrap(Math.atan2(head.x - mouth.x, head.z - mouth.z) - end.turn);
-    sweep = Math.sign(upstream || 1) * Math.min(SWEEP.most, Math.max(SWEEP.least, Math.abs(upstream)));
+const TIMES = Array.from({ length: FRAMES + 1 }, (_, k) => k / FRAMES);
+
+/** Poses sobre el río, sin despegar todavía. El giro es seguido, nunca salta de -π a π, y se reparte entre `spread` fotogramas. */
+function cruiseOver(river: River, { heightAt }: Route, ahead: number, above: number, spread: number): Pose[] {
+  let behind = 0;
+  const startsInside = (): boolean => {
+    const { x, z } = river.at(-behind - 0.1);
+    return Math.max(Math.abs(x), Math.abs(z)) <= INSIDE;
+  };
+  while (behind < BEHIND && startsInside()) behind += 0.1;
+  // Con un río corto, la cámara llega más cerca de la salida y mira más hacia abajo, pero nunca más allá.
+  const stop = Math.max(river.length - 0.8 * ahead, Math.min(0.45 * river.length, river.length - 0.6 * ahead));
+  const first = Math.min(ahead - behind, 0.7 * river.length);
+  /** Cota del agua sin los escalones del relieve: la media de un tramo del propio cauce. */
+  const level = (distance: number): number => {
+    let sum = 0;
+    for (let k = -4; k <= 4; k++) {
+      const { x, z } = river.at(clamp(distance + k * 0.3, 0, river.length));
+      sum += heightAt(x, z);
+    }
+    return sum / 9;
+  };
+  const reached = TIMES.map((t) => ({ here: mix(-behind, stop, advance(t)), there: mix(first, 0.95 * river.length, advance(t)) }));
+  const turns: number[] = [];
+  for (const { here, there } of reached) {
+    const [eye, gaze] = [river.at(here), river.at(there)];
+    const heading = Math.atan2(eye.x - gaze.x, eye.z - gaze.z);
+    const before = turns.at(-1) ?? heading;
+    turns.push(before + wrap(heading - before));
   }
-  const share = Math.min(1, Math.abs(sweep) / SWEEP.most);
+  return averaged(averaged(turns, spread), spread).map((turn, k) => {
+    const { here, there } = reached[k];
+    const eye = river.at(here);
+    const height = level(here) + above;
+    const tilt = Math.atan2(height - level(there), Math.max(0.5 * ahead, there - here));
+    // La mirada sigue recta hasta el plano del suelo, donde se apoya la pose; en un recodo, sin salirse de la maqueta.
+    const drop = height - FLOOR;
+    const reach = drop / Math.tan(tilt);
+    const x = clamp(eye.x - reach * Math.sin(turn), -GAZE, GAZE);
+    const z = clamp(eye.z - reach * Math.cos(turn), -GAZE, GAZE);
+    const [dx, dz] = [eye.x - x, eye.z - z];
+    const flat = Math.hypot(dx, dz);
+    return { turn: turn + wrap(Math.atan2(dx, dz) - turn), tilt: Math.atan2(drop, flat), radius: Math.hypot(drop, flat), x, z };
+  });
+}
 
+/**
+ * Vuelo río abajo: la cámara va sobre el cauce, de la cabecera a la salida, mirando a un tramo de más adelante. Al final
+ * se eleva y se abre hasta el encuadre `end`. Si hay que dar la vuelta, gira alrededor de lo que mira, sin perderlo.
+ */
+function followRiver(course: readonly Spot[], route: Route, end: Landing): Flight {
+  const wide = clamp((end.aspect - 0.5) / 0.7);
+  const down = mix(LOOK.tall.down, LOOK.wide.down, wide);
+  const near = Math.min(mix(LOOK.tall.near, LOOK.wide.near, wide), end.radius);
+  let seconds = 0;
+  let poses: Pose[] = [];
+  for (const [k, window] of WINDOWS.entries()) {
+    const river = smoothRiver(course, window);
+    seconds = mix(SECONDS.least, SECONDS.most, clamp(river.length / LONG));
+    poses = cruiseOver(river, route, near * Math.cos(down), near * Math.sin(down), (k + 1) * SPREAD);
+    const calm = (CALM * seconds) / FRAMES;
+    if (poses.every(({ turn }, k) => k === 0 || Math.abs(turn - poses[k - 1].turn) <= calm)) break;
+  }
+
+  const last = poses[FRAMES].turn;
+  const home = last + wrap(end.turn - last);
+  const turning = RISE - (EARLIER * Math.abs(home - last)) / Math.PI;
+  const opened = poses.map((pose, k): Pose => {
+    const w = step(RISE, 1, TIMES[k]);
+    return {
+      turn: mix(pose.turn, home, step(turning, 1, TIMES[k])),
+      tilt: mix(pose.tilt, end.tilt, w),
+      // Cada instante se aleja en la misma proporción: así no parece que acelere.
+      radius: pose.radius * (end.radius / pose.radius) ** w,
+      x: mix(pose.x, 0, w),
+      z: mix(pose.z, 0, w),
+    };
+  });
+
+  const needs = opened.map((pose) => Math.max(0, lowestEye(route, pose) - eyeOf(pose).y));
+  const frames = envelope(needs, Math.round(FRAMES * 0.07)).map((lift, k): Pose => {
+    const pose = opened[k];
+    const flat = pose.radius * Math.cos(pose.tilt);
+    const height = pose.radius * Math.sin(pose.tilt) + lift * (1 - step(0.88, 1, TIMES[k]));
+    return { ...pose, tilt: Math.atan2(height, flat), radius: Math.hypot(height, flat) };
+  });
+  return { seconds, at: between(frames) };
+}
+
+/** Sin río claro: barrido suave alrededor del valle, desde algo más cerca y más alto. */
+function sweepOver({ top }: Route, end: Landing): Flight {
+  const near = Math.min(end.radius, Math.max(CLOSER * end.radius, NEAREST, (top + ABOVE) / Math.sin(end.tilt)));
   return {
-    seconds: mix(SECONDS.least, SECONDS.most, share),
-    at: (t, home) => {
-      const e = easeInOutCubic(t);
-      const tilt = end.tilt + HIGHER * (1 - e);
-      const near = Math.min(home, Math.max(CLOSER * home, NEAREST, (top + CLEARANCE) / Math.sin(end.tilt)));
-      const { x, z } = gaze(mix(STRETCH.from, STRETCH.to, e));
-      const away = 1 - smooth(e);
-      const pose = { turn: end.turn + sweep * (1 - e), tilt, radius: mix(near, home, e), x: x * away, z: z * away };
-      if (!from || t >= JOIN) return pose;
-      const w = smooth(t / JOIN);
+    seconds: SECONDS.least,
+    at: (t) => {
+      const e = easeInOutCubic(clamp(t));
       return {
-        turn: pose.turn,
-        tilt: mix(from.tilt, pose.tilt, w),
-        radius: mix(from.radius, pose.radius, w),
-        x: mix(from.x, pose.x, w),
-        z: mix(from.z, pose.z, w),
+        turn: end.turn + SWEEP * (1 - e),
+        tilt: end.tilt + HIGHER * (1 - e),
+        radius: mix(near, end.radius, e),
+        x: 0,
+        z: 0,
       };
     },
   };
 }
+
+export const planFlight = (route: Route, end: Landing): Flight =>
+  route.course ? followRiver(route.course, route, end) : sweepOver(route, end);

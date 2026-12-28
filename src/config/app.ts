@@ -25,7 +25,6 @@ export const BED_LIGHT = { color: '#8CF0FF', opacity: 0.9 } as const;
 export const SIMULATED_WATER_UNDER_MAP = 0.22;
 
 export const COLORS = {
-  studio: '#F4EDE0',
   woodTop: '#8B5A2B',
   woodBottom: '#7A4E27',
   seaShore: '#5FC3C0',

@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { BASE_Y, MODEL_SIZE, compactView, isDesktopView, isLowView, reducedMotion, touchScreen } from '../config/app';
 import { HOME_AZIMUTH } from '../town/scale';
 import { keyIsTaken } from '../ui/keys';
-import { planFlight, type Flight, type Route } from './flight';
+import { planFlight, type Flight, type Landing, type Route } from './flight';
+import { aimAt, clearTilt } from './story';
 import { LOW_SHIFT_PX, VIEW_SHIFT_PX } from './stage';
 
 const TARGET = new Vector3(0, -0.1, 0);
@@ -28,7 +29,11 @@ const STORM_CLOSER = 0.9;
 /** Duración del reencuadre al cambiar de localidad. */
 const REFRAME_SECONDS = 0.25;
 /** Lo que tarda en llegar al encuadre si se interrumpe el vuelo de bienvenida sin mover la maqueta. */
-const LAND_SECONDS = 0.45;
+const LAND_SECONDS = 0.6;
+/** Al acabar la lluvia, del último plano de la cámara narrativa al general. */
+const OPEN_SECONDS = 1.7;
+/** Altura de la cámara narrativa sobre el horizonte, si ninguna ladera tapa lo que se mira. */
+const STORY_TILT = MathUtils.degToRad(40);
 /** Duración del giro hacia el norte. */
 const NORTH_SECONDS = 0.7;
 /** Cuarto de vuelta con la brújula, en pantallas táctiles. */
@@ -54,6 +59,8 @@ const RETURN_SECONDS = 1.1;
 /** Pausa tras la que se da por terminado un movimiento: así no se corta un gesto a medias. */
 const MOVED_MS = 500;
 const PAN_LIMIT = MODEL_SIZE * 0.42;
+/** Lo más cerca que deja acercarse el zoom. */
+const NEAREST = 6.5;
 
 /** Hacia dónde queda la cámara. El giro va en grados, desde el norte hacia el este. */
 const directionFrom = (azimuth: number, tilt = VIEW_TILT): Vector3 => {
@@ -79,6 +86,17 @@ interface Glide {
   goal: Vector3;
   seconds: number;
   time: number;
+  /** Es de la cámara narrativa: también lo cortan las teclas. */
+  yields?: boolean;
+}
+
+/** Plano de la cámara narrativa: un punto del suelo, en unidades de escena, y cuánto terreno abarca alrededor. */
+export interface Shot {
+  x: number;
+  z: number;
+  span: number;
+  /** Giro respecto al que tenía la cámara al empezar, en radianes. */
+  sway: number;
 }
 
 export interface CameraRig {
@@ -92,11 +110,20 @@ export interface CameraRig {
   /** Lleva la cámara al punto de vista de una localidad, con un movimiento breve si se pide. */
   frameTown: (view: View, glide: boolean) => void;
   /**
-   * Vuelo de bienvenida sobre la localidad recién encuadrada, hasta su encuadre. Cualquier gesto lo corta. Con `cut`
-   * empieza de cero, a la vez que cambia la maqueta; si no, sale de donde está la cámara. Con movimiento reducido no hay.
+   * Vuelo de bienvenida río abajo sobre la localidad recién encuadrada, hasta su encuadre. Empieza de cero, sobre la
+   * cabecera. Cualquier gesto lo corta. Con movimiento reducido no hay.
    */
-  flyOver: (route: Route, cut: boolean) => void;
+  flyOver: (route: Route) => void;
   isFlying: () => boolean;
+  /**
+   * Cámara narrativa: deja que el juego lleve la cámara mientras llueve. Devuelve false si no puede ser, como con
+   * movimiento reducido. `taken` avisa cuando el jugador la mueve: la cámara se queda donde está y manda él.
+   */
+  startStory: (heightAt: Route['heightAt'], taken: () => void) => boolean;
+  /** Va despacio hasta un plano. Sin cámara narrativa en marcha no hace nada. */
+  showShot: (shot: Shot, seconds: number) => void;
+  /** Acaba la cámara narrativa: abre hasta el plano general, sin girar, o se queda donde está. */
+  endStory: (open: boolean) => void;
   /** Giro de la cámara, en radianes: 0 mira al norte y crece hacia el este. Es lo que gira el norte en pantalla. */
   bearing: () => number;
   /** Gira la cámara hasta dejar el norte arriba, sin cambiar ni la altura ni la distancia. */
@@ -160,13 +187,25 @@ export function createCameraRig(
   let glide: Glide | null = null;
 
   /** Vuelo de bienvenida en curso; `time` va de 0 a 1. */
-  let flight: { path: Flight; time: number } | null = null;
+  let flight: { path: Flight; route: Route; time: number } | null = null;
   /** El vuelo se ha cortado sobre la maqueta: si el gesto acaba sin moverla, era un toque y se aterriza. */
   let halted = false;
   /** Movimiento breve con el que acaba un vuelo cortado: las teclas de cámara tampoco lo esperan. */
   let landing: Glide | null = null;
   /** Vuelo cortado a medias: el giro de la cámara es el del vuelo, no uno que haya elegido el jugador. */
   let adrift = false;
+
+  /** Cámara narrativa en marcha, con el giro que tenía la cámara al empezar. */
+  let story: { turn: number; heightAt: Route['heightAt']; taken: () => void } | null = null;
+  /** El jugador coge la cámara: se para donde está. */
+  const takeOver = (): void => {
+    if (glide?.yields) glide = null;
+    if (!story) return;
+    const { taken } = story;
+    story = null;
+    touched = true;
+    taken();
+  };
 
   let drifting = false;
   /** Dónde había dejado la cámara el jugador al abrir la portada, si la había movido. */
@@ -252,6 +291,12 @@ export function createCameraRig(
     touched = false;
   };
 
+  /** Encuadre de la localidad, para aterrizar en él. */
+  const landingSpot = (): Landing => {
+    const { theta, phi } = new Spherical().setFromVector3(direction);
+    return { turn: theta, tilt: Math.PI / 2 - phi, radius: home, aspect: camera.aspect };
+  };
+
   const refit = (): void => {
     const turned = touchScreen.matches && camera.aspect < 1 !== upright;
     upright = camera.aspect < 1;
@@ -261,9 +306,9 @@ export function createCameraRig(
       if (glide) stepGlide(Infinity);
       stopInertia();
     }
-    controls.minDistance = 6.5;
     controls.maxDistance = fitDistance() * 1.25;
-    if (!touched && !drifting) reset();
+    if (!touched && !drifting && !story) reset();
+    if (flight) flight.path = planFlight(flight.route, landingSpot());
     if (!keeps) return;
     // Al girar el móvil se conservan el ángulo, el centro y el zoom que había elegido el jugador.
     const moved = left?.offset ?? camera.position.clone().sub(controls.target);
@@ -295,6 +340,7 @@ export function createCameraRig(
     addEventListener(
       type,
       ({ target }) => {
+        if (target === canvas) takeOver();
         if (!flight) return;
         if (target !== canvas) return land();
         halt();
@@ -303,6 +349,9 @@ export function createCameraRig(
       { capture: true, passive: true },
     );
   }
+
+  // Cualquier tecla lo salta; las de cámara paran después el aterrizaje y mandan ellas.
+  addEventListener('keydown', () => void (flight && land()), { capture: true });
 
   /** Vacía la inercia pendiente antes de recolocar la cámara. */
   const stopInertia = (): void => {
@@ -323,9 +372,11 @@ export function createCameraRig(
     if (placing && event.key.startsWith('Arrow')) return;
     if (isMoveKey(event.key)) {
       halt();
+      takeOver();
       held.add(event.key);
       event.preventDefault();
     } else if (event.key.toLowerCase() === 'r' && !turning) {
+      takeOver();
       resetPending = true;
     }
   });
@@ -370,7 +421,23 @@ export function createCameraRig(
     return true;
   };
 
-  /** Mantiene el centro de giro sobre la maqueta para no perderla de vista. */
+  /** Hasta dónde llega el centro de giro: lo mantiene sobre la maqueta, para no perderla de vista. */
+  const loose = { x: PAN_LIMIT, z: PAN_LIMIT };
+  const hem = (axis: 'x' | 'z'): number => {
+    const limit = Math.max(PAN_LIMIT, loose[axis]);
+    const value = MathUtils.clamp(controls.target[axis], -limit, limit);
+    loose[axis] = Math.max(PAN_LIMIT, Math.abs(value));
+    return value;
+  };
+  /**
+   * El vuelo va más cerca y más al borde de lo que se deja al jugador. Si lo corta a medias, los límites no tiran de la
+   * cámara: se van cerrando según él se aleja.
+   */
+  const loosen = (): void => {
+    const away = camera.position.distanceTo(controls.target);
+    controls.minDistance = Math.min(NEAREST, flight || glide ? away : Math.max(controls.minDistance, away));
+    if (flight || glide) for (const axis of ['x', 'z'] as const) loose[axis] = Math.abs(controls.target[axis]);
+  };
   const clampPan = (): void => {
     const { target } = controls;
     if (target.y !== TARGET.y) {
@@ -382,13 +449,13 @@ export function createCameraRig(
       target.add(sight);
       camera.position.add(sight);
     }
-    const x = MathUtils.clamp(target.x, -PAN_LIMIT, PAN_LIMIT);
-    const z = MathUtils.clamp(target.z, -PAN_LIMIT, PAN_LIMIT);
+    const [x, z] = [hem('x'), hem('z')];
     camera.position.x += x - target.x;
     camera.position.z += z - target.z;
     target.set(x, TARGET.y, z);
   };
 
+  controls.minDistance = NEAREST;
   refit();
   controls.update();
 
@@ -419,7 +486,7 @@ export function createCameraRig(
       reset();
       return true;
     }
-    const { turn, tilt, radius, x, z } = path.at(flight.time, home);
+    const { turn, tilt, radius, x, z } = path.at(flight.time);
     controls.target.set(x, TARGET.y, z);
     camera.position.copy(controls.target).add(offset.setFromSphericalCoords(radius, Math.PI / 2 - tilt, turn));
     return true;
@@ -443,6 +510,7 @@ export function createCameraRig(
     refit,
     setDrift: (value) => {
       if (value === drifting) return;
+      takeOver();
       drifting = value;
       stopInertia();
       glide = flight = null;
@@ -469,6 +537,7 @@ export function createCameraRig(
     frameTown: (next, soft) => {
       const from = camera.position.clone().sub(controls.target);
       const target = controls.target.clone();
+      takeOver();
       view = next;
       stance = 'open';
       direction = directionFrom(view.azimuth);
@@ -482,19 +551,55 @@ export function createCameraRig(
       glide = { from, to: camera.position.clone().sub(TARGET), target, goal: TARGET, seconds: REFRAME_SECONDS, time: 0 };
       stepGlide(0);
     },
-    flyOver: (route, cut) => {
+    flyOver: (route) => {
       if (reducedMotion.matches || drifting) return;
       stopInertia();
-      const end = new Spherical().setFromVector3(direction);
-      const { theta, phi, radius } = spherical.setFromVector3(offset.subVectors(camera.position, controls.target));
-      const { x, z } = controls.target;
-      const from = cut ? null : { turn: theta, tilt: Math.PI / 2 - phi, radius, x, z };
-      flight = { path: planFlight(route, { turn: end.theta, tilt: Math.PI / 2 - end.phi }, from), time: 0 };
+      flight = { path: planFlight(route, landingSpot()), route, time: 0 };
       glide = null;
       touched = adrift = false;
       stepFlight(0);
     },
     isFlying: () => flight !== null,
+    startStory: (heightAt, taken) => {
+      if (reducedMotion.matches || drifting) return false;
+      const { x, z } = glide?.to ?? camera.position.clone().sub(controls.target);
+      story = { turn: Math.atan2(x, z), heightAt, taken };
+      return true;
+    },
+    showShot: ({ x, z, span, sway }, seconds) => {
+      if (!story) return;
+      const { heightAt } = story;
+      stopInertia();
+      const turn = story.turn + sway;
+      const wide = 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect);
+      const radius = MathUtils.clamp(span / wide, NEAREST, controls.maxDistance);
+      const tilt = clearTilt(heightAt, { x, z }, turn, STORY_TILT);
+      const aim = aimAt({ x, z }, heightAt(x, z) - TARGET.y, turn, tilt);
+      const goal = new Vector3(MathUtils.clamp(aim.x, -PAN_LIMIT, PAN_LIMIT), TARGET.y, MathUtils.clamp(aim.z, -PAN_LIMIT, PAN_LIMIT));
+      const target = controls.target.clone();
+      const from = camera.position.clone().sub(target);
+      const to = new Vector3().setFromSphericalCoords(radius, Math.PI / 2 - tilt, turn);
+      glide = { from, to, target, goal, seconds, time: 0, yields: true };
+    },
+    endStory: (open) => {
+      if (!story) return;
+      const { turn } = story;
+      story = null;
+      if (glide?.yields) glide = null;
+      if (!open) {
+        touched = true;
+        return;
+      }
+      stopInertia();
+      const target = controls.target.clone();
+      const from = camera.position.clone().sub(target);
+      direction = new Vector3().setFromSphericalCoords(1, Math.PI / 2 - TILTS[stance], turn);
+      touched = false;
+      refit();
+      const to = camera.position.clone().sub(TARGET);
+      glide = { from, to, target, goal: TARGET, seconds: OPEN_SECONDS, time: 0, yields: true };
+      stepGlide(0);
+    },
     setStance: (asked) => {
       // A las piezas y a la lluvia se va desde el encuadre, no desde medio vuelo.
       if (flight && asked !== 'open') land();
@@ -523,6 +628,7 @@ export function createCameraRig(
       controls.enabled = !value;
     },
     quarterTurn: () => {
+      takeOver();
       const from = camera.position.clone().sub(controls.target);
       const target = controls.target.clone();
       // Un segundo toque se suma al giro en marcha, hasta media vuelta: más allá giraría al revés.
@@ -540,6 +646,7 @@ export function createCameraRig(
     },
     bearing: () => Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z),
     faceNorth: () => {
+      takeOver();
       noteMove();
       stopInertia();
       touched = true;
@@ -580,6 +687,7 @@ export function createCameraRig(
         resetPending = false;
         moved = true;
       }
+      loosen();
       moved = controls.update() || moved;
       if (moved || controls.target.y !== TARGET.y) clampPan();
       return moved;

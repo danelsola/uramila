@@ -64,7 +64,7 @@ test('textos de la guía: los acordados, sin rayas ni emojis', () => {
     'Aukeratu pieza bat, adibidez ibaiertzeko basoa.',
     'Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).',
     'Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu "Euria egin".',
-    'Jarri nahi beste pieza eta sakatu "Euria egin" emaitza ikusteko.',
+    'Jarri gehienez 6 pieza eta sakatu "Euria egin" emaitza ikusteko.',
     'Konparatu zure piezekin eta piezarik gabe. Gero probatu 2050 edo euri-jasa!',
   ]);
   assert.deepEqual(Object.values(es.gida.urratsak).map(plain), [
@@ -74,7 +74,7 @@ test('textos de la guía: los acordados, sin rayas ni emojis', () => {
     'Elige una pieza, por ejemplo el bosque de ribera.',
     'Toca junto al río para colocarla (puedes poner hasta 6).',
     'Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa "Hacer llover".',
-    'Coloca más piezas si quieres y pulsa "Hacer llover" para ver el resultado.',
+    'Coloca hasta 6 piezas y pulsa "Hacer llover" para ver el resultado.',
     'Compara con y sin tus piezas. Luego prueba 2050 o lluvia torrencial.',
   ]);
   // Con el dedo: sin paso 2 y tan cortas que caben en una franja.

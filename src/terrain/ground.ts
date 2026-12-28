@@ -9,7 +9,7 @@ export interface MapPoint {
 }
 
 export const toScene = (fraction: number): number => (fraction - 0.5) * MODEL_SIZE;
-const toFraction = (scene: number): number => scene / MODEL_SIZE + 0.5;
+export const toFraction = (scene: number): number => scene / MODEL_SIZE + 0.5;
 
 /** Relieve consultable: altura en un punto y cruce con un rayo, sin recorrer triángulos. */
 export class GroundSurface {

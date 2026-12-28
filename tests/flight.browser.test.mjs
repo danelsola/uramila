@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { launch, PC, PHONE } from './browser.mjs';
 
+/** Lado de la maqueta entre dos. */
+const HALF = 5;
+
 let chrome;
 let missing = false;
 before(async () => {
@@ -109,15 +112,15 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
     await context.close();
   });
 
-  test('con la portada encima espera, y al cerrarla sale una sola vez y sin saltos', async (t) => {
+  test('con la portada encima espera, y al cerrarla sale una sola vez, sobre la cabecera del río', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors } = await enter(PC, '');
     await page.waitForTimeout(600);
     assert.deepEqual(await flights(page), [0, 0]);
-    const before = (await look(page)).at;
     await page.click('#play');
     await flying(page);
-    assert.ok(apart((await look(page)).at, before) < 3, 'sale de donde estaba');
+    const [x, y, z] = (await look(page)).at;
+    assert.ok(Math.abs(x) < HALF && Math.abs(z) < HALF && y < 6, `empieza bajo, sobre la maqueta: ${[x, y, z]}`);
     // La guía sigue su curso mientras tanto.
     await page.waitForSelector('#app[data-tour="1"]', { state: 'attached' });
     await landed(page);
@@ -251,12 +254,53 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
     await context.close();
   });
 
+  for (const [held, options] of [['PC', PC], ['móvil', PHONE]]) test(`en ${held} baja el valle por encima del río, sin tocar el terreno, y al final se eleva`, async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await enter(options, '?herria=tolosa');
+    await landed(page);
+    const path = await page.evaluate(async () => {
+      const { rig, camera, world } = window.ibaiari;
+      const { route } = world();
+      const start = performance.now();
+      rig.flyOver(route);
+      const seen = [];
+      while (rig.isFlying()) {
+        await new Promise(requestAnimationFrame);
+        const { x, y, z } = camera.position;
+        const inside = Math.max(Math.abs(x), Math.abs(z)) < 5;
+        const away = Math.min(...route.course.map(([u, v]) => Math.hypot((u - 0.5) * 10 - x, (v - 0.5) * 10 - z)));
+        seen.push({ t: (performance.now() - start) / 1000, y, air: inside ? y - route.heightAt(x, z) : 9, away });
+      }
+      return seen;
+    });
+    const { t: seconds } = path.at(-1);
+    assert.ok(seconds > 3.4 && seconds < 4.6, `dura ${seconds} s`);
+    assert.ok(Math.min(...path.map(({ air }) => air)) > 0.85, 'sin tocar el terreno');
+    const first = path.filter(({ t }) => t < 0.3 * seconds);
+    assert.ok(Math.max(...first.map(({ away }) => away)) < 2, 'va sobre el río');
+    assert.ok(path.at(-1).y > 2 * first[0].y, 'acaba arriba');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  test('cualquier tecla lo salta y va al encuadre', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page } = await enter(PC, '?herria=tolosa');
+    await midway(page);
+    await page.keyboard.press('a');
+    assert.equal(await page.evaluate(() => window.ibaiari.rig.isFlying()), false);
+    await still(page);
+    const end = (await look(page)).at;
+    assert.ok(apart(end, (await framed(page)).at) < 1e-3);
+    await context.close();
+  });
+
   for (const [held, options] of [['PC', PC], ['móvil', PHONE]]) test(`con movimiento reducido no hay vuelo en ${held}`, async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, loaded } = await enter({ ...options, reducedMotion: 'reduce' }, '?herria=tolosa');
     const first = (await look(page)).at;
     await page.waitForTimeout(500);
-    assert.deepEqual((await look(page)).at, first); // Quieta desde el principio.
+    assert.ok(apart((await look(page)).at, first) < 1e-9); // Quieta desde el principio.
     assert.ok(apart(first, (await framed(page)).at) < 1e-6);
     await page.click('#town-pill');
     await page.click('#town-random');

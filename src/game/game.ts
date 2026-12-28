@@ -5,6 +5,9 @@ import { isBlank, type UraAreas } from '../overlays/levels';
 import { lightBed, loadUra, setBed, setUraSteps, uraCover, type Footprint } from '../overlays/overlays';
 import type { CameraRig } from '../scene/controls';
 import type { Rain } from '../scene/rain';
+import type { Stage } from '../scene/stage';
+import { downstream, keyPieces, upstreamOf } from '../scene/story';
+import { strikes } from '../scene/weather';
 import {
   AFFECTED_DEPTH,
   MAX_PIECES,
@@ -25,6 +28,8 @@ import type { Waterways, World } from '../town/world';
 import { createDraftChip } from '../ui/draftChip';
 import type { Hud, Outcome, PrepStep } from '../ui/hud';
 import { keyIsTaken } from '../ui/keys';
+import { createMicroLabel } from '../ui/microLabel';
+import { createNarrator, type Stop } from './narrator';
 import { covers, PieceView, type PlacedPiece } from './pieceView';
 import { createPlacement } from './placement';
 import { goalFor, isWon, verdictOf } from './challenge';
@@ -44,6 +49,10 @@ const PULSE_SECONDS = 1.8;
 const SETTLE_MS = 450;
 /** Parte del casco mojado que tiene que estar junto al río para aconsejar sobre el río y no sobre la lluvia. */
 const RIVER_SHARE = 0.1;
+/** Terreno que abarca la cámara narrativa en cada parada, en unidades de escena. */
+const SPANS = { piece: 4.4, river: 6.5, town: 5.4 };
+/** Sitio de la etiqueta sobre las casas del centro, en píxeles. */
+const TOWN_REACH_PX = 64;
 /** Paso del giro manual. */
 const TURN = Math.PI / 6;
 
@@ -54,6 +63,8 @@ export interface Game {
   /** Avanza las animaciones. Devuelve true si hay que redibujar. */
   update: (dt: number, now: number) => boolean;
   isRaining: () => boolean;
+  /** La cámara narrativa lleva la cámara. */
+  isNarrating: () => boolean;
   /** Empieza una partida nueva en una maqueta recién montada. */
   enterTown: (world: World, data: TownData) => void;
   /** Suelta todo lo de la localidad, justo antes de liberar su maqueta. */
@@ -70,6 +81,7 @@ interface Deps {
   canvas: HTMLCanvasElement;
   rig: CameraRig;
   rain: Rain;
+  stage: Pick<Stage, 'setWeather' | 'flash'>;
   hud: Hud;
   invalidate: () => void;
   refreshShadows: () => void;
@@ -110,7 +122,7 @@ interface Draft {
 
 /** Reglas y fases del juego: PREP, RAIN y RESULT. Dura toda la visita; las localidades entran y salen. */
 export function createGame(deps: Deps): Game {
-  const { camera, canvas, rig, rain, hud, invalidate, refreshShadows } = deps;
+  const { camera, canvas, rig, rain, stage, hud, invalidate, refreshShadows } = deps;
   const sound = createSound();
 
   let stay: Stay | null = null;
@@ -235,6 +247,7 @@ export function createGame(deps: Deps): Game {
     invalidate();
   };
   const setTool = (type: PieceType | null): void => {
+    if (type !== null) narrator.cancel();
     tool = type;
     turn = 0;
     justPlaced = null;
@@ -387,6 +400,34 @@ export function createGame(deps: Deps): Game {
     const away = camera.position.distanceTo(ground.place({ x, y }));
     const perPixel = (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * away) / canvas.clientHeight;
     return ((metres / ground.sideM) * MODEL_SIZE) / perPixel;
+  };
+
+  // --- Lo que se ve mientras llueve ---------------------------------------
+  const narrator = createNarrator(rig, createMicroLabel(), (spot) => {
+    camera.updateMatrixWorld();
+    return screenOf(spot);
+  });
+  /** Parte de la tormenta ya vista en el último fotograma, para los relámpagos. */
+  let seen = 0;
+  /** Una o dos piezas y el casco; sin piezas, el cauce y el casco. */
+  const tellStorm = (): void => {
+    if (!stay?.ways) return;
+    const { world, ways } = stay;
+    const { course, heightAt } = world.route;
+    const key = keyPieces(pieces, (piece) => (course ? downstream(course, piece) : -world.ground.metresAt(piece)));
+    const stops: Stop[] = key.map((piece) => ({
+      spot: { x: piece.x, y: piece.y },
+      label: `jokoa.kamera.${piece.type}`,
+      span: SPANS.piece,
+      // El círculo se ve aplastado, y los árboles sobresalen.
+      reach: () => 0.75 * radiusOf(piece) + 22,
+    }));
+    if (key.length === 0) {
+      const spot = course ? upstreamOf(course, ways.centre) : ways.centre;
+      stops.push({ spot, label: null, span: SPANS.river, reach: () => 0 });
+    }
+    stops.push({ spot: ways.centre, label: 'jokoa.kamera.herrigunea', span: SPANS.town, reach: () => TOWN_REACH_PX });
+    narrator.begin(stops, key.length, heightAt);
   };
 
   /** Punto de la maqueta en el centro de la pantalla. */
@@ -638,9 +679,15 @@ export function createGame(deps: Deps): Game {
     stay.world.flood.setOpacity(1, true);
     simulation.start(scenario, pieces);
     sound.startStorm(scenario.rain);
+    seen = 0;
+    rain.setKind(scenario.rain);
+    stage.setWeather(scenario.rain);
+    tellStorm();
   };
   const replay = (): void => {
     hideUra();
+    stage.setWeather(null);
+    narrator.finish();
     phase = 'prep';
     outcome = null;
     aftermath = null;
@@ -689,6 +736,7 @@ export function createGame(deps: Deps): Game {
       settleDraft();
       setTool(null);
       select(null);
+      narrator.cancel();
       hud.setTool(type);
       draggedType = type;
       syncTurning();
@@ -780,7 +828,11 @@ export function createGame(deps: Deps): Game {
       const peak = PEAKS[scenario.epoch][scenario.rain].rain / 240;
       rain.setDensity(Math.min(1, Math.sqrt(rainShape(scenario.rain, time)) * (0.25 + 0.75 * peak)));
       sound.followStorm(time);
-      hud.setProgress(watched(time));
+      const progress = watched(time);
+      hud.setProgress(progress);
+      narrator.follow(progress);
+      if (strikes(scenario.rain, seen, progress)) stage.flash();
+      seen = progress;
     },
     onEvent: (event, index) => {
       if (phase !== 'rain') return;
@@ -794,6 +846,8 @@ export function createGame(deps: Deps): Game {
       setTool(null);
       setLive(false);
       phase = 'result';
+      narrator.finish();
+      stage.setWeather(null);
       hideUra();
       rain.setDensity(0);
       sound.endStorm();
@@ -846,6 +900,8 @@ export function createGame(deps: Deps): Game {
     risen = -1;
     phase = 'prep';
     scenario = FIRST_SCENARIO;
+    narrator.cancel();
+    stage.setWeather(null);
     rain.setDensity(0);
     sound.endStorm();
   };
@@ -916,6 +972,7 @@ export function createGame(deps: Deps): Game {
 
   return {
     isRaining: () => phase === 'rain',
+    isNarrating: narrator.isOn,
     enterTown,
     leaveTown: () => {
       simulation.leaveTown();
@@ -961,6 +1018,7 @@ export function createGame(deps: Deps): Game {
         camera.updateMatrixWorld();
         chip.follow(screenOf(draft.piece), radiusOf(draft.piece));
       }
+      narrator.update(dt);
       if (pulse) {
         const age = (now - pulse.start) / 1000 / PULSE_SECONDS;
         // Dos latidos suaves; al acabar, un dibujo normal lo deja todo como estaba.

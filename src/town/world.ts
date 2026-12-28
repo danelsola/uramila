@@ -2,7 +2,7 @@ import { Group, Material, Mesh, Sprite, Texture, type BufferGeometry, type Insta
 import { MODEL_SIZE, QUALITY } from '../config/app';
 import { asphalted } from '../overlays/masks';
 import type { Masks } from '../overlays/overlays';
-import { mainCourse, type Route } from '../scene/flight';
+import { mainCourse, toEdges, type Route } from '../scene/flight';
 import { createFlowMarks, type FlowMarks } from '../scene/flowMarks';
 import { createLabels, type Labels } from '../scene/labels';
 import { VIEW_TILT } from '../scene/controls';
@@ -19,7 +19,7 @@ import { townCentre, ZoneMap } from '../game/zones';
 import riverTable from '../data/ibai-bideak.json';
 import inletTable from '../data/ibai-sarrerak.json';
 import { skirtGeometry, terrainGeometry } from '../terrain/geometry';
-import { GroundSurface } from '../terrain/ground';
+import { GroundSurface, toFraction, type MapPoint } from '../terrain/ground';
 import { terrainMaterial, woodMaterial } from '../terrain/materials';
 import { createFalls, type Falls } from '../water/falls';
 import { createFlood, type Flood } from '../water/flood';
@@ -41,6 +41,8 @@ export interface Waterways {
   challenge: Challenge;
   /** Zonas de la colocación asistida. */
   zones: ZoneMap;
+  /** Centro del casco urbano, en fracción del lado. */
+  centre: MapPoint;
 }
 
 /** Maqueta de una localidad: todo lo suyo cuelga de `root`, para poder liberarlo de una vez. */
@@ -88,6 +90,8 @@ export function createWorld({ town, frame, relief }: TownData): World {
   const flood = createFlood(geometry, n, scale.yPerMetre, sea?.mesh ?? null);
   const ground = new GroundSurface(heights, n, scale, !manual);
 
+  const course = mainCourse(RIVERS[town.id] ?? [], inlets, (point) => ground.metresAt(point), frame.sideM);
+
   const root = new Group();
   root.add(terrain, skirt, flood.mesh);
   if (sea) root.add(sea.mesh);
@@ -112,8 +116,9 @@ export function createWorld({ town, frame, relief }: TownData): World {
       rim: manual ? HOME_RIM : edge * scale.yPerMetre,
     },
     route: {
-      course: mainCourse(RIVERS[town.id] ?? [], inlets, (point) => ground.metresAt(point), frame.sideM),
+      course: course && toEdges(course, inlets),
       top: ground.top,
+      heightAt: (x, z) => Math.max(0, ground.metresAt({ x: toFraction(x), y: toFraction(z) })) * scale.yPerMetre,
     },
     addWaterways: ({ urban, river, streets }) => {
       const casco = urban ?? new Uint8Array(n * n);
@@ -136,10 +141,10 @@ export function createWorld({ town, frame, relief }: TownData): World {
       // Si el río acaba en el mar o en una ría, el sentido ya se ve y la marea lo invierte: sin flechas.
       if (!coastal && !plan.sea.includes(1)) {
         const named = RIVERS[town.id] ?? [];
-        const course = { n, sideM: frame.sideM, cells, river: plan.river, named, inlets };
-        const main = riverCrossings(course);
+        const rivers = { n, sideM: frame.sideM, cells, river: plan.river, named, inlets };
+        const main = riverCrossings(rivers);
         // En las divisorias de aguas, también la salida de los demás cauces parecidos.
-        world.flow = createFlowMarks(ground, [...main, ...otherExits(course, main)]);
+        world.flow = createFlowMarks(ground, [...main, ...otherExits(rivers, main)]);
         root.add(world.flow.group);
       }
       const survey = surveyGround(cells, plan.river, { n, sideM: frame.sideM, wide: !manual });
@@ -165,6 +170,7 @@ export function createWorld({ town, frame, relief }: TownData): World {
           slope: meanSlope(cells, n, frame.sideM),
         }),
         board,
+        centre,
         zones: new ZoneMap(board, plan.course, centre),
         terrain: engineTerrain(plan, casco, paved, frame.sideM, manual),
       };

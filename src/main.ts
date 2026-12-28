@@ -19,6 +19,9 @@ import { waterClock } from './water/sea';
 
 /** En reposo solo se mueve el brillo del agua: con unos 30 fotogramas por segundo sobra. */
 const IDLE_FRAME_MS = 32;
+/** Lo que tardan los topónimos en irse y volver, y la maqueta en aparecer al empezar el vuelo desde la portada. */
+const NAMES_SECONDS = 0.5;
+const DISSOLVE_MS = 500;
 const CATALOG_URL = `${import.meta.env.BASE_URL}data/municipios-euskadi.json`;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#maketa')!;
@@ -50,22 +53,35 @@ function start(stage: Stage, catalog: Catalog): void {
     mounted?.world.labels?.translate();
     invalidate();
   });
-  const game = createGame({ camera, canvas, rig, rain, hud, invalidate, refreshShadows });
+  const game = createGame({ camera, canvas, rig, rain, stage, hud, invalidate, refreshShadows });
   const drift = (open: boolean): void => {
     rig.setDrift(open);
     invalidate();
   };
   titleScreen.onToggle(drift);
   drift(titleScreen.isOpen());
-  /** Vuelo de bienvenida, una vez por cada localidad que se monta. `cut`: la maqueta cambia en este mismo fotograma. */
-  const welcome = (cut: boolean): void => {
-    if (!unseen || titleScreen.isOpen()) return;
-    rig.flyOver(unseen.route, cut);
-    unseen = null;
-    invalidate();
+  /** Topónimos a la vista, de 0 a 1: no se mezclan ni con el vuelo ni con las etiquetas de la cámara narrativa. */
+  let named = 1;
+  const stepNames = (dt: number): boolean => {
+    const goal = rig.isFlying() || game.isNarrating() ? 0 : 1;
+    if (named === goal) return false;
+    const step = reducedMotion.matches ? 1 : dt / NAMES_SECONDS;
+    named = goal > named ? Math.min(1, named + step) : Math.max(0, named - step);
+    return true;
   };
-  // Después de `drift`: el vuelo sale de donde haya dejado la cámara la portada.
-  titleScreen.onToggle(() => welcome(false));
+  /** Vuelo de bienvenida, una vez por cada localidad que se monta. */
+  const welcome = (): boolean => {
+    if (!unseen || titleScreen.isOpen()) return false;
+    rig.flyOver(unseen.route);
+    unseen = null;
+    if (rig.isFlying()) named = 0;
+    invalidate();
+    return rig.isFlying();
+  };
+  // Después de `drift`. De la portada al vuelo hay un cambio de plano: la maqueta aparece con un fundido breve.
+  titleScreen.onToggle(() => {
+    if (welcome()) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DISSOLVE_MS, easing: 'ease-out' });
+  });
 
   let last = performance.now();
   let lastDrawn = 0;
@@ -80,7 +96,8 @@ function start(stage: Stage, catalog: Catalog): void {
     compass.turn(rig.bearing());
     const fading = stepOverlays(dt);
     const animated = game.update(dt, now);
-    const busy = moved || fading || animated;
+    const naming = stepNames(dt);
+    const busy = moved || fading || animated || naming;
     // El vuelo coincide con la llegada de las capas: esos tirones no dicen nada de la tarjeta gráfica.
     if ((moved || game.isRaining()) && wasBusy && !flying) stage.reportFrame(elapsed);
     wasBusy = busy;
@@ -91,11 +108,8 @@ function start(stage: Stage, catalog: Catalog): void {
       dirty = false;
       lastDrawn = now;
       const names = mounted?.world.labels;
-      if (names) {
-        // Bajo la portada, los topónimos se mezclarían con su texto.
-        names.group.visible = !titleScreen.isOpen();
-        if (names.group.visible) names.update(camera, canvas.clientHeight);
-      }
+      // Bajo la portada, los topónimos se mezclarían con su texto.
+      names?.update(camera, canvas.clientHeight, titleScreen.isOpen() ? 0 : named);
       mounted?.world.flow?.update(camera, canvas.clientHeight, !titleScreen.isOpen());
       renderer.render(scene, camera);
     }
@@ -159,7 +173,7 @@ function start(stage: Stage, catalog: Catalog): void {
     stage.lightFrom(world.view.azimuth);
     rig.frameTown(world.view, glide);
     unseen = world;
-    welcome(true);
+    welcome();
     game.enterTown(world, data);
     data.showLayers(invalidate);
     refreshShadows();
@@ -232,7 +246,7 @@ function start(stage: Stage, catalog: Catalog): void {
   createSelector(catalog, () => wanted, (town, located) => void open(town, located));
   void open(catalog.find(askedTown()) ?? catalog.find(HOME.id) ?? HOME);
 
-  if (import.meta.env.DEV) Object.assign(window, { ibaiari: { renderer, scene, camera, game, stage, rig } });
+  if (import.meta.env.DEV) Object.assign(window, { ibaiari: { renderer, scene, camera, game, stage, rig, world: () => mounted?.world } });
 }
 
 /** Localidad que pide la dirección, si la hay. */

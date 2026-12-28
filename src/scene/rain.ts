@@ -1,12 +1,21 @@
 import { BufferAttribute, BufferGeometry, Color, LineSegments, ShaderMaterial } from 'three';
 import { MODEL_SIZE, QUALITY, reducedMotion } from '../config/app';
+import type { Rain as Kind } from '../sim/config';
 
 const TOP = 5;
+/** Cómo cae cada lluvia: largo de los trazos, velocidad, color y opacidad. Sobre un cielo más oscuro, más clara. */
+const LOOKS: Record<Kind, { long: number; speed: number; color: string; alpha: number }> = {
+  zirimiriLuzea: { long: 0.2, speed: 0.8, color: '#8DB4CC', alpha: 0.36 },
+  zaparrada: { long: 0.34, speed: 1.2, color: '#F1F7FB', alpha: 0.44 },
+  euriJasa: { long: 0.4, speed: 1.35, color: '#E4F0F8', alpha: 0.42 },
+};
 
 export interface Rain {
   mesh: LineSegments;
   /** Densidad entre 0 y 1. Con movimiento reducido no llueve. */
   setDensity: (value: number) => void;
+  /** Cambia el aspecto de la lluvia. La densidad va aparte. */
+  setKind: (kind: Kind) => void;
   update: (dt: number) => void;
 }
 
@@ -28,14 +37,17 @@ export function createRain(): Rain {
   const uniforms = {
     uTime: { value: 0 },
     uDensity: { value: 0 },
-    uColor: { value: new Color('#93BCD6') },
+    uColor: { value: new Color() },
+    uLong: { value: 0 },
+    uAlpha: { value: 0 },
   };
+  let pace = 1;
   const material = new ShaderMaterial({
     uniforms,
     transparent: true,
     depthWrite: false,
     vertexShader: `
-      uniform float uTime, uDensity;
+      uniform float uTime, uDensity, uLong;
       attribute vec4 seed;
       attribute float order;
       varying float vFade;
@@ -43,7 +55,7 @@ export function createRain(): Rain {
         float speed = 5.5 + 2.5 * fract(order * 57.0);
         float y = fract(seed.y - uTime * speed / ${TOP.toFixed(1)}) * ${TOP.toFixed(1)};
         vec3 p = vec3(seed.x * ${MODEL_SIZE.toFixed(1)}, y, seed.z * ${MODEL_SIZE.toFixed(1)});
-        p += seed.w * vec3(-0.03, 0.26, 0.015);
+        p += seed.w * uLong * vec3(-0.115, 1.0, 0.058);
         vFade = smoothstep(${TOP.toFixed(1)}, ${(TOP - 1).toFixed(1)}, y);
         gl_Position = order < uDensity
           ? projectionMatrix * modelViewMatrix * vec4(p, 1.0)
@@ -51,9 +63,10 @@ export function createRain(): Rain {
       }`,
     fragmentShader: `
       uniform vec3 uColor;
+      uniform float uAlpha;
       varying float vFade;
       void main() {
-        gl_FragColor = vec4(uColor, 0.35 * vFade);
+        gl_FragColor = vec4(uColor, uAlpha * vFade);
         #include <colorspace_fragment>
       }`,
   });
@@ -67,8 +80,15 @@ export function createRain(): Rain {
       uniforms.uDensity.value = value;
       mesh.visible = value > 0 && !reducedMotion.matches;
     },
+    setKind: (kind) => {
+      const { long, speed, color, alpha } = LOOKS[kind];
+      uniforms.uLong.value = long;
+      uniforms.uColor.value.set(color);
+      uniforms.uAlpha.value = alpha;
+      pace = speed;
+    },
     update: (dt) => {
-      uniforms.uTime.value = (uniforms.uTime.value + dt) % 1000;
+      uniforms.uTime.value = (uniforms.uTime.value + dt * pace) % 1000;
     },
   };
 }

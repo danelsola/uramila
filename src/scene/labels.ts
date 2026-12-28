@@ -98,8 +98,8 @@ function draw({ name, kind }: Place): HTMLCanvasElement {
 
 export interface Labels {
   group: Group;
-  /** Ajusta tamaño y transparencia a la cámara y a la ventana. */
-  update: (camera: PerspectiveCamera, viewHeight: number) => void;
+  /** Ajusta tamaño y transparencia a la cámara y a la ventana. `shown`, de 0 a 1: se apartan cuando manda la cámara. */
+  update: (camera: PerspectiveCamera, viewHeight: number, shown: number) => void;
   /** Vuelve a escribir los nombres de la localidad y del río en el idioma actual. */
   translate: () => void;
 }
@@ -165,12 +165,14 @@ export function createLabels(
         label.ratio = ratio;
       }
     },
-    update: (camera, viewHeight) => {
+    update: (camera, viewHeight, shown) => {
+      group.visible = shown > 0;
+      if (!group.visible) return;
       const height = (HEIGHT_PX / viewHeight) * 2 * Math.tan(MathUtils.degToRad(camera.fov / 2));
       for (const { sprite, ratio } of sprites) {
         sprite.scale.set(height * ratio, height, 1);
         const distance = camera.position.distanceTo(sprite.position);
-        sprite.material.opacity = 0.2 + 0.8 * MathUtils.smoothstep(distance, 5.5, 9);
+        sprite.material.opacity = shown * (0.2 + 0.8 * MathUtils.smoothstep(distance, 5.5, 9));
         sprite.visible = !isHidden(camera, sprite);
       }
     },

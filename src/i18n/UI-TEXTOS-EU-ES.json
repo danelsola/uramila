@@ -38,7 +38,7 @@
         "u4": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
         "u5": "Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).",
         "u6": "Hemen aukera ditzakezu urtea (Gaur, 2050, 2100) eta euri mota. Ikusi ondoren, sakatu \"Euria egin\".",
-        "u7": "Jarri nahi beste pieza eta sakatu \"Euria egin\" emaitza ikusteko.",
+        "u7": "Jarri gehienez 6 pieza eta sakatu \"Euria egin\" emaitza ikusteko.",
         "u8": "Konparatu zure piezekin eta piezarik gabe. Gero probatu 2050 edo euri-jasa!"
       }
     },
@@ -272,6 +272,13 @@
         "presa": "Erreka-buruan ura moteltzen du (ohikoa da Erresuma Batuan eta Europa erdialdean, baina ez Euskadin).",
         "lurzorua": "Jokoan, lurzoru honek euria xurgatzen du: jarri hirigunean, asfaltoaren ordez.",
         "horma": "Jokoan, hormak ibaiertza babesten du, baina ura beste leku batera desbideratzen du."
+      },
+      "kamera": {
+        "basoa": "Basoa urari eusten",
+        "lurzorua": "Lurzorua ura xurgatzen",
+        "presa": "Presa emaria moteltzen",
+        "horma": "Horma ura bideratzen",
+        "herrigunea": "Ura herrigunean"
       },
       "kronika": {
         "_oharra": "// Berrikusita (2026-12-24)",
@@ -568,7 +575,7 @@
         "u4": "Elige una pieza, por ejemplo el bosque de ribera.",
         "u5": "Toca junto al río para colocarla (puedes poner hasta 6).",
         "u6": "Aquí puedes elegir el año (Hoy, 2050, 2100) y el tipo de lluvia. Después pulsa \"Hacer llover\".",
-        "u7": "Coloca más piezas si quieres y pulsa \"Hacer llover\" para ver el resultado.",
+        "u7": "Coloca hasta 6 piezas y pulsa \"Hacer llover\" para ver el resultado.",
         "u8": "Compara con y sin tus piezas. Luego prueba 2050 o lluvia torrencial."
       }
     },
@@ -799,6 +806,13 @@
         "presa": "Ralentiza el agua en cabecera (habitual en Reino Unido y Centroeuropa, no en Euskadi).",
         "lurzorua": "En el juego, este suelo absorbe la lluvia: ponlo en el casco urbano, en lugar del asfalto.",
         "horma": "En el juego, el muro protege la orilla, pero desvía el agua a otro sitio."
+      },
+      "kamera": {
+        "basoa": "El bosque frena el agua",
+        "lurzorua": "El suelo absorbe agua",
+        "presa": "La presa frena el caudal",
+        "horma": "El muro desvía el agua",
+        "herrigunea": "El agua en el casco"
       },
       "kronika": {
         "presa": "La presa de madera ha rebosado",

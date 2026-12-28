@@ -1,4 +1,5 @@
 import { chipCorner, type Point } from '../game/touch';
+import { freeArea, wholeWindow } from './freeArea';
 
 /** Botones de la pieza que se está ajustando con el dedo: ponerla, girarla o quitarla. Van con ella por la maqueta. */
 export interface DraftChip {
@@ -19,8 +20,6 @@ interface Actions {
   onRemove: () => void;
 }
 
-const EDGE = 8;
-
 export function createDraftChip({ onConfirm, onTurn, onRemove }: Actions): DraftChip {
   const chip = document.querySelector<HTMLElement>('#draft')!;
   const ring = document.querySelector<HTMLElement>('#draft-ring')!;
@@ -32,24 +31,9 @@ export function createDraftChip({ onConfirm, onTurn, onRemove }: Actions): Draft
   turn.addEventListener('click', onTurn);
   remove.addEventListener('click', onRemove);
 
-  /** Lo que dejan libre las barras: se mide al abrir y al cambiar la ventana, no en cada fotograma. */
-  let area = { left: EDGE, right: innerWidth - EDGE, top: EDGE, bottom: innerHeight - EDGE };
+  let area = wholeWindow();
   const measure = (): void => {
-    if (chip.hidden) return;
-    const box = (selector: string): DOMRect => document.querySelector(selector)!.getBoundingClientRect();
-    const compass = box('#compass');
-    const tray = [...document.querySelectorAll<HTMLElement>('.bar, .last, .storm')]
-      .map((element) => element.getBoundingClientRect())
-      .filter(({ width }) => width > 0);
-    // En apaisado las piezas van en una columna a la derecha; en vertical, al pie.
-    const beside = tray.filter(({ left }) => left > innerWidth / 2);
-    const below = tray.filter(({ left }) => left <= innerWidth / 2);
-    area = {
-      left: EDGE,
-      right: Math.min(innerWidth, ...beside.map(({ left }) => left)) - EDGE,
-      top: compass.bottom + EDGE,
-      bottom: Math.min(innerHeight, ...below.map(({ top }) => top)) - EDGE,
-    };
+    if (!chip.hidden) area = freeArea();
   };
   new ResizeObserver(measure).observe(app);
 
