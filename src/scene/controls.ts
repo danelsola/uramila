@@ -8,6 +8,22 @@ import { LOW_SHIFT_PX, VIEW_SHIFT_PX } from './stage';
 const TARGET = new Vector3(0, -0.1, 0);
 /** Altura de la cámara sobre el horizonte. */
 export const VIEW_TILT = MathUtils.degToRad(42);
+/**
+ * Vistas en pantallas táctiles. `open`: la del encuadre, la misma que con ratón. `board`: casi cenital, como un tablero,
+ * para colocar piezas. `storm`: a ras del valle, para ver correr el agua. Con ratón solo existe la primera.
+ */
+export type Stance = 'open' | 'board' | 'storm';
+const TILTS: Record<Stance, number> = {
+  open: VIEW_TILT,
+  board: MathUtils.degToRad(65),
+  storm: MathUtils.degToRad(39),
+};
+/** Lo que tarda en llegar a cada vista. */
+const STANCE_SECONDS: Record<Stance, number> = { open: 0.45, board: 0.45, storm: 0.7 };
+/** El tablero va más cerca que la maqueta entera: las esquinas se salen y el valle llena el ancho. */
+const BOARD_CLOSER = { tall: 0.66, low: 0.72 };
+/** Con la tormenta, algo más cerca que la maqueta entera: manda el valle. */
+const STORM_CLOSER = 0.9;
 /** Duración del reencuadre al cambiar de localidad. */
 const REFRAME_SECONDS = 0.25;
 /** Duración del giro hacia el norte. */
@@ -37,12 +53,12 @@ const MOVED_MS = 500;
 const PAN_LIMIT = MODEL_SIZE * 0.42;
 
 /** Hacia dónde queda la cámara. El giro va en grados, desde el norte hacia el este. */
-const directionFrom = (azimuth: number): Vector3 => {
+const directionFrom = (azimuth: number, tilt = VIEW_TILT): Vector3 => {
   const angle = MathUtils.degToRad(azimuth);
   return new Vector3(
-    Math.cos(VIEW_TILT) * Math.sin(angle),
-    Math.sin(VIEW_TILT),
-    -Math.cos(VIEW_TILT) * Math.cos(angle),
+    Math.cos(tilt) * Math.sin(angle),
+    Math.sin(tilt),
+    -Math.cos(tilt) * Math.cos(angle),
   );
 };
 
@@ -70,6 +86,10 @@ export interface CameraRig {
    * moviendo la cámara.
    */
   setPlacing: (placing: boolean) => void;
+  /** Cambia de vista en pantallas táctiles, sin girar la maqueta. Con ratón no hace nada. */
+  setStance: (stance: Stance) => void;
+  /** Mientras un dedo arrastra una pieza, la cámara no se mueve. */
+  hold: (held: boolean) => void;
   /** Portada: la cámara rodea despacio la maqueta y, al acabar, vuelve a donde estaba. */
   setDrift: (drifting: boolean) => void;
   /** Mientras haya una pieza que girar, la tecla R es suya y no recoloca la cámara. */
@@ -91,17 +111,28 @@ export function createCameraRig(
   controls.maxPolarAngle = MathUtils.degToRad(80);
 
   let placing = false;
-  /** En pantallas táctiles, un dedo desplaza y dos giran y acercan, también con una pieza en la mano. */
+  /** En pantallas táctiles, un dedo desplaza y dos acercan, también con una pieza en la mano. Para girar está la brújula. */
   const setGestures = (): void => {
     const touch = touchScreen.matches;
     controls.screenSpacePanning = touch;
     controls.touches.ONE = touch ? TOUCH.PAN : placing ? null : TOUCH.ROTATE;
     controls.touches.TWO = touch ? TOUCH.DOLLY_ROTATE : TOUCH.DOLLY_PAN;
+    // El pellizco acerca lo que hay entre los dedos, como en cualquier mapa.
+    controls.zoomToCursor = touch;
   };
+  // Antes que OrbitControls: sin giro, de `DOLLY_ROTATE` solo queda el zoom. Un ratón en la misma pantalla sí gira.
+  canvas.addEventListener(
+    'pointerdown',
+    ({ pointerType }) => {
+      controls.enableRotate = !(touchScreen.matches && pointerType === 'touch');
+    },
+    { capture: true },
+  );
   setGestures();
   touchScreen.addEventListener('change', setGestures);
 
   let view: View = { azimuth: HOME_AZIMUTH, rim: 0.8 };
+  let stance: Stance = 'open';
   let direction = directionFrom(view.azimuth);
   /** Movimiento en curso: posiciones relativas al centro de giro, y el centro del que sale y al que va. */
   let glide: { from: Vector3; to: Vector3; target: Vector3; goal: Vector3; seconds: number; time: number } | null = null;
@@ -173,7 +204,9 @@ export function createCameraRig(
   /** Distancia de la vista inicial en la pantalla actual. */
   const homeDistance = (): number => {
     const { clientWidth, clientHeight } = canvas;
-    if (compactView.matches) return fitDistance() * (isLowView(clientWidth, clientHeight) ? LOW_CLOSER : TALL_CLOSER);
+    if (stance === 'board') return fitDistance() * (clientWidth > clientHeight ? BOARD_CLOSER.low : BOARD_CLOSER.tall);
+    const closer = stance === 'storm' ? STORM_CLOSER : 1;
+    if (compactView.matches) return fitDistance() * closer * (isLowView(clientWidth, clientHeight) ? LOW_CLOSER : TALL_CLOSER);
     return fitDistance() * (isDesktopView(clientWidth) ? DESKTOP_CLOSER : 1);
   };
   /** La distancia inicial de la pantalla en la que se encuadró por última vez: mide el zoom del jugador. */
@@ -358,6 +391,7 @@ export function createCameraRig(
       const from = camera.position.clone().sub(controls.target);
       const target = controls.target.clone();
       view = next;
+      stance = 'open';
       direction = directionFrom(view.azimuth);
       stopInertia();
       touched = false;
@@ -367,6 +401,30 @@ export function createCameraRig(
       if (!soft || reducedMotion.matches) return;
       glide = { from, to: camera.position.clone().sub(TARGET), target, goal: TARGET, seconds: REFRAME_SECONDS, time: 0 };
       stepGlide(0);
+    },
+    setStance: (asked) => {
+      const next = touchScreen.matches ? asked : 'open';
+      if (next === stance) return;
+      const from = camera.position.clone().sub(controls.target);
+      const target = controls.target.clone();
+      // Se conserva el giro que haya elegido el jugador; el centro y el zoom vuelven a los de la vista.
+      const { x, z } = glide?.to ?? from;
+      stance = next;
+      direction = directionFrom(MathUtils.radToDeg(Math.atan2(x, -z)), TILTS[stance]);
+      stopInertia();
+      glide = null;
+      touched = false;
+      left = null;
+      refit();
+      if (drifting || reducedMotion.matches) return;
+      const to = camera.position.clone().sub(TARGET);
+      // Si no, el límite de la vista nueva recortaría de golpe una distancia mayor.
+      controls.maxDistance = Math.max(controls.maxDistance, from.length());
+      glide = { from, to, target, goal: TARGET, seconds: STANCE_SECONDS[stance], time: 0 };
+      stepGlide(0);
+    },
+    hold: (value) => {
+      controls.enabled = !value;
     },
     quarterTurn: () => {
       const from = camera.position.clone().sub(controls.target);
@@ -415,6 +473,7 @@ export function createCameraRig(
       let moved = stepGlide(dt) || applyKeys(dt);
       if (resetPending) {
         stopInertia();
+        direction = directionFrom(view.azimuth, TILTS[stance]);
         reset();
         resetPending = false;
         moved = true;

@@ -16,8 +16,8 @@ const TARGETS: Record<TourStep, string | null> = {
   7: '#views',
 };
 
-/** La maqueta se mueve de una forma con los dedos y de otra con el ratón. */
-const textKey = (step: TourStep): string => `gida.urratsak.u${step}${step === 2 && touchScreen.matches ? 'ukimena' : ''}`;
+/** Con el dedo las piezas se ponen de otra forma, y las frases son más cortas para no tapar la maqueta. */
+const textKey = (step: TourStep): string => `gida.${touchScreen.matches ? 'ukimenean' : 'urratsak'}.u${step}`;
 
 export interface Tour {
   isActive: () => boolean;
@@ -35,8 +35,6 @@ export interface Tour {
   onMap: (open: () => void) => void;
   /** Avisa al empezar y al terminar. */
   onToggle: (listener: (active: boolean) => void) => void;
-  /** Avisa cuando ha enseñado los gestos táctiles. */
-  onGesturesTaught: (listener: () => void) => void;
 }
 
 const seen = (): boolean => {
@@ -72,7 +70,6 @@ export function createTour(): Tour {
   /** Las zonas de URA se abren solas una vez por pueblo: si alguien las cierra, no se insiste. */
   let mapOpened = false;
   let openMap = (): void => {};
-  let gesturesTaught = (): void => {};
 
   const targets = (step: TourStep | null): HTMLElement[] => {
     const selector = step && TARGETS[step];
@@ -82,7 +79,6 @@ export function createTour(): Tour {
   const say = (step: TourStep): void => {
     setText(live, textKey(step));
     setText(text, textKey(step));
-    if (step === 2 && touchScreen.matches) gesturesTaught();
   };
 
   const show = (step: TourStep | null): void => {
@@ -148,7 +144,8 @@ export function createTour(): Tour {
   const start = (): void => {
     mapOpened = false;
     toggle(true);
-    update({ chosen: false, explored: false });
+    // El paso 2 enseña a girar con el ratón; con el dedo, la maqueta se mueve como cualquier mapa y no hace falta.
+    update({ chosen: false, explored: touchScreen.matches });
   };
   const explored = (): void => {
     if (shown === 2) update({ explored: true });
@@ -161,7 +158,9 @@ export function createTour(): Tour {
     explored();
   });
   touchScreen.addEventListener('change', () => {
-    if (shown === 2) say(2);
+    if (!active || shown === null) return;
+    if (touchScreen.matches) explored();
+    say(shown);
   });
   // Elegir pueblo, sortearlo o cerrar sin cambiar: en los tres casos el selector se cierra.
   document.querySelector('#towns')!.addEventListener('close', () => update({ chosen: true }));
@@ -179,8 +178,5 @@ export function createTour(): Tour {
       openMap = open;
     },
     onToggle: (listener) => void listeners.push(listener),
-    onGesturesTaught: (listener) => {
-      gesturesTaught = listener;
-    },
   };
 }

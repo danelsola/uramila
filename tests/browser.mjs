@@ -1,0 +1,88 @@
+/**
+ * Lo común a las pruebas en el Chrome instalado. La red va simulada (un valle liso con su río y su casco), así que no
+ * depende de los servicios de mapas. Sin Chrome, estas pruebas se saltan.
+ */
+import { fileURLToPath } from 'node:url';
+import { crc32, deflateSync } from 'node:zlib';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+/** PNG de `size` x `size` con el color RGBA que diga `paint` para cada píxel. */
+function png(size, paint) {
+  const rows = Buffer.alloc(size * (size * 4 + 1));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) rows.set(paint(x / size, y / size), y * (size * 4 + 1) + 1 + x * 4);
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const ends = Buffer.alloc(8);
+    ends.writeUInt32BE(data.length, 0);
+    ends.writeUInt32BE(crc32(body), 4);
+    return Buffer.concat([ends.subarray(0, 4), body, ends.subarray(4)]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header.set([8, 6], 8);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+const CLEAR = [0, 0, 0, 0];
+const INK = [90, 90, 90, 255];
+const inTown = (x, y) => Math.hypot(x - 0.5, y - 0.5) < 0.12;
+/** Terreno a 30 m: 32768 + 30 en formato Terrarium. */
+const TILE = png(512, () => [128, 30, 0, 255]);
+const RIVER = png(256, (_, y) => (Math.abs(y - 0.42) < 0.008 ? [0, 92, 230, 255] : CLEAR));
+const TOWN = png(256, (x, y) => (inTown(x, y) ? INK : CLEAR));
+const FLOOD = png(256, (_, y) => (Math.abs(y - 0.42) < 0.04 ? [255, 85, 0, 255] : CLEAR));
+const NOTHING = png(256, () => CLEAR);
+
+const layer = (url) => {
+  if (url.includes('mapterhorn')) return TILE;
+  if (url.includes('inundabilidad')) return FLOOD;
+  if (url.includes('LAYERS=has_rios')) return RIVER;
+  if (url.includes('EDI_') || url.includes('RED_TRANS')) return TOWN;
+  return NOTHING;
+};
+
+export const PC = { viewport: { width: 1440, height: 900 } };
+export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+export const SMALL = { ...PHONE, viewport: { width: 360, height: 800 } };
+export const NARROW = { ...PHONE, viewport: { width: 320, height: 568 } };
+export const SIDEWAYS = { ...PHONE, viewport: { width: 844, height: 390 } };
+
+/** Chrome y el servidor de desarrollo; null si no hay Chrome. */
+export async function launch() {
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu'] }).catch(() => null);
+  if (!browser) return null;
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const dev = await createServer({ root, server: { port: 0, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
+  await dev.listen();
+  return {
+    visit: (options = PC, query = '') => visit(browser, dev, options, query),
+    close: async () => {
+      await browser.close();
+      await dev.close();
+    },
+  };
+}
+
+async function visit(browser, dev, options, query) {
+  const context = await browser.newContext(options);
+  // Con la malla ligera la tormenta se calcula en una fracción del tiempo; la guía es la misma.
+  await context.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 }));
+  await context.route(/^https:/, (route) =>
+    route.fulfill({ body: layer(route.request().url()), contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } }),
+  );
+  const page = await context.newPage();
+  page.setDefaultTimeout(40000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`http://127.0.0.1:${dev.httpServer.address().port}/${query}`);
+  const loaded = () => page.waitForSelector('#app[data-phase="prep"]:not(.switching)', { state: 'attached' });
+  await loaded();
+  return { context, page, errors, loaded };
+}

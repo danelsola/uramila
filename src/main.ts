@@ -10,7 +10,6 @@ import { HOME, type Town } from './town/frame';
 import { loadTown, type TownData } from './town/loader';
 import { createWorld, disposeTownGroup, type World } from './town/world';
 import { createCompass } from './ui/compass';
-import { createGestureHint } from './ui/gestureHint';
 import { createHud } from './ui/hud';
 import { onLangChange } from './ui/i18n';
 import { createSelector } from './ui/selector';
@@ -152,12 +151,6 @@ function start(stage: Stage, catalog: Catalog): void {
   };
 
   let loading: AbortController | null = null;
-  const gestureHint = createGestureHint(canvas);
-  /** La pista de los gestos espera a que se vea la maqueta y acabe la guía; si esta ya los ha enseñado, no sale. */
-  const hintGestures = (): void => {
-    if (mounted && !loading && !titleScreen.isOpen() && !tour.isActive()) gestureHint.show();
-  };
-  tour.onGesturesTaught(gestureHint.skip);
   rig.onMoved(tour.explored);
   /** La primera partida desde la portada va guiada; con un enlace a un pueblo se juega sin guía. */
   const guideFirstGame = (): void => {
@@ -165,8 +158,6 @@ function start(stage: Stage, catalog: Catalog): void {
   };
   titleScreen.onToggle(guideFirstGame);
   guideFirstGame();
-  titleScreen.onToggle(hintGestures);
-  tour.onToggle(hintGestures);
   const sources = document.querySelector<HTMLDialogElement>('#sources')!;
   document.querySelector('#tour-again')!.addEventListener('click', () => {
     // Al cerrarse, la ventana devuelve el foco a su botón; después pasa al primer control de la guía.
@@ -214,7 +205,6 @@ function start(stage: Stage, catalog: Catalog): void {
       mount(data, controller);
       hud.setTown(town, false);
       share(town);
-      hintGestures();
     } catch (error) {
       if (controller.signal.aborted) return;
       loading = null;

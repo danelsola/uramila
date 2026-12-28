@@ -7,7 +7,7 @@ export type TourStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export interface TourFacts {
   /** Ya ha pasado por el selector: ha elegido un pueblo o se ha quedado con el que había. */
   chosen: boolean;
-  /** Ya sabe mover la maqueta: la ha movido, ha pulsado «Jarraitu» o ha ido directamente a lo siguiente. */
+  /** Ya sabe mover la maqueta: la ha movido, ha pulsado «Jarraitu» o ha ido directamente a lo siguiente. Con el dedo, siempre. */
   explored: boolean;
   phase: Phase;
   step: PrepStep;

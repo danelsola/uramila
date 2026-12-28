@@ -17,6 +17,10 @@ export const URA_OPACITY = 0.78;
 export const URBAN_STRENGTH = 0.24;
 export const STREETS_OPACITY = 0.24;
 export const RIVERS_OPACITY = 0.55;
+/** En pantallas táctiles, los cauces van más marcados y algo más gruesos: lo que se ensanchan a cada lado, en píxeles. */
+export const BOLD_RIVERS = { color: '#2A89BD', opacity: 0.82, widen: 0.8 } as const;
+/** Luz del cauce donde cabe la presa de madera, con ella en la mano. */
+export const BED_LIGHT = { color: '#8CF0FF', opacity: 0.9 } as const;
 /** Opacidad del agua simulada mientras se ve el mapa oficial. */
 export const SIMULATED_WATER_UNDER_MAP = 0.22;
 

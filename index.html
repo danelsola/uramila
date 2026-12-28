@@ -132,8 +132,20 @@
         </svg>
       </button>
 
-      <!-- Punto en el que caerá la pieza mientras se apunta con el dedo. -->
-      <div id="aim" class="aim" aria-hidden="true" hidden></div>
+      <!-- Pieza que se está ajustando con el dedo: un aro la señala y sus botones van con ella. La lleva src/ui/draftChip.ts. -->
+      <div id="draft-ring" class="draft-ring" aria-hidden="true" hidden></div>
+      <div id="draft" class="draft" role="group" data-i18n-aria="jokoa.doitu" hidden>
+        <button type="button" id="draft-place" class="main-button">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.8 4.8L19.5 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <span data-i18n="jokoa.jarri"></span>
+        </button>
+        <button type="button" id="draft-turn" data-i18n-aria="jokoa.biratu">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M19 12a7 7 0 11-2.1-5M19.5 3.5V8H15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <button type="button" id="draft-remove" data-i18n-aria="jokoa.kendu">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg>
+        </button>
+      </div>
 
       <p id="loading" class="loading"></p>
 
@@ -146,22 +158,10 @@
       <footer class="hud-bottom">
         <!-- Primera partida guiada: una frase por paso; el halo va en el control que toca. La lleva src/ui/tour.ts. -->
         <div id="tour" class="tour" role="group" tabindex="-1" data-i18n-aria="gida.izena" hidden>
-          <!-- Paso 2, solo en pantallas táctiles: dos dedos juntos que van de lado a lado, para girar. Lo enseña el CSS. -->
-          <svg class="two-fingers" viewBox="0 0 72 48" width="72" height="48" aria-hidden="true">
-            <path class="sideways" d="M8 41h56M13.5 35.5L8 41l5.5 5.5M58.5 35.5L64 41l-5.5 5.5" />
-            <g class="fingers">
-              <rect x="22" y="5" width="13" height="26" rx="6.5" />
-              <rect x="37" y="2" width="13" height="29" rx="6.5" />
-              <path d="M25 11.5a3.5 3.5 0 017 0V14a3.5 2.5 0 01-7 0zM40 8.5a3.5 3.5 0 017 0V11a3.5 2.5 0 01-7 0z" />
-            </g>
-          </svg>
           <p id="tour-text"></p>
           <button type="button" id="tour-next" data-i18n="gida.jarraitu" hidden></button>
           <button type="button" id="tour-skip" class="link-button" data-i18n="gida.saltatu"></button>
         </div>
-
-        <!-- Pista de los gestos táctiles, solo en la primera visita. La enseña src/ui/gestureHint.ts. -->
-        <p id="gestures" class="gestures" data-i18n="maketa.keinuak"></p>
 
         <!-- Reto de la localidad recién abierta. No bloquea: se va en cuanto se toca algo. -->
         <aside id="town-card" class="town-card" hidden>
@@ -229,6 +229,8 @@
             <button type="button" data-zone="hirigunea"><span data-i18n="jokoa.lagundua.hirigunea"></span> <small></small></button>
             <button type="button" data-zone="hegala"><span data-i18n="jokoa.lagundua.hegala"></span> <small></small></button>
           </div>
+          <!-- En pantallas táctiles, el nombre de la pieza elegida y dónde va: sustituye a la frase larga de encima. -->
+          <p id="tray-line" class="tray-line" aria-live="polite"></p>
           <p class="counter"><span class="sr-only" data-i18n="jokoa.jarrita"></span> <strong id="counter">0/6</strong></p>
           <button type="button" id="undo" class="plain" data-i18n-aria="jokoa.desegin" disabled>
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>

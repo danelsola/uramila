@@ -4,7 +4,6 @@ import { isWorse, pointsBetween, tenth, type Challenge, type Verdict } from '../
 import type { Hint } from '../game/hint';
 import type { Whereabouts, Zone, ZoneSpots } from '../game/zones';
 import { touchScreen } from '../config/app';
-import { dropPoint } from '../game/touch';
 import type { Epoch, PieceType, Rain, Scenario } from '../sim/config';
 import type { Town } from '../town/frame';
 import { createDialog, learnContent, sourcesContent } from './dialog';
@@ -67,8 +66,8 @@ export interface HudHandlers {
   onTool: (type: PieceType) => void;
   /** Empieza a arrastrar una pieza desde la barra. */
   onDragStart: (type: PieceType) => void;
-  /** `finger`: con el dedo, la pieza va por encima de él; de vuelta en la barra, soltarla no la pone. */
-  onDragMove: (x: number, y: number, finger?: 'aim' | 'cancel') => void;
+  /** `back`: el dedo ha vuelto a la barra, y soltarla ahí no la pone. */
+  onDragMove: (x: number, y: number, back: boolean) => void;
   onDragEnd: (x: number, y: number, dropped: boolean) => void;
   onUndo: () => void;
   onClear: () => void;
@@ -334,6 +333,9 @@ export function createHud(tour: Tour): Hud {
 
   /** Una sola frase sobre la barra: qué hace la pieza elegida y dónde ponerla. */
   const renderGuide = (): void => {
+    // En pantallas táctiles, lo mismo en pocas palabras y dentro de la bandeja.
+    const line = `jokoa.erretilua.${heldPiece ?? (placed > 0 ? 'ukitu' : 'hasiera')}`;
+    if (byId('tray-line').dataset.i18n !== line) setText(byId('tray-line'), line);
     const resting = app.dataset.phase === 'prep' && byId('remove').hidden;
     let key = heldPiece && `jokoa.gida.${heldPiece}`;
     if (!key && resting && !learnt) key = 'jokoa.gida.hasiera';
@@ -643,13 +645,10 @@ export function createHud(tour: Tour): Hud {
   /** Clic elige la pieza; arrastrar fuera del icono la lleva hasta la maqueta. */
   const connectPiece = (button: HTMLButtonElement, handlers: HudHandlers): void => {
     const tray = button.closest('.bar, .last')!;
-    /** Dónde caería la pieza: con el dedo, por encima de él y nunca con el dedo aún sobre la barra. */
-    const drop = ({ clientX, clientY, pointerType }: PointerEvent): { x: number; y: number; over: boolean } => {
-      const finger = pointerType === 'touch' && touchScreen.matches;
-      const at = dropPoint({ x: clientX, y: clientY }, finger);
+    /** ¿Está el dedo aún sobre la barra? Ahí no se pone nada. */
+    const isBack = ({ clientX: x, clientY: y, pointerType }: PointerEvent): boolean => {
       const { left, right, top, bottom } = tray.getBoundingClientRect();
-      const back = finger && clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
-      return { ...at, over: !back && document.elementFromPoint(at.x, at.y)?.id === 'maketa' };
+      return pointerType === 'touch' && touchScreen.matches && x >= left && x <= right && y >= top && y <= bottom;
     };
     const type = button.dataset.piece as PieceType;
     let from: { x: number; y: number } | null = null;
@@ -666,14 +665,12 @@ export function createHud(tour: Tour): Hud {
         dragging = true;
         handlers.onDragStart(type);
       }
-      if (!dragging) return;
-      const { x, y, over } = drop(event);
-      const finger = event.pointerType === 'touch' && touchScreen.matches;
-      handlers.onDragMove(x, y, finger ? (over ? 'aim' : 'cancel') : undefined);
+      if (dragging) handlers.onDragMove(event.clientX, event.clientY, isBack(event));
     });
     const end = (event: PointerEvent): void => {
       if (dragging) {
-        const { x, y, over } = drop(event);
+        const { clientX: x, clientY: y } = event;
+        const over = !isBack(event) && document.elementFromPoint(x, y)?.id === 'maketa';
         handlers.onDragEnd(x, y, event.type === 'pointerup' && over);
       }
       from = null;
@@ -850,6 +847,7 @@ export function createHud(tour: Tour): Hud {
     },
     setCount: (count, limit) => {
       byId('counter').textContent = `${count}/${limit}`;
+      app.classList.toggle('has-pieces', count > 0);
       undo.disabled = clear.disabled = count === 0;
       if (count < placed && app.dataset.phase === 'prep') announce(fill('jokoa.lagundua.kenduta', { n: String(count) }));
       placed = count;

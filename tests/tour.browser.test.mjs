@@ -1,98 +1,19 @@
-/**
- * La primera partida guiada, jugada en el Chrome instalado. La red va simulada (un valle liso con su río y su
- * casco), así que no depende de los servicios de mapas. Sin Chrome, estas pruebas se saltan.
- */
+/** La primera partida guiada, jugada en el Chrome instalado (véase `browser.mjs`). */
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { crc32, deflateSync } from 'node:zlib';
-import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
+import { launch, NARROW, PC, PHONE, SIDEWAYS } from './browser.mjs';
 
-/** PNG de `size` x `size` con el color RGBA que diga `paint` para cada píxel. */
-function png(size, paint) {
-  const rows = Buffer.alloc(size * (size * 4 + 1));
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) rows.set(paint(x / size, y / size), y * (size * 4 + 1) + 1 + x * 4);
-  const chunk = (type, data) => {
-    const body = Buffer.concat([Buffer.from(type), data]);
-    const ends = Buffer.alloc(8);
-    ends.writeUInt32BE(data.length, 0);
-    ends.writeUInt32BE(crc32(body), 4);
-    return Buffer.concat([ends.subarray(0, 4), body, ends.subarray(4)]);
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header.set([8, 6], 8);
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(rows)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
-
-const CLEAR = [0, 0, 0, 0];
-const INK = [90, 90, 90, 255];
-const inTown = (x, y) => Math.hypot(x - 0.5, y - 0.5) < 0.12;
-/** Terreno a 30 m: 32768 + 30 en formato Terrarium. */
-const TILE = png(512, () => [128, 30, 0, 255]);
-const RIVER = png(256, (_, y) => (Math.abs(y - 0.42) < 0.008 ? [0, 92, 230, 255] : CLEAR));
-const TOWN = png(256, (x, y) => (inTown(x, y) ? INK : CLEAR));
-const FLOOD = png(256, (_, y) => (Math.abs(y - 0.42) < 0.04 ? [255, 85, 0, 255] : CLEAR));
-const NOTHING = png(256, () => CLEAR);
-
-const layer = (url) => {
-  if (url.includes('mapterhorn')) return TILE;
-  if (url.includes('inundabilidad')) return FLOOD;
-  if (url.includes('LAYERS=has_rios')) return RIVER;
-  if (url.includes('EDI_') || url.includes('RED_TRANS')) return TOWN;
-  return NOTHING;
-};
-
-let dev;
-let browser;
+let chrome;
 let missing = false;
-
 before(async () => {
-  browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu'] }).catch(() => null);
-  if (!browser) {
-    missing = 'No hay Chrome instalado';
-    return;
-  }
-  const root = fileURLToPath(new URL('..', import.meta.url));
-  dev = await createServer({ root, server: { port: 0, host: '127.0.0.1', hmr: false }, logLevel: 'error' });
-  await dev.listen();
+  chrome = await launch();
+  if (!chrome) missing = 'No hay Chrome instalado';
 });
-after(async () => {
-  await browser?.close();
-  await dev?.close();
-});
+after(() => chrome?.close());
+const visit = (...where) => chrome.visit(...where);
 
 /** Más de lo que espera la guía desde que la maqueta se queda quieta. */
 const SETTLED_MS = 800;
-const PC = { viewport: { width: 1440, height: 900 } };
-const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-const NARROW = { ...PHONE, viewport: { width: 320, height: 568 } };
-const SIDEWAYS = { ...PHONE, viewport: { width: 844, height: 390 } };
-
-async function visit(options = PC, query = '') {
-  const context = await browser.newContext(options);
-  // Con la malla ligera la tormenta se calcula en una fracción del tiempo; la guía es la misma.
-  await context.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 }));
-  await context.route(/^https:/, (route) =>
-    route.fulfill({ body: layer(route.request().url()), contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } }),
-  );
-  const page = await context.newPage();
-  page.setDefaultTimeout(40000);
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${dev.httpServer.address().port}/${query}`);
-  const loaded = () => page.waitForSelector('#app[data-phase="prep"]:not(.switching)', { state: 'attached' });
-  await loaded();
-  return { context, page, errors, loaded };
-}
-
 /** Espera al paso y comprueba la frase, el halo entero, el aviso para lectores de pantalla y que la pastilla no tapa nada. */
 async function step(page, n, halo) {
   await page.waitForSelector(`#app[data-tour="${n}"]`, { state: 'attached' });
@@ -138,13 +59,6 @@ async function step(page, n, halo) {
   return got.text;
 }
 
-/** El pictograma de los dos dedos: si se ve, su animación y si deja pasar los toques. */
-const fingers = (page) =>
-  page.evaluate(() => {
-    const picture = document.querySelector('.two-fingers');
-    const { animationName } = getComputedStyle(picture.querySelector('.fingers'));
-    return picture.checkVisibility() && { animationName, pointerEvents: getComputedStyle(picture).pointerEvents };
-  });
 /** Lo que se lee, lo que va en negrita y si el texto cabe en su sitio y en la pantalla. */
 const reads = (page, selector) =>
   page.evaluate((selector) => {
@@ -157,8 +71,6 @@ const reads = (page, selector) =>
     };
   }, selector);
 const flag = (page) => page.evaluate(() => localStorage.getItem('ibaiari-gida'));
-/** ¿Se ve la pista de los gestos táctiles? */
-const hinted = (page) => page.evaluate(() => document.querySelector('#gestures').classList.contains('show'));
 const free = (page) => page.waitForSelector('#app:not(.touring) #tour', { state: 'hidden' });
 /** Toca la maqueta un poco por debajo de su centro, en terreno seco. */
 const tapModel = (page) => {
@@ -182,7 +94,6 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await page.waitForFunction(() => new URLSearchParams(location.search).has('herria'));
     await loaded();
     assert.equal(await step(page, 2, null), 'Arrastra la maqueta para girarla y usa la rueda para hacer zoom.');
-    assert.equal(await fingers(page), false);
     assert.equal(await page.textContent('#tour-next'), 'Seguir');
     // Un clic sin arrastrar no es explorar; y mientras se arrastra no se corta el gesto.
     await tapModel(page);
@@ -226,35 +137,38 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await context.close();
   });
 
-  for (const [held, phone] of [['vertical', PHONE], ['apaisado', SIDEWAYS]]) test(`los siete pasos en móvil ${held}: la guía enseña los gestos y la pista ya no sale`, async (t) => {
+  for (const [held, phone] of [['vertical', PHONE], ['apaisado', SIDEWAYS], ['muy estrecho', NARROW]]) test(`en móvil ${held} la guía no explica gestos y nunca ocupa más de una franja`, async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors } = await visit(phone);
-    const gestures = () => hinted(page);
+    /** Cada frase, entera en la pantalla y en dos líneas como mucho. */
+    const strip = async (n, halo) => {
+      const text = await step(page, n, halo);
+      const { fits } = await reads(page, '#tour-text');
+      const height = await page.evaluate(() => document.querySelector('#tour').offsetHeight);
+      assert.ok(fits && height <= 60, `paso ${n}: ${height} px`);
+      return text;
+    };
     await page.click('#play');
-    await step(page, 1, 'town-pill');
-    assert.equal(await fingers(page), false);
+    assert.equal(await strip(1, 'town-pill'), 'Sakatu hemen herria aukeratzeko.');
     await page.click('#town-pill');
     await page.locator('#towns').press('Escape'); // Se queda con el pueblo inicial.
-    assert.match(await step(page, 2, null), /^Hatz batekin mugitu; bi hatzekin batera alboetara biratu;/);
-    assert.deepEqual(await fingers(page), { animationName: 'two-fingers', pointerEvents: 'none' });
-    await page.tap('#compass');
-    await step(page, 3, 'guided-next');
-    assert.equal(await fingers(page), false);
-    await page.click('#guided-next');
-    await step(page, 4, 'basoa');
-    await page.click('.bar [data-piece="basoa"]');
-    await step(page, 5, null);
-    await tapModel(page);
-    await step(page, 6, 'start');
-    await page.click('#start');
-    await page.click('#skip');
-    await step(page, 7, 'views');
-    assert.equal(await gestures(), false);
-    await page.click('#replay'); // Empezar otra partida también la completa.
+    assert.match(await strip(3, 'guided-next'), /"Piezak jarri"/); // Sin paso 2: no hay giros que explicar.
+    assert.equal(await page.locator('.two-fingers, #gestures').count(), 0);
+    await page.tap('#guided-next');
+    await strip(4, 'basoa');
+    await page.tap('.bar [data-piece="basoa"]');
+    assert.match(await strip(5, null), /"Jarri"/);
+    const { width, height } = page.viewportSize();
+    await page.touchscreen.tap(width / 2, height * 0.53);
+    await strip(5, null); // Aún se está ajustando.
+    await page.tap('#draft-place');
+    await strip(6, 'start');
+    await page.tap('#start');
+    await page.tap('#skip');
+    await strip(7, 'views');
+    await page.tap('#replay'); // Empezar otra partida también la completa.
     await free(page);
     assert.equal(await flag(page), '1');
-    assert.equal(await gestures(), false);
-    assert.equal(await page.evaluate(() => localStorage.getItem('ibaiari-keinuak')), '1');
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -349,38 +263,6 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
       await page.click('#info');
       await page.click('#tour-again');
     }
-    await context.close();
-  });
-
-  test('en móvil, saltar la guía antes del paso 2 deja la pista de los gestos; en el 2, no', async (t) => {
-    if (missing) return t.skip(missing);
-    for (const at of [1, 2]) {
-      const { context, page } = await visit({ ...NARROW, reducedMotion: 'reduce' });
-      await page.click('#play');
-      await step(page, 1, 'town-pill');
-      if (at === 2) {
-        await page.click('#town-pill');
-        await page.locator('#towns').press('Escape');
-        await step(page, 2, null);
-        assert.equal((await fingers(page)).animationName, 'none'); // Quieto, pero a la vista.
-        assert.deepEqual(await reads(page, '#tour-text'), {
-          text: 'Hatz batekin mugitu; bi hatzekin batera alboetara biratu; pintzarekin zooma egin; iparrorratzak 90° biratzen du.',
-          bold: ['strong: Hatz batekin', 'strong: bi hatzekin', 'strong: pintzarekin', 'strong: iparrorratzak'],
-          fits: true,
-        });
-      }
-      await page.click('#tour-skip');
-      await free(page);
-      assert.equal(await hinted(page), at === 1);
-      if (at === 1) {
-        const text = 'Hatz batekin mugitu; bi hatzekin biratu eta zooma egin.';
-        assert.deepEqual(await reads(page, '#gestures'), { text, bold: ['strong: Hatz batekin', 'strong: bi hatzekin'], fits: true });
-      }
-      await context.close();
-    }
-    const { context, page } = await visit(PHONE, '?herria=tolosa');
-    assert.equal(await page.isVisible('#tour'), false);
-    await page.waitForFunction(() => document.querySelector('#gestures').classList.contains('show'));
     await context.close();
   });
 

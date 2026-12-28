@@ -2,7 +2,7 @@ import { Raycaster, Vector2, Vector3, type PerspectiveCamera } from 'three';
 import { touchScreen } from '../config/app';
 import type { GroundSurface, MapPoint } from '../terrain/ground';
 import { keyIsTaken } from '../ui/keys';
-import { AIM_DELAY_MS, dropPoint, isPan } from './touch';
+import { isPan, type Point } from './touch';
 
 /** Movimiento máximo, en píxeles, para que un toque no cuente como arrastre. */
 const TAP_PX = 8;
@@ -10,10 +10,16 @@ const SIGHT_SPEED = 0.16;
 
 export interface PlacementHandlers {
   isPlacing: () => boolean;
-  /** La pieza en la mano pasa por este punto; null si sale de la maqueta. `aiming`: apunta un dedo. */
-  onHover: (point: MapPoint | null, aiming?: boolean) => void;
+  /** La pieza en la mano pasa por este punto; null si sale de la maqueta. */
+  onHover: (point: MapPoint | null) => void;
   /** Toque o clic sobre la maqueta. */
   onTap: (point: MapPoint | null) => void;
+  /** Lo mismo con el dedo en una pantalla táctil: ahí la pieza no se pone, se queda para ajustarla. */
+  onTouch: (point: MapPoint | null, finger: Point) => void;
+  /** ¿Agarra este dedo la pieza que se está ajustando? Entonces la arrastra a ella y no a la maqueta. */
+  onGrab: (finger: Point) => boolean;
+  onDrag: (finger: Point) => void;
+  onDrop: () => void;
   /** ¿Hay una pieza que se pueda girar? */
   canTurn: () => boolean;
   /** Mayús + rueda: un paso de giro en un sentido u otro. */
@@ -54,23 +60,25 @@ export function createPlacement(
   /** El gesto actual ya es de cámara: no coloca nada al soltar. */
   let gesture = false;
 
-  /** En una pantalla táctil, un dedo también desplaza la cámara con una pieza en la mano. */
+  /** En una pantalla táctil, un dedo desplaza la maqueta salvo que agarre la pieza que se está ajustando. */
   const pans = (event: PointerEvent): boolean => event.pointerType === 'touch' && touchScreen.matches;
-  /** El dedo lleva un rato quieto: enseña dónde caerá la pieza, por encima de él. */
-  let aiming = false;
-  let aimTimer = 0;
-  const stopAiming = (): void => {
-    clearTimeout(aimTimer);
-    aiming = false;
-  };
-  const aimAt = (finger: { x: number; y: number }): MapPoint | null => {
-    const { x, y } = dropPoint(finger, aiming);
-    return pointAt(x, y);
-  };
+  const fingerOf = ({ clientX, clientY }: PointerEvent): Point => ({ x: clientX, y: clientY });
+  /** El dedo que arrastra la pieza. Los demás que lleguen mientras tanto no cuentan. */
+  let dragger: number | null = null;
 
+  // En fase de captura, para decidir antes que OrbitControls si el dedo mueve la pieza o la maqueta.
+  canvas.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (dragger !== null || pointers.size > 0 || !pans(event) || !handlers.onGrab(fingerOf(event))) return;
+      dragger = event.pointerId;
+      canvas.setPointerCapture(event.pointerId);
+    },
+    { capture: true },
+  );
   canvas.addEventListener('pointerdown', (event) => {
+    if (dragger !== null) return;
     pointers.add(event.pointerId);
-    stopAiming();
     if (pointers.size > 1) {
       gesture = true;
       handlers.onHover(null);
@@ -78,30 +86,17 @@ export function createPlacement(
     }
     gesture = event.button !== 0;
     start = { x: event.clientX, y: event.clientY };
-    if (pans(event)) {
-      if (!handlers.isPlacing()) return;
-      aimTimer = window.setTimeout(() => {
-        if (gesture || !handlers.isPlacing()) return;
-        aiming = true;
-        handlers.onHover(aimAt(start), true);
-      }, AIM_DELAY_MS);
-    } else if (event.pointerType !== 'mouse' && handlers.isPlacing()) {
+    if (!pans(event) && event.pointerType !== 'mouse' && handlers.isPlacing()) {
       handlers.onHover(pointAt(event.clientX, event.clientY));
     }
   });
   canvas.addEventListener('pointermove', (event) => {
     if (pans(event)) {
-      const finger = { x: event.clientX, y: event.clientY };
-      if (gesture) return;
-      if (isPan(start, finger)) {
-        gesture = true;
-        if (aiming) handlers.onHover(null);
-        stopAiming();
-      } else if (aiming) {
-        handlers.onHover(aimAt(finger), true);
-      }
+      if (event.pointerId === dragger) handlers.onDrag(fingerOf(event));
+      else if (isPan(start, fingerOf(event))) gesture = true;
       return;
     }
+    if (dragger !== null) return;
     const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_PX;
     const mouse = event.pointerType === 'mouse';
     if (pointers.size > 0 && moved && (mouse || !handlers.isPlacing())) gesture = true;
@@ -111,16 +106,30 @@ export function createPlacement(
     }
   });
   const release = (event: PointerEvent): void => {
+    if (event.pointerId === dragger) {
+      dragger = null;
+      handlers.onDrop();
+      return;
+    }
     const known = pointers.delete(event.pointerId);
     if (known && pointers.size === 0 && !gesture && event.type === 'pointerup') {
-      handlers.onTap(aimAt({ x: event.clientX, y: event.clientY }));
+      const point = pointAt(event.clientX, event.clientY);
+      if (pans(event)) handlers.onTouch(point, fingerOf(event));
+      else handlers.onTap(point);
     }
-    stopAiming();
     if (event.pointerType !== 'mouse') handlers.onHover(null);
   };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('pointerleave', () => handlers.onHover(null));
+  // Tras un toque el navegador inventa un clic, que caería en los botones que acaban de salir junto a la pieza.
+  canvas.addEventListener(
+    'touchend',
+    (event) => {
+      if (touchScreen.matches && event.cancelable) event.preventDefault();
+    },
+    { passive: false },
+  );
 
   // En fase de captura, para llegar antes que el zoom de OrbitControls.
   let rolled = 0;

@@ -2,8 +2,10 @@ import {
   CanvasTexture,
   Color,
   DataTexture,
+  LinearFilter,
   LinearMipmapLinearFilter,
   NoColorSpace,
+  RedFormat,
   SRGBColorSpace,
   Texture,
   Vector3,
@@ -31,8 +33,11 @@ export const overlayUniforms = {
   uUrban: { value: blank as Texture },
   uRivers: { value: blank as Texture },
   uStreets: { value: blank as Texture },
+  /** Cauce donde cabe la presa y cuánto brilla. Solo lo mira el terreno en pantallas táctiles. */
+  uBed: { value: blank as Texture },
+  uBedGlow: { value: 0 },
 };
-const LAYER_UNIFORMS = ['uUraLevels', 'uUrban', 'uRivers', 'uStreets'] as const;
+const LAYER_UNIFORMS = ['uUraLevels', 'uUrban', 'uRivers', 'uStreets', 'uBed'] as const;
 
 /** Libera las capas de la localidad anterior. */
 export function clearOverlays(): void {
@@ -43,6 +48,8 @@ export function clearOverlays(): void {
   }
   setUraSteps(0);
   fades.fill(0);
+  bedLit = false;
+  overlayUniforms.uBedGlow.value = 0;
   overlayUniforms.uUraReveal.value.set(0, 0, 0);
 }
 
@@ -260,6 +267,20 @@ export async function loadUra(frame: Frame, footprint: Promise<Footprint | null>
 const FADE_SECONDS = 0.5;
 /** Escalones que se ven: 0 ninguno, 1 T=10, 2 suma T=100 y 3 suma T=500. */
 let uraSteps = 0;
+/** ¿Se ilumina el cauce de la presa? */
+let bedLit = false;
+/** Cauce en el que cabe la presa, de 0 a 255 por celda (`damBed`). */
+export function setBed(glow: Uint8Array, n: number): void {
+  const texture = new DataTexture(glow, n, n, RedFormat);
+  texture.minFilter = texture.magFilter = LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  overlayUniforms.uBed.value = texture;
+}
+export function lightBed(on: boolean): void {
+  bedLit = on;
+}
+
 /** Avance del fundido de cada nivel, de 0 a 1. */
 const fades = [0, 0, 0];
 
@@ -282,5 +303,12 @@ export function stepOverlays(dt: number): boolean {
     overlayUniforms.uUraReveal.value.setComponent(k, URA_OPACITY * next * next * (3 - 2 * next));
     busy = true;
   });
+  const glow = overlayUniforms.uBedGlow;
+  const lit = bedLit ? 1 : 0;
+  if (glow.value !== lit) {
+    const step = reducedMotion.matches ? 1 : dt / FADE_SECONDS;
+    glow.value = lit > glow.value ? Math.min(1, glow.value + step) : Math.max(0, glow.value - step);
+    busy = true;
+  }
   return busy;
 }

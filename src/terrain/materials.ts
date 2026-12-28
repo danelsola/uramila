@@ -1,10 +1,13 @@
 import { Color, MeshStandardMaterial, SRGBColorSpace, Vector2 } from 'three';
 import {
   BASE_Y,
+  BED_LIGHT,
+  BOLD_RIVERS,
   COLORS,
   RIVERS_OPACITY,
   STREETS_OPACITY,
   URBAN_STRENGTH,
+  touchScreen,
 } from '../config/app';
 import { overlayUniforms } from '../overlays/overlays';
 import type { Scale } from '../town/scale';
@@ -38,6 +41,24 @@ export const LEVELS_GLSL = `
     return vec4(tint / max(amount, 1e-4), min(1.0, amount));
   }`;
 
+/** Trazo de los cauces. El refuerzo compensa lo que se diluyen los trazos finos al verse pequeños. */
+const RIVER_GLSL = `float river = min(1.0, texture2D(uRivers, vMapPos, -0.7).a * 2.0) * step(0.0, vMetres);`;
+/**
+ * En una pantalla pequeña el mismo trazo se pierde en el verde: se ensancha unos píxeles, siempre los mismos a cualquier
+ * distancia, y debajo va la luz del cauce donde cabe la presa.
+ */
+const BOLD_RIVER_GLSL = `
+        // Igual en todas direcciones sobre el mapa: con el escorzo de cada una, de lado el trazo se rompía en puntos.
+        float reach = length(dFdx(vMapPos)) * uRiverWiden;
+        vec2 aside = vec2(reach, 0.0);
+        vec2 ahead = vec2(0.0, reach);
+        float ink = texture2D(uRivers, vMapPos, -0.7).a;
+        ink = max(ink, max(texture2D(uRivers, vMapPos + aside, -0.7).a, texture2D(uRivers, vMapPos - aside, -0.7).a));
+        ink = max(ink, max(texture2D(uRivers, vMapPos + ahead, -0.7).a, texture2D(uRivers, vMapPos - ahead, -0.7).a));
+        float river = min(1.0, ink * 2.0) * step(0.0, vMetres);
+        float bed = texture2D(uBed, vec2(vMapPos.x, 1.0 - vMapPos.y)).r * uBedGlow * step(0.0, vMetres);
+        ground = blendLayer(ground, uBedTint, bed * uBedOpacity);`;
+
 const colorOf = ([r, g, b]: readonly [number, number, number]): Color =>
   new Color().setRGB(r / 255, g / 255, b / 255, SRGBColorSpace);
 
@@ -46,6 +67,7 @@ const colorOf = ([r, g, b]: readonly [number, number, number]): Color =>
  * Los colores del papel dependen de `rain`, la lluvia anual del municipio en mm.
  */
 export function terrainMaterial({ coastal, low, high }: Relief, scale: Scale, rain?: number): MeshStandardMaterial {
+  const bold = touchScreen.matches;
   const palette = paletteFor(rain);
   // En el interior la rampa va del fondo del valle a la cima local, esté a la cota que esté.
   const ramp = coastal ? COAST_RAMP : ([low, high] as const);
@@ -62,8 +84,11 @@ export function terrainMaterial({ coastal, low, high }: Relief, scale: Scale, ra
       uUrbanTint: { value: new Color(COLORS.urban).convertLinearToSRGB() },
       uUrbanStrength: { value: URBAN_STRENGTH },
       uStreetsOpacity: { value: STREETS_OPACITY },
-      uRiverTint: { value: new Color(COLORS.river) },
-      uRiverOpacity: { value: RIVERS_OPACITY },
+      uRiverTint: { value: new Color(bold ? BOLD_RIVERS.color : COLORS.river) },
+      uRiverOpacity: { value: bold ? BOLD_RIVERS.opacity : RIVERS_OPACITY },
+      uRiverWiden: { value: BOLD_RIVERS.widen },
+      uBedTint: { value: new Color(BED_LIGHT.color) },
+      uBedOpacity: { value: BED_LIGHT.opacity },
     });
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -93,6 +118,7 @@ export function terrainMaterial({ coastal, low, high }: Relief, scale: Scale, ra
         varying float vMetres;
         varying float vSlope;
         varying vec2 vMapPos;
+        ${bold ? 'uniform sampler2D uBed;\n        uniform vec3 uBedTint;\n        uniform float uBedGlow, uBedOpacity, uRiverWiden;' : ''}
         ${BLEND_GLSL}
         ${LEVELS_GLSL}`,
       )
@@ -108,12 +134,14 @@ export function terrainMaterial({ coastal, low, high }: Relief, scale: Scale, ra
         vec3 sepia = street.a > 0.0 ? sRGBTransferOETF(vec4(street.rgb / street.a, 1.0)).rgb : vec3(1.0);
         ground *= pow(mix(vec3(1.0), sepia, min(1.0, street.a * 1.8) * uStreetsOpacity), vec3(2.2));
         // Solo en tierra: bajo cota 0 ya hay agua, y el trazo oficial sigue mar adentro.
-        float river = min(1.0, texture2D(uRivers, vMapPos, -0.7).a * 2.0) * step(0.0, vMetres);
+        ${bold ? BOLD_RIVER_GLSL : RIVER_GLSL}
         ground = blendLayer(ground, uRiverTint, river * uRiverOpacity);
         vec4 levels = uraLevels(vMapPos);
         diffuseColor.rgb = blendLayer(ground, levels.rgb, levels.a);`,
       );
   };
+  // El sombreador depende de la pantalla, no solo del código de la función: cada versión lleva su programa.
+  material.customProgramCacheKey = () => `relieve-${bold}`;
   return material;
 }
 

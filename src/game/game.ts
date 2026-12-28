@@ -1,8 +1,8 @@
-import type { PerspectiveCamera } from 'three';
+import { MathUtils, type PerspectiveCamera } from 'three';
 import { createSound } from '../audio/sound';
-import { QUALITY, reducedMotion, SIMULATED_WATER_UNDER_MAP } from '../config/app';
+import { MODEL_SIZE, QUALITY, reducedMotion, SIMULATED_WATER_UNDER_MAP, touchScreen } from '../config/app';
 import { isBlank, type UraAreas } from '../overlays/levels';
-import { loadUra, setUraSteps, uraCover, type Footprint } from '../overlays/overlays';
+import { lightBed, loadUra, setBed, setUraSteps, uraCover, type Footprint } from '../overlays/overlays';
 import type { CameraRig } from '../scene/controls';
 import type { Rain } from '../scene/rain';
 import {
@@ -10,6 +10,7 @@ import {
   MAX_PIECES,
   PEAKS,
   PIECE_TYPES,
+  pieceSpec,
   watched,
   type PieceType,
   type Scenario,
@@ -21,16 +22,18 @@ import type { MapPoint } from '../terrain/ground';
 import { createBuildings, type Buildings } from '../terrain/buildings';
 import type { TownData } from '../town/loader';
 import type { Waterways, World } from '../town/world';
-import { createAim } from '../ui/aim';
+import { createDraftChip } from '../ui/draftChip';
 import type { Hud, Outcome, PrepStep } from '../ui/hud';
 import { keyIsTaken } from '../ui/keys';
 import { covers, PieceView, type PlacedPiece } from './pieceView';
 import { createPlacement } from './placement';
 import { goalFor, isWon, verdictOf } from './challenge';
+import { damBed } from './damBed';
 import { hintFor, wallsHurt } from './hint';
 import { discover, findingsIn, Marks } from './progress';
-import { OFF_TOWN, settle, whyInvalid, type Board } from './rules';
+import { nearestSpot, OFF_TOWN, settle, whyInvalid, type Board } from './rules';
 import { Simulation } from './simulation';
+import { grabs, reopened, type Point } from './touch';
 import type { ZoneSpots } from './zones';
 
 /** Distancia a la que un toque alcanza una pieza ya colocada, en metros. */
@@ -96,11 +99,19 @@ interface Stay {
   buildings: Buildings | null;
 }
 
+/** Pieza que se está ajustando con el dedo: aún no cuenta, o es una ya puesta que se ha vuelto a abrir. */
+interface Draft {
+  piece: PlacedPiece;
+  /** La pieza puesta que se está cambiando; sigue en su sitio hasta que se confirma. */
+  origin: PlacedPiece | null;
+  /** Por qué no cabe donde está, o null si cabe. */
+  problem: string | null;
+}
+
 /** Reglas y fases del juego: PREP, RAIN y RESULT. Dura toda la visita; las localidades entran y salen. */
 export function createGame(deps: Deps): Game {
   const { camera, canvas, rig, rain, hud, invalidate, refreshShadows } = deps;
   const sound = createSound();
-  const aim = createAim();
 
   let stay: Stay | null = null;
   /** Cargando otra localidad: la maqueta sigue a la vista, pero no se juega. */
@@ -114,6 +125,9 @@ export function createGame(deps: Deps): Game {
   let tool: PieceType | null = null;
   let selected: PlacedPiece | null = null;
   let ghost: PlacedPiece | null = null;
+  let draft: Draft | null = null;
+  /** Del dedo que arrastra la pieza a su centro: así no salta al agarrarla. */
+  let grip: Point | null = null;
   /** Tipo que se lleva arrastrando desde la barra. */
   let draggedType: PieceType | null = null;
   /** El suelo permeable que se lleva en la mano está fuera del casco. */
@@ -145,11 +159,14 @@ export function createGame(deps: Deps): Game {
     (inflowShape(scenario.rain, time) * PEAKS[scenario.epoch][scenario.rain].inflow) / PEAKS.e2100.euriJasa.inflow;
 
   // --- Piezas -------------------------------------------------------------
-  const canTurn = (): boolean =>
-    canPlace() && isLinear(selected ? selected.type : (draggedType ?? tool));
+  /** El tipo que se tiene entre manos: el de la pieza que se ajusta, el que se arrastra o el elegido. */
+  const heldType = (): PieceType | null => draft?.piece.type ?? draggedType ?? tool;
+  const canTurn = (): boolean => canPlace() && isLinear(selected ? selected.type : heldType());
   const syncTurning = (): void => {
-    hud.setTurnable(canTurn());
+    // Con el dedo, el botón de girar va junto a la pieza.
+    hud.setTurnable(canTurn() && !touchScreen.matches);
     rig.setTurning(canTurn());
+    lightBed(touchScreen.matches && canPlace() && heldType() === 'presa');
   };
   const makeRoom = (): void => {
     if (!stay) return;
@@ -188,9 +205,9 @@ export function createGame(deps: Deps): Game {
     changed();
   };
   /** Pieza lista para poner en un punto: con el imán al cauce, orientada y girada. */
-  const shape = (on: Board, type: PieceType, point: MapPoint, bornAt: number): PlacedPiece => {
+  const shape = (on: Board, type: PieceType, point: MapPoint, bornAt: number, by = turn): PlacedPiece => {
     const { x, y } = settle(on, type, point.x, point.y);
-    return { type, x, y, ...orient(on, type, x, y, turn), turn, bornAt };
+    return { type, x, y, ...orient(on, type, x, y, by), turn: by, bornAt };
   };
   /** Al salir del casco con el suelo permeable se avisa una vez; al volver a entrar, el aviso se quita. */
   const warnOffTown = (off: boolean): void => {
@@ -199,19 +216,15 @@ export function createGame(deps: Deps): Game {
     canvas.classList.toggle('blocked', off);
     hud.showNotice(off ? OFF_TOWN : null);
   };
-  /** Con el dedo (`aiming`), además de la pieza se marca el punto exacto en el que va a caer. */
-  const showGhost = (point: MapPoint | null, type: PieceType | null = tool, aiming = false): void => {
+  const showGhost = (point: MapPoint | null, type: PieceType | null = tool): void => {
+    if (draft) return; // La pieza que se ajusta con el dedo ocupa su sitio.
     const on = board();
     ghost = point && type && on && canPlace() ? shape(on, type, point, -1e9) : null;
-    if (!ghost || !aiming) aim.hide();
+    // Al arrastrarla desde la barra con el dedo, ya va con el imán con el que se quedará.
+    if (ghost && on && type && draggedType && touchScreen.matches) ghost = magnet(on, ghost, pieces);
     if (ghost && on) {
       const problem = whyInvalid(on, ghost, pieces);
       stay?.ghostView.setValid(problem === null, problem === OFF_TOWN);
-      if (aiming && stay) {
-        const { left, top, width, height } = canvas.getBoundingClientRect();
-        const spot = stay.world.ground.place(ghost).project(camera);
-        aim.show(left + ((spot.x + 1) / 2) * width, top + ((1 - spot.y) / 2) * height, problem === null);
-      }
       warnOffTown(problem === OFF_TOWN);
     } else {
       // El aviso se queda a leer, pero el cursor vuelve a ser el de siempre.
@@ -238,6 +251,22 @@ export function createGame(deps: Deps): Game {
     liveLeft = left;
     hud.setLive(left);
   };
+  /** Deja una pieza nueva en la maqueta. */
+  const put = (piece: PlacedPiece): void => {
+    const on = board();
+    // En una ladera seca se puede poner, pero conviene saberlo.
+    const dry = on && piece.type === 'presa' && settle(on, piece.type, piece.x, piece.y).dry;
+    hud.showNotice(dry ? 'jokoa.oharra.lehorra' : null);
+    sound.tap(true);
+    pieces.push(piece);
+    justPlaced = piece;
+    if (phase === 'rain') {
+      simulation.addPiece(scenario, piece);
+      setLive(false);
+    }
+    if (phase === 'rain' || pieces.length >= MAX_PIECES) setTool(null);
+    changed();
+  };
   /** Devuelve si la pieza ha quedado puesta. */
   const place = (type: PieceType, point: MapPoint): boolean => {
     const on = board();
@@ -252,18 +281,7 @@ export function createGame(deps: Deps): Game {
       hud.showNotice(problem);
       return false;
     }
-    // En una ladera seca se puede poner, pero conviene saberlo.
-    const dry = type === 'presa' && settle(on, type, point.x, point.y).dry;
-    hud.showNotice(dry ? 'jokoa.oharra.lehorra' : null);
-    sound.tap(true);
-    pieces.push(piece);
-    justPlaced = piece;
-    if (phase === 'rain') {
-      simulation.addPiece(scenario, piece);
-      setLive(false);
-    }
-    if (phase === 'rain' || pieces.length >= MAX_PIECES) setTool(null);
-    changed();
+    put(piece);
     return true;
   };
   const remove = (piece: PlacedPiece | null | undefined): void => {
@@ -274,6 +292,103 @@ export function createGame(deps: Deps): Game {
     sound.tap(false);
     changed();
   };
+
+  // --- Ajuste con el dedo: tocar, arrastrar y confirmar -------------------
+  /** Imán del dedo: si la pieza no cabe donde ha caído, o la presa queda en seco, va al sitio bueno más próximo. */
+  const magnet = (on: Board, piece: PlacedPiece, others: readonly PlacedPiece[]): PlacedPiece => {
+    const { type } = piece;
+    const at = (x: number, y: number): PlacedPiece => ({ ...piece, x, y, ...orient(on, type, x, y, piece.turn) });
+    const fits = (x: number, y: number): boolean => whyInvalid(on, at(x, y), others) === null;
+    const dry = type === 'presa' && settle(on, type, piece.x, piece.y).dry;
+    if (!dry && whyInvalid(on, piece, others) === null) return piece;
+    const spot = nearestSpot(on, piece, fits, type === 'presa' ? on.streams : undefined);
+    return spot ? at(spot.x, spot.y) : piece;
+  };
+  /** Pone la pieza que se ajusta en un punto, con su imán, y la enseña. */
+  const shapeDraft = (type: PieceType, point: MapPoint, by: number, origin: PlacedPiece | null, still = false): void => {
+    const on = board();
+    if (!on || !stay) return;
+    const others = pieces.filter((piece) => piece !== origin);
+    // Al abrir una pieza puesta o girarla (`still`), no se mueve de donde está mientras quepa.
+    const kept: PlacedPiece = { type, x: point.x, y: point.y, ...orient(on, type, point.x, point.y, by), turn: by, bornAt: -1e9 };
+    const stays = still && whyInvalid(on, kept, others) === null;
+    const piece = stays ? kept : magnet(on, shape(on, type, point, -1e9, by), others);
+    const opened = draft === null;
+    draft = { piece, origin, problem: whyInvalid(on, piece, others) };
+    placement.sight = point;
+    stay.ghostView.setValid(draft.problem === null, draft.problem === OFF_TOWN);
+    stay.ghostView.draw([piece], null, 0);
+    if (opened) {
+      chip.open(isLinear(type));
+      rig.setPlacing(true);
+      changed();
+    }
+    chip.setValid(draft.problem === null);
+    invalidate();
+  };
+  /** Cierra el ajuste sin guardar nada: una pieza nueva desaparece y una ya puesta se queda como estaba. */
+  const closeDraft = (): void => {
+    if (!draft) return;
+    draft = null;
+    dropGrip();
+    chip.close();
+    stay?.ghostView.draw([], null, 0);
+    rig.setPlacing(tool !== null);
+    changed();
+  };
+  const confirmDraft = (): void => {
+    if (!draft) return;
+    const { piece, origin, problem } = draft;
+    if (problem) {
+      hud.showNotice(problem);
+      return;
+    }
+    closeDraft();
+    if (!origin) {
+      put(piece);
+      return;
+    }
+    hud.showNotice(null);
+    Object.assign(origin, piece);
+    sound.tap(true);
+    changed();
+  };
+  /** Al pasar a otra cosa, la pieza que ya está en buen sitio se queda; la que no cabe se va. Solo `✕` la quita. */
+  const settleDraft = (): void => {
+    if (draft?.problem === null) confirmDraft();
+    else closeDraft();
+  };
+  const removeDraft = (): void => {
+    if (!draft) return;
+    const { origin } = draft;
+    closeDraft();
+    hud.showNotice(null);
+    if (origin) remove(origin);
+    else sound.tap(false);
+  };
+  const dropGrip = (): void => {
+    if (!grip) return;
+    grip = null;
+    rig.hold(false);
+    chip.setDragging(false);
+  };
+  const chip = createDraftChip({ onConfirm: confirmDraft, onTurn: () => rotate(1), onRemove: removeDraft });
+  /** Dónde se ve en la ventana un punto de la maqueta. */
+  const screenOf = (point: MapPoint): Point => {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    const spot = stay!.world.ground.place(point).project(camera);
+    return { x: left + ((spot.x + 1) / 2) * width, y: top + ((1 - spot.y) / 2) * height };
+  };
+  /** Lo que ocupa una pieza en pantalla, en píxeles desde su centro. */
+  const radiusOf = ({ type, x, y }: PlacedPiece): number => {
+    const { ground } = stay!.world;
+    const { radius, cells } = pieceSpec(type, ground.wide);
+    const metres = radius ?? (cells![QUALITY.segments][0] / QUALITY.segments / 2) * ground.sideM;
+    const away = camera.position.distanceTo(ground.place({ x, y }));
+    const perPixel = (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * away) / canvas.clientHeight;
+    return ((metres / ground.sideM) * MODEL_SIZE) / perPixel;
+  };
+
   /** Punto de la maqueta en el centro de la pantalla. */
   const aimAtCentre = (): MapPoint => {
     const rect = canvas.getBoundingClientRect();
@@ -285,6 +400,12 @@ export function createGame(deps: Deps): Game {
   const rotate = (steps: 1 | -1): void => {
     const on = board();
     if (!on || !canTurn()) return;
+    if (draft) {
+      const { piece, origin } = draft;
+      shapeDraft(piece.type, piece, piece.turn + steps * TURN, origin, true);
+      sound.tap(true);
+      return;
+    }
     const placed = selected ?? (ghost ? null : justPlaced);
     if (!placed) {
       turn += steps * TURN;
@@ -304,13 +425,48 @@ export function createGame(deps: Deps): Game {
   };
 
   const placement = createPlacement(canvas, camera, () => stay?.world.ground ?? null, {
-    isPlacing: () => canPlace() && tool !== null,
+    isPlacing: () => canPlace() && (tool !== null || draft !== null),
     canTurn,
     onTurn: rotate,
-    onHover: (point, aiming) => {
-      if (point) placement.sight = point;
-      showGhost(point, tool, aiming);
+    onHover: (point) => {
+      if (point && !draft) placement.sight = point;
+      showGhost(point);
     },
+    onTouch: (point, finger) => {
+      if (!canPlace()) return;
+      // Una pieza ya puesta se vuelve a abrir donde está; con la tormenta en marcha, no.
+      const holding = tool !== null || draft !== null;
+      const others = phase === 'prep' ? pieces.filter((piece) => piece !== draft?.origin) : [];
+      const hit = others[reopened(finger, others.map(screenOf), holding)];
+      if (hit) {
+        settleDraft();
+        setTool(null);
+        shapeDraft(hit.type, hit, hit.turn, hit, true);
+      } else if (!point) {
+        return;
+      } else if (draft) {
+        shapeDraft(draft.piece.type, point, draft.piece.turn, draft.origin);
+      } else if (tool && pieces.length >= MAX_PIECES) {
+        hud.showNotice('jokoa.oharra.beteta');
+      } else if (tool) {
+        shapeDraft(tool, point, 0, null);
+      }
+    },
+    onGrab: (finger) => {
+      if (!draft || !canPlace()) return false;
+      const at = screenOf(draft.piece);
+      if (!grabs(finger, at, radiusOf(draft.piece))) return false;
+      grip = { x: at.x - finger.x, y: at.y - finger.y };
+      rig.hold(true);
+      chip.setDragging(true);
+      return true;
+    },
+    onDrag: (finger) => {
+      if (!draft || !grip) return;
+      const point = placement.pointAt(finger.x + grip.x, finger.y + grip.y);
+      if (point) shapeDraft(draft.piece.type, point, draft.piece.turn, draft.origin);
+    },
+    onDrop: dropGrip,
     onTap: (point) => {
       if (!canPlace()) return;
       const hit =
@@ -335,6 +491,7 @@ export function createGame(deps: Deps): Game {
     if (!canPlace() || keyIsTaken(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     const index = Number(event.key) - 1;
     if (Number.isInteger(index) && index >= 0 && index < PIECE_TYPES.length) {
+      settleDraft();
       // Quien elige desde la barra o las zonas sigue ahí; los demás pasan a apuntar en la maqueta.
       if (!document.activeElement?.closest('.pieces, #assist')) canvas.focus({ preventScroll: true });
       setTool(PIECE_TYPES[index]);
@@ -344,10 +501,17 @@ export function createGame(deps: Deps): Game {
       rotate(1);
     } else if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();
-      if (phase === 'prep') remove(selected ?? pieces.at(-1));
+      if (draft) removeDraft();
+      else if (phase === 'prep') remove(selected ?? pieces.at(-1));
+    } else if (event.key === 'Escape' && draft) {
+      closeDraft();
     } else if (event.key === 'Escape') {
       setTool(null);
       select(null);
+    } else if (event.key === 'Enter' && draft) {
+      if (document.activeElement !== canvas) return;
+      event.preventDefault();
+      confirmDraft();
     } else if (event.key === 'Enter' && tool && document.activeElement === canvas) {
       event.preventDefault();
       place(tool, placement.sight);
@@ -380,7 +544,10 @@ export function createGame(deps: Deps): Game {
     step = next;
     stepAt = performance.now();
     hud.setStep(next);
+    frameStep();
   };
+  /** Con el dedo, las piezas se colocan en vista de tablero y la tormenta se ve a ras del valle. */
+  const frameStep = (): void => rig.setStance(phase !== 'prep' ? 'storm' : step === 'place' ? 'board' : 'open');
   /** Objetivo de la casilla y retos superados. */
   const showProgress = (): void => {
     if (!stay) return;
@@ -458,10 +625,12 @@ export function createGame(deps: Deps): Game {
     if (performance.now() - stepAt < SETTLE_MS) return;
     // La tormenta empieza sin el mapa oficial encima; el botón lo vuelve a poner.
     hideUra();
+    settleDraft();
     setTool(null);
     select(null);
     phase = 'rain';
     hud.setPhase('rain');
+    frameStep();
     setPaused(false);
     setLive(pieces.length < MAX_PIECES);
     hud.setProgress(0);
@@ -483,6 +652,7 @@ export function createGame(deps: Deps): Game {
     stay?.world.flood.setOpacity(0);
     stay?.ways?.falls.setFlow(riverFlow(0), null);
     hud.setPhase('prep');
+    frameStep();
     invalidate();
   };
 
@@ -511,27 +681,35 @@ export function createGame(deps: Deps): Game {
 
   hud.connect({
     onScenario: setScenario,
-    onTool: (type) => setTool(tool === type ? null : type),
+    onTool: (type) => {
+      settleDraft();
+      setTool(tool === type ? null : type);
+    },
     onDragStart: (type) => {
+      settleDraft();
       setTool(null);
       select(null);
       hud.setTool(type);
       draggedType = type;
       syncTurning();
     },
-    onDragMove: (x, y, finger) =>
-      showGhost(finger === 'cancel' ? null : placement.pointAt(x, y), draggedType, finger === 'aim'),
+    onDragMove: (x, y, back) => showGhost(back ? null : placement.pointAt(x, y), draggedType),
     onDragEnd: (x, y, dropped) => {
       const point = dropped ? placement.pointAt(x, y) : null;
-      if (point && draggedType) place(draggedType, point);
+      const type = draggedType;
+      const adjust = point && type && touchScreen.matches && canPlace() && pieces.length < MAX_PIECES;
+      if (point && type && !adjust) place(type, point);
       draggedType = null;
       turn = 0;
       hud.setTool(null);
       syncTurning();
       showGhost(null);
+      // Con el dedo encima no se ve bien dónde cae: se queda para ajustarla.
+      if (adjust) shapeDraft(type, point, 0, null);
     },
-    onUndo: () => remove(pieces.at(-1)),
+    onUndo: () => (draft ? closeDraft() : remove(pieces.at(-1))),
     onClear: () => {
+      closeDraft();
       pieces = [];
       selected = null;
       justPlaced = null;
@@ -542,6 +720,7 @@ export function createGame(deps: Deps): Game {
     onStart: start,
     onFast: (fast) => simulation.setSpeed(fast ? 2 : 1),
     onSkip: () => {
+      settleDraft();
       setTool(null);
       setLive(false);
       setPaused(false);
@@ -550,6 +729,7 @@ export function createGame(deps: Deps): Game {
     },
     onTurn: () => rotate(1),
     onZone: (zone) => {
+      settleDraft();
       const spot = spots?.[zone];
       const type = tool;
       if (!spot || !type || !place(type, spot)) return;
@@ -610,6 +790,7 @@ export function createGame(deps: Deps): Game {
     },
     onDone: (percent, peak, report) => {
       if (phase !== 'rain') return;
+      closeDraft();
       setTool(null);
       setLive(false);
       phase = 'result';
@@ -652,6 +833,7 @@ export function createGame(deps: Deps): Game {
 
   /** Deja la partida como al llegar: sin piezas, escenario inicial y paso 1. */
   const reset = (): void => {
+    closeDraft();
     setTool(null);
     setLive(false);
     paused = false;
@@ -708,6 +890,7 @@ export function createGame(deps: Deps): Game {
       if (stay !== here) return;
       const ways = world.addWaterways(masks);
       here.ways = ways;
+      if (touchScreen.matches) setBed(damBed(ways.board), ways.board.n);
       findSpots();
       ways.falls.setFlow(riverFlow(0), null);
       simulation.initTown(ways.terrain);
@@ -740,6 +923,7 @@ export function createGame(deps: Deps): Game {
       stay = null;
     },
     suspend: () => {
+      closeDraft();
       setTool(null);
       select(null);
       hideUra();
@@ -752,6 +936,7 @@ export function createGame(deps: Deps): Game {
     },
     restart: () => {
       if (!stay || suspended || phase === 'rain') return;
+      closeDraft();
       setTool(null);
       pieces = [];
       selected = justPlaced = null;
@@ -764,12 +949,17 @@ export function createGame(deps: Deps): Game {
       const { world, view, buildings } = stay;
       let busy = phase === 'rain';
       showBuildings();
-      if (canPlace() && tool && !hud.isDialogOpen()) {
+      if (canPlace() && (tool || draft) && !hud.isDialogOpen()) {
         const point = placement.stepSight(dt);
         if (point) {
-          showGhost(point);
+          if (draft) shapeDraft(draft.piece.type, point, draft.piece.turn, draft.origin);
+          else showGhost(point);
           busy = true;
         }
+      }
+      if (draft) {
+        camera.updateMatrixWorld();
+        chip.follow(screenOf(draft.piece), radiusOf(draft.piece));
       }
       if (pulse) {
         const age = (now - pulse.start) / 1000 / PULSE_SECONDS;
@@ -784,7 +974,8 @@ export function createGame(deps: Deps): Game {
         busy = true;
       }
       if (piecesDirty) {
-        piecesDirty = view.draw(pieces, selected, now);
+        // La que se está ajustando se ve solo una vez, donde está ahora.
+        piecesDirty = view.draw(pieces.filter((piece) => piece !== draft?.origin), selected, now);
         refreshShadows();
         busy = true;
       }

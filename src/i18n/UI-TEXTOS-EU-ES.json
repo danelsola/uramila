@@ -22,10 +22,17 @@
       "jarraitu": "Jarraitu",
       "saltatu": "Saltatu",
       "berriro": "Gida berriro ikusi",
+      "ukimenean": {
+        "u1": "Sakatu hemen herria aukeratzeko.",
+        "u3": "Begiratu uholde-eremuak eta sakatu \"Piezak jarri\".",
+        "u4": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
+        "u5": "Ukitu ibaiertza, mugitu pieza eta sakatu \"Jarri\".",
+        "u6": "Jarri beste pieza bat edo sakatu \"Euria egin\".",
+        "u7": "Konparatu zure piezekin eta piezarik gabe."
+      },
       "urratsak": {
         "u1": "Hasteko, sakatu hemen herria aukeratzeko (bilatu zurea, aukeratu bat edo probatu ausazkoa).",
         "u2": "Arrastatu maketa biratzeko eta erabili gurpila zooma egiteko.",
-        "u2ukimena": "<strong>Hatz batekin</strong> mugitu; <strong>bi hatzekin</strong> batera alboetara biratu; <strong>pintzarekin</strong> zooma egin; <strong>iparrorratzak</strong> 90° biratzen du.",
         "u3": "Begiratu non gainezkatzen duen ibaiak (% 10, % 1, % 0,2); sakatu \"Piezak jarri\" hasteko.",
         "u4": "Aukeratu pieza bat, adibidez ibaiertzeko basoa.",
         "u5": "Sakatu ibaiaren ertzean pieza jartzeko (gehienez 6 jar ditzakezu).",
@@ -51,7 +58,6 @@
     },
     "maketa": {
       "deskribapena": "{herria}: 3Dko maketa. Geziak: biratu. + eta -: zooma. R: hasierako ikuspegia. 1etik 4ra: pieza aukeratu; gero, geziek mira mugitzen dute, R teklak egurrezko presa edo horma biratzen du, Enter teklak pieza jartzen du, Atzera teklak desegiten du eta Escape teklak pieza uzten du. Kokapen lagundua: aukeratu pieza eta sakatu Tab piezen barran, lau guneren artean hautatzeko.",
-      "keinuak": "<strong>Hatz batekin</strong> mugitu; <strong>bi hatzekin</strong> biratu eta zooma egin.",
       "erliebeErrorea": "Ezin izan da erliebea kargatu. Egiaztatu konexioa eta saiatu berriro.",
       "osatugabea": "Kartografia-datu osatugabeak",
       "webglErrorea": "Nabigatzaile honek ezin du 3D maketa erakutsi."
@@ -235,6 +241,16 @@
       "presa": "Egurrezko presa",
       "lurzorua": "Lurzoru iragazkorra",
       "horma": "Hormigoizko horma",
+      "doitu": "Doitu pieza",
+      "jarri": "Jarri",
+      "erretilua": {
+        "hasiera": "Aukeratu pieza bat.",
+        "ukitu": "Ukitu pieza bat doitzeko.",
+        "basoa": "<strong>Ibaiertzeko basoa</strong>: ibai ondoan",
+        "presa": "<strong>Egurrezko presa</strong>: erreka-buruan",
+        "lurzorua": "<strong>Lurzoru iragazkorra</strong>: hirigunean",
+        "horma": "<strong>Hormigoizko horma</strong>: ibaiertzean"
+      },
       "jarrita": "Jarritako piezak",
       "desegin": "Desegin",
       "garbitu": "Garbitu",
@@ -534,10 +550,17 @@
       "jarraitu": "Seguir",
       "saltatu": "Saltar",
       "berriro": "Volver a ver la guía",
+      "ukimenean": {
+        "u1": "Pulsa aquí para elegir pueblo.",
+        "u3": "Mira las zonas inundables y pulsa \"Colocar piezas\".",
+        "u4": "Elige una pieza, por ejemplo el bosque de ribera.",
+        "u5": "Toca la orilla, ajusta la pieza y pulsa \"Colocar\".",
+        "u6": "Coloca otra pieza o pulsa \"Hacer llover\".",
+        "u7": "Compara con y sin tus piezas."
+      },
       "urratsak": {
         "u1": "Para empezar, pulsa aquí para elegir pueblo (busca el tuyo, elige un ejemplo o prueba uno aleatorio).",
         "u2": "Arrastra la maqueta para girarla y usa la rueda para hacer zoom.",
-        "u2ukimena": "<strong>Con un dedo</strong> mueves; <strong>con dos dedos</strong> juntos a los lados giras; <strong>con pellizco</strong> haces zoom; <strong>la brújula</strong> gira 90°.",
         "u3": "Mira dónde desborda el río (10 %, 1 %, 0,2 %); pulsa \"Colocar piezas\" para empezar.",
         "u4": "Elige una pieza, por ejemplo el bosque de ribera.",
         "u5": "Toca junto al río para colocarla (puedes poner hasta 6).",
@@ -562,7 +585,6 @@
     },
     "maketa": {
       "deskribapena": "{herria}: maqueta 3D. Flechas: girar. + y -: zoom. R: vista inicial. Del 1 al 4: elegir pieza; entonces las flechas mueven la mira, R gira la presa de madera o el muro, Enter coloca la pieza, Retroceso deshace y Escape suelta la pieza. Colocación asistida: elige una pieza y pulsa Tab en la barra de piezas para escoger entre cuatro zonas.",
-      "keinuak": "<strong>Con un dedo</strong> mueves; <strong>con dos dedos</strong> giras y haces zoom.",
       "erliebeErrorea": "No se ha podido cargar el relieve. Comprueba la conexión e inténtalo de nuevo.",
       "osatugabea": "Datos cartográficos incompletos",
       "webglErrorea": "Este navegador no puede mostrar la maqueta 3D."
@@ -745,6 +767,16 @@
       "presa": "Presa de madera",
       "lurzorua": "Suelo permeable",
       "horma": "Muro de hormigón",
+      "doitu": "Ajustar la pieza",
+      "jarri": "Colocar",
+      "erretilua": {
+        "hasiera": "Elige una pieza.",
+        "ukitu": "Toca una pieza para ajustarla.",
+        "basoa": "<strong>Bosque de ribera</strong>: junto al río",
+        "presa": "<strong>Presa de madera</strong>: en cabecera",
+        "lurzorua": "<strong>Suelo permeable</strong>: en el casco",
+        "horma": "<strong>Muro de hormigón</strong>: en la orilla"
+      },
       "jarrita": "Piezas colocadas",
       "desegin": "Deshacer",
       "garbitu": "Limpiar",

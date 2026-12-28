@@ -59,4 +59,30 @@ export function whyInvalid(board: Board, piece: Piece, placed: readonly Piece[])
   return near ? 'jokoa.oharra.hurbil' : null;
 }
 
+/** Hasta dónde busca sitio el imán del dedo, en metros. */
+export const MAGNET_M = 120;
+
+/**
+ * Imán del dedo: el sitio más próximo donde la pieza cabe, a `MAGNET_M` como mucho. Se miran los centros de celda
+ * del más cercano al más lejano; con `only`, solo esas celdas. Null si no hay ninguno.
+ */
+export function nearestSpot(
+  { n, sideM }: Pick<Board, 'n' | 'sideM'>,
+  { x, y }: { x: number; y: number },
+  fits: (x: number, y: number) => boolean,
+  only?: Uint8Array,
+): { x: number; y: number } | null {
+  const reach = (MAGNET_M * n) / sideM;
+  const [cx, cy] = [x * n - 0.5, y * n - 0.5];
+  const near: { x: number; y: number; far: number }[] = [];
+  for (let row = Math.max(0, Math.ceil(cy - reach)); row <= Math.min(n - 1, cy + reach); row++) {
+    for (let col = Math.max(0, Math.ceil(cx - reach)); col <= Math.min(n - 1, cx + reach); col++) {
+      const far = Math.hypot(col - cx, row - cy);
+      if (far <= reach && (!only || only[row * n + col])) near.push({ x: (col + 0.5) / n, y: (row + 0.5) / n, far });
+    }
+  }
+  const spot = near.sort((a, b) => a.far - b.far).find((at) => fits(at.x, at.y));
+  return spot ? { x: spot.x, y: spot.y } : null;
+}
+
 const hint = (type: PieceType): string => `jokoa.oharra.${type}`;
