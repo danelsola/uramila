@@ -16,10 +16,12 @@ const visit = (...where) => chrome.visit(...where);
 const SETTLED_MS = 800;
 /** En el paso 3 se señalan los tres mapas de URA y el botón que lleva a las piezas. */
 const MAPS = ['guided-steps', 'guided-next'];
+/** Con una pieza puesta, y con el dedo desde que se elige, solo queda el halo: nada flota sobre la maqueta. */
+const silent = async (page, n) => n === 6 || n === 7 || ((n === 4 || n === 5) && (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)));
 /** Espera al paso y comprueba la frase, los halos enteros, el aviso para lectores de pantalla y que la pastilla no tapa nada. */
 async function step(page, n, halo) {
   await page.waitForSelector(`#app[data-tour="${n}"]`, { state: 'attached' });
-  await page.waitForSelector('#tour', { state: 'visible' });
+  await page.waitForSelector('#tour', { state: (await silent(page, n)) ? 'hidden' : 'visible' });
   // La portada se va con un fundido: hasta que acaba, sus botones siguen ahí.
   await page.waitForSelector('#title-screen', { state: 'hidden' });
   const got = await page.evaluate(() => {
@@ -171,9 +173,15 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
   for (const [held, phone] of [['vertical', PHONE], ['apaisado', SIDEWAYS], ['muy estrecho', NARROW]]) test(`en móvil ${held} la guía no explica gestos y nunca ocupa más de una franja`, async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, errors } = await visit(phone);
-    /** Cada frase, entera en la pantalla y en dos líneas como mucho. */
+    /** Cada frase, entera en la pantalla y en dos líneas como mucho. Al poner piezas, en la bandeja y no sobre la maqueta. */
     const strip = async (n, halo) => {
       const text = await step(page, n, halo);
+      if (await silent(page, n)) {
+        assert.ok(await page.isVisible('#tray-line'));
+        assert.ok((await reads(page, '#tray-line')).fits, `paso ${n}: la línea de la bandeja`);
+        assert.ok(await page.evaluate(() => document.querySelector('.bar').contains(document.querySelector('#tray-line'))));
+        return text;
+      }
       const { fits } = await reads(page, '#tour-text');
       const height = await page.evaluate(() => document.querySelector('#tour').offsetHeight);
       assert.ok(fits && height <= 60, `paso ${n}: ${height} px`);

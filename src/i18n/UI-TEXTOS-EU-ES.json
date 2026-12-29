@@ -309,7 +309,6 @@
         "gaindituak": "Gainditutako erronkak: {n}/9",
         "gaindituta": "Erronka gaindituta.",
         "marka": "Aurreko marka {a} → Orain {b}",
-        "onena": "Zure marka onena: {a}",
         "laburra": "Erronkak: {n}/9"
       },
       "fitxa": {
@@ -357,7 +356,6 @@
         "azalera": "Hiriguneko azalera urpean (jokoan)",
         "uretan": "Hiriguneko azalera urpean (jokoan): {n}",
         "eskala": "Piezen eragina handituta dago; ehunekoek ez dute benetako obren eraginkortasuna kalkulatzen (ur-geruza ≥ 15 cm).",
-        "hurrengoa": "Hurrengo erronka hemen:",
         "lehor": "Herria ia lehor",
         "amaitu": "Ekaitza amaitu da",
         "probatu": "Orain jarri piezak, urari lekua emateko eta kalteak murrizteko.",
@@ -414,8 +412,6 @@
         "gaurZen": "2100 · Gaur % {n} zen",
         "ikuspegia": "Uholdea maketan",
         "berriro": "Berriro probatu",
-        "guztiak": "Ikusi guztiak",
-        "guztiakIzena": "Ikusi guztiak: Gehiago jakin",
         "probatu2100": "Probatu 2100ean",
         "ondorioa": {
           "_oharra": "// Berrikusita (2026-12-28)",
@@ -895,7 +891,6 @@
         "gaindituak": "Retos superados: {n} de 9",
         "gaindituta": "Reto superado.",
         "marka": "Marca anterior {a} → Ahora {b}",
-        "onena": "Tu mejor marca: {a}",
         "laburra": "Retos: {n}/9"
       },
       "fitxa": {
@@ -939,7 +934,6 @@
         "azalera": "Superficie urbana inundada (en el juego)",
         "uretan": "Superficie urbana inundada (en el juego): {n}",
         "eskala": "Efectos de las piezas amplificados; los porcentajes no estiman la eficacia de obras reales (calado ≥ 15 cm).",
-        "hurrengoa": "Siguiente reto aquí:",
         "lehor": "El pueblo, casi seco",
         "amaitu": "La tormenta ha terminado",
         "probatu": "Ahora coloca piezas para dar espacio al agua y reducir los daños.",
@@ -992,8 +986,6 @@
         "gaurZen": "2100 · Hoy era {n} %",
         "ikuspegia": "Inundación en la maqueta",
         "berriro": "Volver a intentarlo",
-        "guztiak": "Ver todos",
-        "guztiakIzena": "Ver todos: Saber más",
         "probatu2100": "Probar en 2100",
         "ondorioa": {
           "behera": "El muro de hormigón ha empujado el agua más rápido hacia el pueblo aguas abajo.",

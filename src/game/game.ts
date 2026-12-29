@@ -942,10 +942,6 @@ export function createGame(deps: Deps): Game {
       hud.setSound(sound.isOn());
     },
     onReplay: replay,
-    onHarder: (change) => {
-      replay();
-      setScenario(change);
-    },
     onTo2100: () => {
       // Ni las piezas ni el tipo de lluvia se tocan: solo cambia la época, para comparar hoy con 2100.
       replay();

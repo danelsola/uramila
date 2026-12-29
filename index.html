@@ -291,12 +291,6 @@
               <p id="challenge" class="challenge" hidden></p>
               <!-- Una sola frase: la elige src/game/feedback.ts. -->
               <p id="feedback" class="feedback" hidden></p>
-              <!-- Tras ganar, el mismo pueblo más difícil. -->
-              <div id="harder" class="harder" role="group" aria-labelledby="harder-title" hidden>
-                <span id="harder-title" data-i18n="jokoa.emaitza.hurrengoa"></span>
-                <button type="button" data-harder="e2050" data-i18n="jokoa.e2050"></button>
-                <button type="button" data-harder="euriJasa" data-i18n="jokoa.euriJasa"></button>
-              </div>
             </div>
           </div>
           <div id="views" class="views" role="group" data-i18n-aria="jokoa.emaitza.ikuspegia" hidden>
@@ -308,13 +302,12 @@
             <button type="button" id="replay" class="main-button" data-i18n="jokoa.emaitza.berriro"></button>
             <!-- Las mismas piezas en 2100, de un toque, si han reducido el agua. -->
             <button type="button" id="to-2100" class="second-button" data-i18n="jokoa.emaitza.probatu2100" hidden></button>
-            <!-- «Gehiago jakin»: un recurso ligado a la partida y, debajo, todos. -->
+            <!-- «Gehiago jakin»: un solo recurso, ligado a la partida. Todos están en la ventana de la «i». -->
             <a id="hook" class="hook" target="_blank" rel="noopener noreferrer">
               <strong id="hook-question"></strong>
               <small id="hook-source"></small><span class="sr-only"> (<span data-i18n="iturriak.leihoBerria"></span>)</span>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5h11v11M19 5L5.5 18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </a>
-            <button type="button" id="more" class="link-button more" aria-haspopup="dialog" data-i18n="jokoa.emaitza.guztiak" data-i18n-aria="jokoa.emaitza.guztiakIzena"></button>
             <div class="quiet-row">
               <button type="button" id="ura" class="link-button" aria-pressed="false" data-i18n="uraGeruza.erakutsi"></button>
               <button type="button" id="share" class="link-button share">
@@ -382,7 +375,10 @@
 
       <dialog id="sources" aria-labelledby="sources-title">
         <h2 id="sources-title" data-i18n="iturriak.titulua"></h2>
-        <button type="button" id="tour-again" class="link-button" data-i18n="gida.berriro"></button>
+        <div class="sources-more">
+          <button type="button" id="more" class="link-button" aria-haspopup="dialog" data-i18n="fitxak.titulua"></button>
+          <button type="button" id="tour-again" class="link-button" data-i18n="gida.berriro"></button>
+        </div>
         <div id="sources-body"></div>
         <div class="dialog-foot"><button type="button" id="sources-close" class="main-button" data-i18n="itxi"></button></div>
       </dialog>

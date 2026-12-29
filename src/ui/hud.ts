@@ -97,8 +97,6 @@ export interface HudHandlers {
   onFast: (fast: boolean) => void;
   onSkip: () => void;
   onReplay: () => void;
-  /** Vuelve a las piezas, en la misma localidad, con otra época o lluvia. */
-  onHarder: (change: Partial<Scenario>) => void;
   /** Las mismas piezas y la misma lluvia en 2100, y a llover. */
   onTo2100: () => void;
   onPause: () => void;
@@ -214,7 +212,6 @@ export function createHud(tour: Tour): Hud {
     byId('last-pieces').append(button.cloneNode(true));
   }
   const pieceButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
-  const harderButtons = document.querySelectorAll<HTMLButtonElement>('[data-harder]');
   const viewButtons = document.querySelectorAll<HTMLButtonElement>('[data-view]');
   const dots = new Map(
     ALL_CELLS.map((cell) => {
@@ -347,17 +344,16 @@ export function createHud(tour: Tour): Hud {
     for (const button of rainButtons) press(button, button.dataset.rain === scenario.rain);
   };
 
-  /** Marca, siguientes retos y conmutador con / sin piezas. */
+  /** Marca, 2100 y conmutador con / sin piezas. */
   const renderExtras = (result: Outcome): void => {
     const { previous: best, percent: mine } = result;
     let challenge = '';
     if (mine !== null && result.goal !== null) {
       // Con veredicto ya está dicho arriba si el reto se ha superado.
       if (result.won && result.verdict === null) challenge = t('jokoa.erronka.gaindituta');
+      // Solo si se ha mejorado: repetir la marca de siempre no dice nada de esta partida.
       if (best !== null && tenth(mine) < tenth(best)) {
         challenge += ` ${fill('jokoa.erronka.marka', { a: floodText(best), b: floodText(mine) })}`;
-      } else if (best !== null) {
-        challenge += ` ${fill('jokoa.erronka.onena', { a: floodText(best) })}`;
       }
     }
     byId('challenge').hidden = challenge === '';
@@ -371,11 +367,7 @@ export function createHud(tour: Tour): Hud {
     byId('today-line').hidden = official || mine === null || before === null;
     byId('today-line').textContent = before === null ? '' : fill('jokoa.emaitza.gaurZen', { n: decimal(before) });
     byId('scale-note').hidden = official || mine === null;
-    // Tras ganar hoy o con lluvia más suave, se propone el mismo pueblo algo más difícil.
-    const next = { e2050: scenario.epoch === 'gaur', euriJasa: scenario.rain !== 'euriJasa' };
-    for (const button of harderButtons) button.hidden = !result.won || !next[button.dataset.harder as keyof typeof next];
     byId('to-2100').hidden = official || !result.to2100;
-    byId('harder').hidden = !(result.won && (next.e2050 || next.euriJasa));
     for (const button of viewButtons) {
       const which = button.dataset.view as View;
       press(button, which === view);
@@ -389,7 +381,7 @@ export function createHud(tour: Tour): Hud {
     }
   };
 
-  /** Una sola lectura o vídeo, ligado a lo que acaba de pasar; los demás, en «Ikusi guztiak». */
+  /** Una sola lectura o vídeo, ligado a lo que acaba de pasar; los demás, en la ventana de la «i». */
   const renderHook = ({ resource }: Outcome): void => {
     const { url, galdera, iturria } = articles().estekak.find(({ id }) => id === resource)!;
     byId<HTMLAnchorElement>('hook').href = url;
@@ -680,11 +672,6 @@ export function createHud(tour: Tour): Hud {
       byId('skip').addEventListener('click', handlers.onSkip);
       byId('replay').addEventListener('click', handlers.onReplay);
       byId('again').addEventListener('click', handlers.onReplay);
-      for (const button of harderButtons) {
-        button.addEventListener('click', () =>
-          handlers.onHarder(button.dataset.harder === 'e2050' ? { epoch: 'e2050' } : { rain: 'euriJasa' }),
-        );
-      }
       byId('to-2100').addEventListener('click', () => {
         handlers.onTo2100();
         announce(t('jokoa.e2100'), t(`jokoa.${scenario.rain}`), t('jokoa.emaitza.piezekin'));

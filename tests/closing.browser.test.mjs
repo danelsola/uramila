@@ -104,7 +104,7 @@ const checkSober = async (page, lang) => {
         const { backgroundColor, boxShadow, fontSize } = getComputedStyle(document.querySelector(id));
         return { plain: backgroundColor === 'rgba(0, 0, 0, 0)' && boxShadow === 'none', small: parseFloat(fontSize) < 15, high: document.querySelector(id).offsetHeight, top: top(id) };
       }),
-      main: Math.max(top('#replay'), top('#hook'), top('#more')),
+      main: Math.max(top('#replay'), top('#hook')),
     };
   });
   assert.equal(seen, TEXTS[lang].jokoa.emaitza.azalera);
@@ -158,6 +158,21 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
     assert.ok(lines <= 2, `${lines} líneas`);
     await checkFit(page);
     await checkSober(page, 'es');
+    // La misma jugada otra vez: ni repite la marca ni propone otro reto que compita con «Probar en 2100».
+    await page.click('#replay');
+    await page.waitForTimeout(700);
+    await page.evaluate(() => {
+      document.querySelector('#start').click();
+      document.querySelector('#rain-sheet[open] #rain-go')?.click();
+    });
+    await finish(page);
+    assert.equal(await page.isVisible('#challenge'), false);
+    assert.ok(await page.isVisible('#to-2100'));
+    assert.deepEqual(
+      await page.evaluate(() => [...document.querySelectorAll('#result-body button, #result-actions button')].filter((button) => button.checkVisibility()).map(({ id }) => id)),
+      ['replay', 'to-2100', 'ura', 'share'],
+    );
+    await checkFit(page);
     await context.close();
   });
 
@@ -197,7 +212,7 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
     ['tolosa', [['presa', 'goikoIbilgua']], 'gaur', 'oztopoak'],
     ['tolosa', SOFT, 'e2050', 'bilbo'],
   ]) {
-    test(`una sola tarjeta de «Gehiago jakin» en ${town}, ${epoch}: ${id}; y debajo, todos`, async (t) => {
+    test(`una sola tarjeta de «Gehiago jakin» en ${town}, ${epoch}: ${id}; y todos, en la «i»`, async (t) => {
       if (missing) return t.skip(missing);
       const { context, page, errors } = await played(town === 'bergara' ? LAPTOP : PHONE, town, plan, { epoch });
       const link = TEXTS.eu.fitxak.estekak.find((one) => one.id === id);
@@ -211,9 +226,9 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
       );
       assert.equal(await page.textContent('#hook-question'), link.galdera);
       await checkFit(page);
-      const [hook, more] = [await page.locator('#hook').boundingBox(), await page.locator('#more').boundingBox()];
-      assert.ok(more.y >= hook.y + hook.height && more.y < hook.y + hook.height + 24, 'justo debajo');
-      assert.equal(await page.textContent('#more'), 'Ikusi guztiak');
+      assert.equal(await page.locator('#result #more').count(), 0);
+      await page.click('#info');
+      assert.equal(await page.textContent('#more'), 'Gehiago jakin');
       await page.click('#more');
       const all = await page.evaluate(() => [...document.querySelectorAll('#learn[open] .articles a')].map(({ href }) => href));
       assert.deepEqual(all, TEXTS.eu.fitxak.estekak.map(({ url }) => url));
