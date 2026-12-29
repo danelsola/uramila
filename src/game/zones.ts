@@ -87,6 +87,35 @@ export function townCentre(urban: Uint8Array, n: number, sideM: number, core: Po
   return spot;
 }
 
+/** Hasta dónde del centro se busca el agua que enseña la cámara, en metros, y calado desde el que cuenta, en milímetros. */
+const WET_M = 1100;
+const WET_MM = 150;
+/** Celdas mojadas que hacen falta alrededor: por menos, se enseña el centro de siempre. */
+const WET_CELLS = 6;
+
+/** Dónde hay más casco con agua cerca del centro, o el propio centro si apenas se moja: es lo que enseña la cámara en el pico. */
+export function wettestTown(urban: Uint8Array, depths: Uint16Array, n: number, sideM: number, centre: Point): Point {
+  const reach = Math.round(n / 24);
+  const far = (WET_M * n) / sideM;
+  let spot = centre;
+  let most = 0;
+  for (let row = 0; row < n; row += 2) {
+    for (let col = 0; col < n; col += 2) {
+      const away = Math.hypot(col + 0.5 - centre.x * n, row + 0.5 - centre.y * n) / far;
+      if (away > 1) continue;
+      let wet = 0;
+      for (let r = Math.max(0, row - reach); r <= Math.min(n - 1, row + reach); r++) {
+        for (let c = Math.max(0, col - reach); c <= Math.min(n - 1, col + reach); c++) {
+          if (urban[r * n + c] && depths[r * n + c] >= WET_MM) wet++;
+        }
+      }
+      const score = wet * Math.exp(-away * away);
+      if (wet >= WET_CELLS && score > most) [most, spot] = [score, { x: (col + 0.5) / n, y: (row + 0.5) / n }];
+    }
+  }
+  return spot;
+}
+
 const BEARINGS: readonly Bearing[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
 
 /** Zonas de un municipio, sacadas de su propio relieve, su río y su casco. */

@@ -131,6 +131,8 @@ export interface Hud {
   setScenario: (scenario: Scenario) => void;
   setTool: (type: PieceType | null) => void;
   setCount: (count: number, limit: number) => void;
+  /** Apaga los botones de las piezas que ya no se pueden volver a poner. */
+  setSpent: (types: readonly PieceType[]) => void;
   /** Dónde iría la pieza elegida en cada zona; null sin pieza en la mano. */
   setZones: (spots: ZoneSpots | null) => void;
   /** Lee qué pieza se ha puesto con la colocación asistida, dónde y cuántas van. */
@@ -612,7 +614,7 @@ export function createHud(tour: Tour): Hud {
     let from: { x: number; y: number } | null = null;
     let dragging = false;
     button.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || button.getAttribute('aria-disabled') === 'true') return;
       from = { x: event.clientX, y: event.clientY };
       dragging = false;
       button.setPointerCapture(event.pointerId);
@@ -833,6 +835,12 @@ export function createHud(tour: Tour): Hud {
       won = cells;
       goal = next;
       renderScenario();
+    },
+    setSpent: (types) => {
+      // Sin `disabled`: así conserva el foco y, al pulsarlo, explica por qué está apagado.
+      for (const button of pieceButtons) {
+        button.setAttribute('aria-disabled', String(types.includes(button.dataset.piece as PieceType)));
+      }
     },
     setZones: (spots) => {
       zones = spots;

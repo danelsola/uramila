@@ -85,17 +85,22 @@ export const wallSides = (piece: Piece, grid: Grid): { wet: number[]; dry: numbe
 const POOL_M = 40;
 const poolCells = ({ n, sideM, wide }: Grid): number => (wide ? Math.max(2, Math.round((POOL_M * n) / sideM)) : 2);
 
+/** Lo que hay en cada celda y limita a las piezas naturales: el lecho y las casas. */
+export type Land = Pick<Soil, 'channel' | 'urban'>;
+
 /**
- * Celdas donde una pieza natural guarda agua. El bosque y el suelo, en las suyas, fuera del lecho; la
- * presa, en el remanso que se forma junto a ella, también dentro del cauce. El muro no guarda nada.
+ * Celdas donde una pieza natural guarda agua. El bosque y el suelo, en las suyas, fuera del lecho; el bosque,
+ * además, solo donde no hay casas, que es donde crecen sus árboles. La presa, en el remanso que se forma junto
+ * a ella, también dentro del cauce. El muro no guarda nada.
  */
-export function storeCells(piece: Piece, channel: Uint8Array, grid: Grid): number[] {
+export function storeCells(piece: Piece, { channel, urban }: Land, grid: Grid): number[] {
   if (piece.type === 'horma') return [];
   if (piece.type === 'presa') {
     const width = poolCells(grid);
     return [...sideBand(piece, grid, false, width), ...sideBand(piece, grid, true, width)];
   }
-  return footprint(piece, grid).filter((cell) => !channel[cell]);
+  const grows = piece.type === 'basoa';
+  return footprint(piece, grid).filter((cell) => !channel[cell] && !(grows && urban[cell]));
 }
 
 /** Suelo de partida de cada celda. */
@@ -124,10 +129,11 @@ export interface PieceFields {
  */
 export function buildFields(
   pieces: readonly Piece[],
-  { urban, paved, rough, channel }: Soil,
+  soil: Soil,
   grid: Grid,
   burst: boolean,
 ): PieceFields {
+  const { urban, paved, rough } = soil;
   const size = grid.n ** 2;
   const zPiece = new Float32Array(size);
   const drag = new Float32Array(size).fill(BASE_DRAG);
@@ -145,7 +151,7 @@ export function buildFields(
   }
   for (const piece of pieces) {
     const spec = pieceSpec(piece.type, grid.wide);
-    for (const cell of storeCells(piece, channel, grid)) {
+    for (const cell of storeCells(piece, soil, grid)) {
       if (spec.raise === 0) drag[cell] = Math.max(drag[cell], spec.drag);
       infilRate[cell] = Math.max(infilRate[cell], spec.infiltration / 3.6e6);
       infilCap[cell] = spec.capacity;

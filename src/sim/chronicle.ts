@@ -1,6 +1,6 @@
 import { SEA_LEVEL, type Scenario } from './config.ts';
 import type { Terrain, WaterEngine } from './engine.ts';
-import { footprint, storeCells, wallSides, type Grid, type Piece } from './pieces.ts';
+import { footprint, storeCells, wallSides, type Grid, type Land, type Piece } from './pieces.ts';
 
 /** Sucesos que se cuentan durante la tormenta. */
 export type StormEvent = 'presa' | 'basoa' | 'lurzoruaXurgatzen' | 'lurzoruaBeteta' | 'horma' | 'itsasoa';
@@ -50,7 +50,7 @@ export class Chronicle {
   private readonly cellArea: number;
   private readonly watched: Watched[] = [];
   private readonly grid: Grid;
-  private readonly channel: Uint8Array;
+  private readonly land: Land;
   /** Celdas de la ría que el mar de 2050 o 2100 mantiene inundadas. */
   private readonly estuary: number[] = [];
 
@@ -59,7 +59,7 @@ export class Chronicle {
     this.engine = engine;
     this.cellArea = (terrain.sideM / n) ** 2;
     this.grid = terrain;
-    this.channel = channel;
+    this.land = terrain;
     for (const piece of pieces) this.add(piece);
     if (SEA_LEVEL[scenario.epoch] > 0) {
       const near = Math.round(n / 50);
@@ -82,13 +82,14 @@ export class Chronicle {
   add(piece: Piece): void {
     const own = footprint(piece, this.grid);
     const sides = piece.type === 'horma' ? wallSides(piece, this.grid) : { wet: [], dry: [] };
+    const store = storeCells(piece, this.land, this.grid);
     const soft = piece.type === 'basoa' || piece.type === 'lurzorua';
     this.watched.push({
       piece,
       index: this.watched.length,
-      // El bosque y el suelo no actúan dentro del lecho.
-      cells: soft ? own.filter((cell) => !this.channel[cell]) : own,
-      store: storeCells(piece, this.channel, this.grid),
+      // El bosque y el suelo no actúan dentro del lecho, ni el bosque entre las casas.
+      cells: soft ? store : own,
+      store,
       wetSide: sides.wet,
       drySide: sides.dry,
       done: false,

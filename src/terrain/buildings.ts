@@ -93,8 +93,10 @@ export function createBuildings(
     river &&
     river.map((is, cell) => {
       const col = cell % n;
-      const centre = { x: (col + 0.5) / n, y: ((cell - col) / n + 0.5) / n };
-      return is || ground.metresAt(centre) <= 0 ? 1 : 0;
+      const row = (cell - col) / n;
+      // Basta con que la toque el agua: en una ría estrecha, entre muelles, la media de la celda sale por encima de cero.
+      const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => ground.metresAt({ x: (col + x) / n, y: (row + y) / n }));
+      return is || Math.min(...corners) <= 0 ? 1 : 0;
     });
 
   const helper = new Object3D();

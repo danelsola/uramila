@@ -99,13 +99,15 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
         `#include <common>
         uniform sampler2D uDepth;
         uniform float uSeaY, uYPerMetre;
-        varying vec2 vMapPos;`,
+        varying vec2 vMapPos;
+        varying float vUnder;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vMapPos = uv;
         float lift = texture2D(uDepth, vec2(uv.x, 1.0 - uv.y)).r;
+        vUnder = (uSeaY - position.y) / uYPerMetre;
         transformed.y = max(position.y, uSeaY) + lift * uYPerMetre + 0.0015;`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -116,6 +118,7 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
         uniform float uOpacity, uTime;
         uniform vec3 uCyan, uRiver, uDeep, uClear, uSwift, uFoam;
         varying vec2 vMapPos;
+        varying float vUnder;
         ${BLEND_GLSL}
         ${RIPPLE_GLSL}
         float flecks(vec2 p) { return rippleNoise(p * 150.0) + 0.6 * rippleNoise(p * 340.0 + 17.0); }`,
@@ -147,7 +150,9 @@ export function createFlood(terrain: BufferGeometry, ground: GroundSurface, n: n
           foam = lather * smoothstep(0.1, 0.42, grain);
         }
         diffuseColor.rgb = blendLayer(water, uFoam, 0.85 * foam);
-        diffuseColor.a = uOpacity * max(mix(0.4 + 0.2 * rush, 0.93 - 0.13 * mood.r, smoothstep(0.025, 0.5, depth)), 0.8 * foam);`,
+        diffuseColor.a = uOpacity * max(mix(0.4 + 0.2 * rush, 0.93 - 0.13 * mood.r, smoothstep(0.025, 0.5, depth)), 0.8 * foam);
+        // La orilla se difumina en vez de cortarse celda a celda y, donde ya hay ría o mar, la crecida se funde con ella.
+        diffuseColor.a *= smoothstep(0.025, 0.09, depth) * mix(1.0, smoothstep(0.05, 0.7, depth), smoothstep(0.0, 0.8, vUnder));`,
       )
       .replace(
         '#include <normal_fragment_maps>',

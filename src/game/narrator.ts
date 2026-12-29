@@ -8,6 +8,8 @@ import type { Point } from './touch';
 /** Una parada de la cámara: qué enseña, con qué etiqueta y cuánto terreno abarca, en unidades de escena. */
 export interface Stop {
   spot: MapPoint;
+  /** Si lo que enseña depende de por dónde vaya el agua, el sitio se decide al llegarle el turno. */
+  find?: () => MapPoint;
   label: string | null;
   span: number;
   /** Lo que ocupa en pantalla hacia arriba, en píxeles: la etiqueta va por encima. */
@@ -69,7 +71,9 @@ export function createNarrator(rig: CameraRig, label: MicroLabel, screenOf: (spo
       since = 0;
       labelled = false;
       label.hide();
-      const { spot, span } = stops[current];
+      const stop = stops[current];
+      if (stop.find) stop.spot = stop.find();
+      const { spot, span } = stop;
       const sway = SWAY * [0, 1, -1][current % 3];
       rig.showShot({ x: toScene(spot.x), z: toScene(spot.y), span, sway }, TRAVEL_SECONDS);
     },

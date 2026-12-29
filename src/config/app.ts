@@ -18,21 +18,23 @@ export const URBAN_STRENGTH = 0.24;
 export const STREETS_OPACITY = 0.24;
 export const RIVERS_OPACITY = 0.55;
 /** En pantallas táctiles, los cauces van más marcados y algo más gruesos: lo que se ensanchan a cada lado, en píxeles. */
-export const BOLD_RIVERS = { color: '#2A89BD', opacity: 0.82, widen: 0.8 } as const;
+export const BOLD_RIVERS = { color: '#2B86BA', opacity: 0.82, widen: 0.8 } as const;
 /** Luz del cauce donde cabe la presa de madera, con ella en la mano. */
 export const BED_LIGHT = { color: '#8CF0FF', opacity: 0.9 } as const;
 /** Opacidad del agua simulada mientras se ve el mapa oficial. */
 export const SIMULATED_WATER_UNDER_MAP = 0.22;
 
 export const COLORS = {
-  woodTop: '#8B5A2B',
-  woodBottom: '#7A4E27',
-  seaShore: '#5FC3C0',
-  seaMiddle: '#1F4E79',
-  seaDeep: '#173A5E',
+  /** Corcho claro: sostiene la maqueta sin pesar más que el pueblo. */
+  woodTop: '#DDBE93',
+  woodBottom: '#C79F6E',
+  /** Misma familia que el río y la crecida (src/water/palette.ts): azul limpio, sin virar a turquesa. */
+  seaShore: '#69B7D8',
+  seaMiddle: '#2A6A9C',
+  seaDeep: '#1F4E79',
   urban: '#A68B6B',
   streets: '#A68B6B',
-  river: '#4FA3C7',
+  river: '#4A9CC8',
   wall: '#EFE6D5',
   roof: '#C99573',
   /** Edificios a los que llega el agua. */

@@ -10,6 +10,7 @@ import {
 import { BASE_Y } from '../config/app';
 import type { Hydrology } from '../sim/hydrology';
 import { blockSides } from '../terrain/geometry';
+import { FALL } from './palette';
 import { waterClock } from './sea';
 
 export interface Falls {
@@ -70,8 +71,8 @@ export function createFalls(ground: BufferGeometry, { gates, sea, mouth }: Hydro
     depthWrite: false,
     uniforms: {
       uTime: waterClock,
-      uLight: { value: new Color('#EAF7F8') },
-      uBlue: { value: new Color('#4FB0C6') },
+      uLight: { value: new Color(FALL.light) },
+      uBlue: { value: new Color(FALL.blue) },
     },
     vertexShader: `
       attribute float flow;

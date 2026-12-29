@@ -189,8 +189,12 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await strip(4, 'basoa');
     await page.tap('.bar [data-piece="basoa"]');
     assert.match(await strip(5, null), /"Jarri"/);
-    const { width, height } = page.viewportSize();
-    await page.touchscreen.tap(width / 2, height * 0.53);
+    // En la orilla, como pide la guía: sobre las casas el bosque no cabe.
+    await page.touchscreen.tap(...(await page.evaluate(() => {
+      const { camera, world } = window.ibaiari;
+      const bank = world().ground.place({ x: 0.33, y: 0.44 }).project(camera);
+      return [((bank.x + 1) / 2) * innerWidth, ((1 - bank.y) / 2) * innerHeight];
+    })));
     await strip(5, null); // Aún se está ajustando.
     await page.tap('#draft-place');
     // Sin paso 6: el selector de arriba no está, y el año y la lluvia se eligen en la cápsula.

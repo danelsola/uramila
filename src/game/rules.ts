@@ -1,4 +1,4 @@
-import type { PieceType } from '../sim/config.ts';
+import { MAX_DAMS, MAX_PIECES, type PieceType } from '../sim/config.ts';
 import { downhill, type Ground } from '../sim/orient.ts';
 import { snapToStream, type Snapped } from '../sim/snap.ts';
 import { footprint, type Piece } from '../sim/pieces.ts';
@@ -24,27 +24,58 @@ const PLAIN_SLOPE = (15 * Math.PI) / 180;
 /** Metros que puede subir una presa sobre el río del encuadre. */
 export const DAM_REACH_M = 40;
 
+/** Parte de un bosque que puede quedar entre casas, donde ni crece ni absorbe nada. Con más, no cabe. */
+const BUILT_SHARE = 0.5;
+
+const cellAt = (n: number, x: number, y: number): number =>
+  Math.min(n - 1, Math.floor(y * n)) * n + Math.min(n - 1, Math.floor(x * n));
+
 /** Dónde queda la pieza al soltarla en un punto, con el imán hacia el cauce. */
-export const settle = (board: Board, type: PieceType, x: number, y: number): Snapped =>
-  snapToStream(board, board.streams, type, x, y, (cell) => {
+export function settle(board: Board, type: PieceType, x: number, y: number): Snapped {
+  const spot = snapToStream(board, board.streams, type, x, y, (cell) => {
     const height = board.cells[cell];
     return height >= DAM_MIN_M && (type !== 'presa' || (height <= board.damMax && !board.urban[cell]));
   });
+  // El imán arrima el bosque a la orilla, pero no lo sube a una casa si ya estaba en sitio libre.
+  const { n, urban } = board;
+  const ontoHouse = type === 'basoa' && urban[cellAt(n, spot.x, spot.y)] && !urban[cellAt(n, x, y)];
+  return ontoHouse ? { ...spot, x, y } : spot;
+}
+
+/** ¿Caería el bosque encima de las casas? Mira dónde se planta y cuántas hay a su alrededor. */
+function onHouses(board: Board, piece: Piece): boolean {
+  if (board.urban[cellAt(board.n, piece.x, piece.y)]) return true;
+  const cells = footprint(piece, board);
+  return cells.reduce((sum, cell) => sum + board.urban[cell], 0) > cells.length * BUILT_SHARE;
+}
+
+/** Aviso al pedir otra presa de madera con la única de la partida ya puesta. */
+export const ONE_DAM = 'jokoa.oharra.presaBakarra';
+/** ¿Se ha gastado ya este tipo de pieza? Solo la presa de madera tiene tope propio; las demás, el total. */
+export const isSpent = (type: PieceType, placed: readonly Pick<Piece, 'type'>[]): boolean =>
+  type === 'presa' && placed.filter((piece) => piece.type === 'presa').length >= MAX_DAMS;
+/** Por qué no se puede poner otra pieza de este tipo, sea donde sea (clave de texto), o null si se puede. */
+export const whyNoMore = (type: PieceType, placed: readonly Pick<Piece, 'type'>[]): string | null =>
+  placed.length >= MAX_PIECES ? 'jokoa.oharra.beteta' : isSpent(type, placed) ? ONE_DAM : null;
 
 /** Aviso del suelo permeable fuera del casco: ahí la pieza se ve apagada, no en rojo. */
 export const OFF_TOWN = 'jokoa.oharra.hirigunea';
+/** Aviso del bosque sobre las casas. */
+export const ON_HOUSES = 'jokoa.oharra.etxeak';
 
 /** Motivo por el que la pieza no cabe ahí (clave de texto), o null si se puede colocar. */
 export function whyInvalid(board: Board, piece: Piece, placed: readonly Piece[]): string | null {
   const { n, sideM } = board;
   const { x, y, type } = piece;
-  const cell = Math.min(n - 1, Math.floor(y * n)) * n + Math.min(n - 1, Math.floor(x * n));
+  const cell = cellAt(n, x, y);
+  if (isSpent(type, placed)) return ONE_DAM;
   if (type === 'lurzorua' && board.soil && !board.soil[cell]) return OFF_TOWN;
   const edge = 0.012;
   if (x < edge || y < edge || x > 1 - edge || y > 1 - edge) return hint(type);
 
   const height = board.cells[cell];
   if (height <= 0) return hint(type);
+  if (type === 'basoa' && onHouses(board, piece)) return ON_HOUSES;
   if (type === 'presa') {
     if (height < DAM_MIN_M) return hint(type);
     if (height > board.damMax) return settle(board, type, x, y).dry ? 'jokoa.oharra.lehorra' : hint(type);

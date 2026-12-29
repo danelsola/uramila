@@ -2,7 +2,13 @@
   --studio: #f4ede0;
   --ink: #3b2d20;
   --ink-soft: #5a4632;
+  /* Azul marino macizo: solo para el botón principal de cada pantalla. */
   --accent: #1f4e79;
+  /* Lo elegido en un selector o un control encendido: relleno claro, borde fino y texto oscuro. */
+  --pick: #dcebf3;
+  --pick-edge: #4a80a8;
+  --pick-ink: #173f62;
+  --display: 'Fraunces', Georgia, serif;
   --card: rgb(255 252 245 / 0.94);
   --shadow: 0 2px 10px rgb(96 66 36 / 0.16);
   --gap: 16px;
@@ -11,7 +17,7 @@
   color: var(--ink);
 }
 
-/* Solo para la marca: el archivo trae únicamente las letras de «Uramila», en negrita (véase el README). */
+/* Marca, títulos y cifras grandes: en negrita y con las letras del euskera y el castellano (véase el README). */
 @font-face {
   font-family: 'Fraunces';
   font-weight: 700;
@@ -20,9 +26,13 @@
 }
 
 #title-name,
-.title h1 {
-  font-family: 'Fraunces', Georgia, serif;
-  font-variation-settings: 'SOFT' 80, 'WONK' 1;
+.title h1,
+dialog h2,
+.result h2,
+.town-card-name,
+.change {
+  font-family: var(--display);
+  font-weight: 700;
 }
 
 * {
@@ -195,8 +205,9 @@ button {
 }
 
 .lang button[aria-pressed='true'] {
-  background: var(--accent);
-  color: #fff;
+  background: var(--pick);
+  color: var(--pick-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge);
 }
 
 /* Mapa oficial: siempre a mano, con su explorador justo debajo mientras se consulta. */
@@ -251,8 +262,9 @@ button {
 }
 
 .ura-top[aria-pressed='true'] {
-  background: var(--accent);
-  color: #fff;
+  background: var(--pick);
+  color: var(--pick-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge), var(--shadow);
 }
 
 .ura-top[aria-busy='true'] {
@@ -1089,8 +1101,9 @@ dialog .credit {
 }
 
 .rain-sheet .choice button[aria-pressed='true'] {
-  background: var(--accent);
-  box-shadow: none;
+  background: var(--pick);
+  color: var(--pick-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge);
   font-weight: 700;
 }
 
@@ -1203,8 +1216,9 @@ dialog .credit {
 }
 
 .choice button[aria-pressed='true'] {
-  background: var(--accent);
-  color: #fff;
+  background: var(--pick);
+  color: var(--pick-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge);
 }
 
 /*
@@ -1235,15 +1249,16 @@ dialog .credit {
 }
 
 .docked .choice button[aria-pressed='true'] {
-  background: var(--accent);
-  box-shadow: none;
+  background: var(--pick);
+  color: var(--pick-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge);
   font-weight: 700;
 }
 
 @media (hover: hover) {
   .docked .choice button[aria-pressed='false']:hover {
-    background: #dcebf3;
-    box-shadow: inset 0 0 0 1.5px var(--accent);
+    background: #f1f7fa;
+    box-shadow: inset 0 0 0 1.5px var(--pick-edge);
   }
 }
 
@@ -1268,7 +1283,8 @@ dialog .credit {
   position: absolute;
   top: calc(114px + env(safe-area-inset-top));
   left: calc(var(--gap) + env(safe-area-inset-left));
-  max-width: 272px;
+  /* Fijo: con el nombre del pueblo corto, la nota de 2100 salía en una columna estrecha y larga. */
+  width: 272px;
   pointer-events: none;
 }
 
@@ -1401,11 +1417,15 @@ dialog .credit {
 .draft .main-button {
   min-height: 48px;
   padding: 0 18px 0 14px;
-  background: var(--accent);
+  background: var(--pick);
+  color: var(--pick-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge), var(--shadow);
 }
 
 .draft .main-button[aria-disabled='true'] {
-  background: #8a7c6c;
+  background: #ece6dc;
+  color: #6a5f52;
+  box-shadow: inset 0 0 0 1.5px #a39785, var(--shadow);
 }
 
 /* Mientras se arrastra la pieza, sus botones no estorban. */
@@ -1623,9 +1643,10 @@ dialog .credit {
 }
 
 /* --- Reto de la localidad: una nota que deja pasar los gestos --- */
+/* En PC, justo debajo del objetivo, mida una línea o dos: el hueco lo mide src/ui/dock.ts. */
 .town-card {
   position: fixed;
-  top: calc(148px + env(safe-area-inset-top));
+  top: var(--below-goal, calc(148px + env(safe-area-inset-top)));
   left: calc(var(--gap) + env(safe-area-inset-left));
   width: 272px;
   padding: 12px 44px 13px 16px;
@@ -1639,11 +1660,12 @@ dialog .credit {
 }
 
 .town-card-name {
-  font-weight: 600;
+  font-size: 1.1875rem;
+  line-height: 1.2;
 }
 
 .town-card-goal {
-  margin-bottom: 3px;
+  margin-block: 2px 3px;
   font-size: 1rem;
   font-weight: 700;
   color: var(--accent);
@@ -1857,8 +1879,21 @@ dialog .credit {
 }
 
 .pieces button[aria-pressed='true'] {
-  background: #dcebf3;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--pick);
+  color: var(--pick-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge);
+}
+
+/* La única presa ya está puesta: el botón se apaga, pero sigue explicando por qué. */
+.pieces button[aria-disabled='true'] {
+  background: transparent;
+  color: #75695b;
+  cursor: default;
+}
+
+.pieces button[aria-disabled='true'] svg {
+  opacity: 0.38;
+  filter: grayscale(0.7);
 }
 
 .counter {
@@ -1898,8 +1933,9 @@ dialog .credit {
 }
 
 .plain[aria-pressed='true'] {
-  background: var(--accent);
-  color: #fff;
+  background: var(--pick);
+  color: var(--pick-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge);
 }
 
 /* --- Colocación asistida: oculta hasta que llega el foco del teclado --- */
@@ -2380,7 +2416,7 @@ dialog .credit {
 }
 
 .result[data-verdict='irabazi'] {
-  --verdict: #0f7a35;
+  --verdict: #4a7a4f;
   --on-verdict: #fff;
 }
 
@@ -2486,10 +2522,8 @@ dialog .credit {
   flex-wrap: wrap;
   align-items: center;
   column-gap: 8px;
-  font-size: 1.75rem;
-  font-weight: 600;
+  font-size: 1.875rem;
   line-height: 1.15;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -2499,7 +2533,7 @@ dialog .credit {
 }
 
 .change strong {
-  font-weight: 800;
+  font-weight: inherit;
 }
 
 .cut {
@@ -2508,7 +2542,8 @@ dialog .credit {
   border-radius: 20px;
   background: var(--verdict);
   color: var(--on-verdict);
-  font-size: 1.0625rem;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', system-ui, sans-serif;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -2614,9 +2649,9 @@ dialog .credit {
 }
 
 .views button[aria-pressed='true'] {
-  background: #fff;
-  color: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--pick);
+  color: var(--pick-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge);
 }
 
 .views button:disabled {
@@ -2658,7 +2693,7 @@ dialog .credit {
   padding: 0 8px;
   background: #fff;
   color: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--pick-edge);
 }
 
 /* «Gehiago jakin»: un solo recurso, el que tiene que ver con lo que acaba de pasar. */
@@ -4299,5 +4334,131 @@ dialog .credit {
   .result.folded .views.three button {
     padding: 0 2px;
     font-size: 0.75rem;
+  }
+}
+
+/*
+ * --- Tarjeta final en el móvil vertical ---
+ * Lo mismo que en PC y en el mismo orden, con «Gehiago jakin» siempre a la vista, pero más bajo: así se ve más maqueta.
+ * Los toques siguen midiendo 44 px, aunque los enlaces de abajo ocupen menos.
+ */
+@media (max-width: 639px) and (min-height: 501px) {
+  .result {
+    --side: 16px;
+    --top: 8px;
+    padding: 8px 8px 6px 16px;
+  }
+
+  .result:not([data-verdict='']) .result-head {
+    margin-right: -8px;
+    padding: 10px 4px 4px 12px;
+  }
+
+  .result:not(.folded) h2,
+  .result:not([data-verdict='']):not(.folded) h2 {
+    font-size: 1.375rem;
+  }
+
+  .badge {
+    width: 34px;
+    height: 34px;
+  }
+
+  .badge svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .result:not(.folded) #fold {
+    min-height: 44px;
+  }
+
+  .result .score {
+    margin-top: 7px;
+  }
+
+  .seen {
+    margin-bottom: 0;
+    font-size: 0.75rem;
+  }
+
+  /* Las dos cifras y la diferencia, en una línea. */
+  .change {
+    column-gap: 6px;
+    font-size: clamp(1.25rem, 6.4vw, 1.5625rem);
+  }
+
+  .cut {
+    padding: 3px 8px;
+    font-size: 0.875rem;
+  }
+
+  .comparison,
+  .challenge {
+    margin-top: 3px;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  .comparison:is(.berdin, .okerrago) {
+    padding: 6px 12px;
+  }
+
+  .feedback {
+    margin-top: 5px;
+    padding: 5px 10px;
+    line-height: 1.3;
+  }
+
+  .harder {
+    margin: 0 8px 0 0;
+  }
+
+  .result:not(.folded) .views {
+    margin-top: 5px;
+  }
+
+  .result:not(.folded) .views button {
+    min-height: 44px;
+    font-size: 0.875rem;
+  }
+
+  .actions,
+  .views + .actions {
+    margin-top: 5px;
+  }
+
+  .actions .main-button,
+  .second-button {
+    min-height: 44px;
+  }
+
+  .actions > .hook {
+    margin-top: 5px;
+    min-height: 44px;
+    padding: 4px 12px;
+    border-radius: 14px;
+  }
+
+  .hook strong {
+    font-size: 0.875rem;
+  }
+
+  .hook small {
+    font-size: 0.6875rem;
+  }
+
+  .actions .more {
+    margin-block: 0 -6px;
+    padding: 0 12px;
+    font-size: 0.875rem;
+  }
+
+  .quiet-row .link-button {
+    margin-bottom: -6px;
+  }
+
+  .scale-note {
+    line-height: 1.25;
   }
 }

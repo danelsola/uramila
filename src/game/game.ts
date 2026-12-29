@@ -42,11 +42,11 @@ import { aftereffectOf, pushingWall, wayOut, worth2100 } from './downstream';
 import { hintFor, wallsHurt } from './hint';
 import { resourceFor } from './learnMore';
 import { discover, findingsIn, Marks } from './progress';
-import { nearestSpot, OFF_TOWN, settle, whyInvalid, type Board } from './rules';
+import { isSpent, nearestSpot, OFF_TOWN, settle, whyInvalid, whyNoMore, type Board } from './rules';
 import { Simulation } from './simulation';
 import { Today } from './today';
 import { grabs, reopened, type Point } from './touch';
-import type { ZoneSpots } from './zones';
+import { wettestTown, type ZoneSpots } from './zones';
 
 /** Distancia a la que un toque alcanza una pieza ya colocada, en metros. */
 const PICK_M = 60;
@@ -210,10 +210,10 @@ export function createGame(deps: Deps): Game {
   };
   const makeRoom = (): void => {
     if (!stay) return;
-    const { view, world } = stay;
+    const { view } = stay;
     stay.buildings?.makeRoom(
       (x, y, margin) =>
-        view.group.visible && pieces.some((piece) => covers(piece, world.ground, x, y, margin)),
+        view.group.visible && pieces.some((piece) => covers(piece, x, y, margin)),
     );
   };
   /** Busca otra vez los sitios: cambian con la pieza elegida y con las ya puestas. */
@@ -221,7 +221,7 @@ export function createGame(deps: Deps): Game {
     const ways = stay?.ways;
     const type = tool;
     spots =
-      ways && type && canPlace() && pieces.length < MAX_PIECES
+      ways && type && canPlace() && whyNoMore(type, pieces) === null
         ? ways.zones.spots(type, pieces, (point) => {
             // Una presa en seco se admite a mano, pero no se propone.
             if (type === 'presa' && settle(ways.board, type, point.x, point.y).dry) return false;
@@ -236,6 +236,7 @@ export function createGame(deps: Deps): Game {
     findSpots();
     makeRoom();
     hud.setCount(pieces.length, MAX_PIECES);
+    hud.setSpent(PIECE_TYPES.filter((type) => isSpent(type, pieces)));
     hud.setRemovable(selected !== null);
     syncTurning();
     invalidate();
@@ -275,6 +276,15 @@ export function createGame(deps: Deps): Game {
     stay?.ghostView.draw(ghost ? [ghost] : [], null, 0);
     invalidate();
   };
+  /** Elige pieza. La que ya se ha gastado, la única presa, no se coge: se dice por qué. */
+  const pickTool = (type: PieceType): boolean => {
+    if (isSpent(type, pieces)) {
+      hud.showNotice(whyNoMore(type, pieces));
+      return false;
+    }
+    setTool(type);
+    return true;
+  };
   const setTool = (type: PieceType | null): void => {
     if (type !== null) narrator.cancel();
     tool = type;
@@ -292,9 +302,9 @@ export function createGame(deps: Deps): Game {
   /** Las piezas que notan el agua desde ahora, y las que la aclaran o la hacen romper. */
   const enliven = (): void => {
     if (!stay?.ways) return;
-    const { channel } = stay.ways.terrain;
+    const { terrain } = stay.ways;
     for (const piece of pieces) {
-      if (!lives.has(piece)) lives.set(piece, { look: watchPiece(piece, channel, stay.world.ground.grid), now: AT_REST, goal: AT_REST });
+      if (!lives.has(piece)) lives.set(piece, { look: watchPiece(piece, terrain, stay.world.ground.grid), now: AT_REST, goal: AT_REST });
     }
     stay.world.flood.setPieces(pieces);
   };
@@ -339,15 +349,16 @@ export function createGame(deps: Deps): Game {
       enliven();
       setLive(false);
     }
-    if (phase === 'rain' || pieces.length >= MAX_PIECES) setTool(null);
+    if (phase === 'rain' || whyNoMore(piece.type, pieces)) setTool(null);
     changed();
   };
   /** Devuelve si la pieza ha quedado puesta. */
   const place = (type: PieceType, point: MapPoint): boolean => {
     const on = board();
     if (!on || !canPlace()) return false;
-    if (pieces.length >= MAX_PIECES) {
-      hud.showNotice('jokoa.oharra.beteta');
+    const spent = whyNoMore(type, pieces);
+    if (spent) {
+      hud.showNotice(spent);
       return false;
     }
     const piece = shape(on, type, point, performance.now());
@@ -474,6 +485,8 @@ export function createGame(deps: Deps): Game {
   });
   /** Parte de la tormenta ya vista en el último fotograma, para los relámpagos. */
   let seen = 0;
+  /** Calados del último fotograma de la tormenta. */
+  let lastDepths: Uint16Array | null = null;
   /** Una o dos piezas y el casco; sin piezas, el cauce y el casco. */
   const tellStorm = (): void => {
     if (!stay?.ways) return;
@@ -491,7 +504,16 @@ export function createGame(deps: Deps): Game {
       const spot = course ? upstreamOf(course, ways.centre) : ways.centre;
       stops.push({ spot, label: null, span: SPANS.river, reach: () => 0 });
     }
-    stops.push({ spot: ways.centre, label: 'jokoa.kamera.herrigunea', span: SPANS.town, reach: () => TOWN_REACH_PX });
+    // El casco se enseña por donde se está mojando: en una ciudad extensa, el centro puede seguir seco.
+    const { urban } = ways.board;
+    const { n, sideM } = world.ground.grid;
+    stops.push({
+      spot: ways.centre,
+      find: () => (lastDepths ? wettestTown(urban, lastDepths, n, sideM, ways.centre) : ways.centre),
+      label: 'jokoa.kamera.herrigunea',
+      span: SPANS.town,
+      reach: () => TOWN_REACH_PX,
+    });
     narrator.begin(stops, key.length, heightAt);
   };
 
@@ -552,8 +574,8 @@ export function createGame(deps: Deps): Game {
         return;
       } else if (draft) {
         shapeDraft(draft.piece.type, point, draft.piece.turn, draft.origin);
-      } else if (tool && pieces.length >= MAX_PIECES) {
-        hud.showNotice('jokoa.oharra.beteta');
+      } else if (tool && whyNoMore(tool, pieces)) {
+        hud.showNotice(whyNoMore(tool, pieces));
       } else if (tool) {
         shapeDraft(tool, point, 0, null);
       }
@@ -600,7 +622,7 @@ export function createGame(deps: Deps): Game {
       settleDraft();
       // Quien elige desde la barra o las zonas sigue ahí; los demás pasan a apuntar en la maqueta.
       if (!document.activeElement?.closest('.pieces, #assist')) canvas.focus({ preventScroll: true });
-      setTool(PIECE_TYPES[index]);
+      if (!pickTool(PIECE_TYPES[index])) return;
       // La mira empieza donde se está mirando.
       showGhost(aimAtCentre());
     } else if (event.key.toLowerCase() === 'r') {
@@ -793,6 +815,7 @@ export function createGame(deps: Deps): Game {
     simulation.start(scenario, pieces);
     sound.startStorm(scenario.rain);
     seen = 0;
+    lastDepths = null;
     rain.setKind(scenario.rain);
     stage.setWeather(scenario.rain);
     tellStorm();
@@ -847,8 +870,11 @@ export function createGame(deps: Deps): Game {
   hud.connect({
     onScenario: setScenario,
     onTool: (type) => {
+      // La que se está ajustando se queda; si era la presa, se suelta sin más.
+      const adjusted = draft?.piece.type;
       settleDraft();
-      setTool(tool === type ? null : type);
+      if (tool === type || (adjusted === type && isSpent(type, pieces))) setTool(null);
+      else pickTool(type);
     },
     onDragStart: (type) => {
       settleDraft();
@@ -863,7 +889,7 @@ export function createGame(deps: Deps): Game {
     onDragEnd: (x, y, dropped) => {
       const point = dropped ? placement.pointAt(x, y) : null;
       const type = draggedType;
-      const adjust = point && type && touchScreen.matches && canPlace() && pieces.length < MAX_PIECES;
+      const adjust = point && type && touchScreen.matches && canPlace() && whyNoMore(type, pieces) === null;
       if (point && type && !adjust) place(type, point);
       draggedType = null;
       turn = 0;
@@ -952,6 +978,7 @@ export function createGame(deps: Deps): Game {
     onFrame: (time, water, soak) => {
       if (phase !== 'rain') return;
       const { depths } = water;
+      lastDepths = depths;
       stay?.world.flood.show(water);
       stay?.ways?.falls.setFlow(riverFlow(time), depths);
       stay?.buildings?.wet(depths, true);
@@ -1102,6 +1129,9 @@ export function createGame(deps: Deps): Game {
     const town = await data.footprint;
     if (!town || stay !== here) return;
     here.buildings = createBuildings(world.ground, town, ways.river);
+    // Los árboles crecen entre las casas, nunca encima.
+    for (const each of [view, ghostView]) each.setTown(town);
+    piecesDirty = true;
     world.root.add(here.buildings.mesh);
     makeRoom();
     showBuildings();

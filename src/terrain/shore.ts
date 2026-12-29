@@ -84,6 +84,47 @@ export function sinkWater(heights: Float32Array, wet: Uint8Array, size: number):
   for (let i = 0; i < heights.length; i++) if (depth[i] !== 0) heights[i] = depth[i];
 }
 
+/** Lo más hondo que se dibuja el agua pegada a la orilla, y entre qué partes del paso puede quedar la línea de costa. */
+const STEEP_BED = -9;
+const LINE = [0.25, 0.8] as const;
+
+/** Parte de agua alrededor de cada punto, de 0 a 1: dos pasadas de 1-2-1 en cada sentido. */
+function wetShare(heights: Float32Array, size: number): Float32Array {
+  let share = heights.map((metres) => (metres <= 0 ? 1 : 0));
+  for (const step of [1, size, 1, size]) {
+    const next = share.slice();
+    for (let i = 0; i < share.length; i++) {
+      const at = step === 1 ? i % size : Math.floor(i / size);
+      next[i] = (share[at > 0 ? i - step : i] + 2 * share[i] + share[at < size - 1 ? i + step : i]) / 4;
+    }
+    share = next;
+  }
+  return share;
+}
+
+/**
+ * Alturas para dibujar la malla con la orilla lisa. La línea de costa es donde la malla cruza el cero: con el mismo fondo
+ * en todas partes iba de celda en celda, en escalera; aquí cada punto de agua junto a la orilla se hunde lo justo para que
+ * el cruce caiga en el contorno suavizado. La tierra no se toca, y el juego sigue consultando las alturas de siempre.
+ */
+export function smoothShore(heights: Float32Array, size: number): Float32Array {
+  const share = wetShare(heights, size);
+  return heights.map((metres, i) => {
+    if (metres > 0 || onEdge(i, size)) return metres;
+    const inside = Math.max(0, share[i] - 0.5);
+    let bed = 0;
+    let banks = 0;
+    eachNeighbour(i, size, (next) => {
+      if (heights[next] <= 0) return;
+      const outside = Math.max(0, 0.5 - share[next]);
+      const line = Math.min(LINE[1], Math.max(LINE[0], inside / Math.max(1e-6, inside + outside)));
+      bed -= (heights[next] * line) / (1 - line);
+      banks++;
+    });
+    return banks === 0 ? metres : Math.max(STEEP_BED, Math.min(metres, bed / banks));
+  });
+}
+
 /** Opacidad a partir de la que un píxel de la lámina oficial es agua. */
 const OPAQUE = 128;
 /** Alrededor de un hueco, altura hasta la que se da por agua y parte del contorno que debe cumplirlo. */

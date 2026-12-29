@@ -33,7 +33,7 @@ const layout = (page) =>
     const styles = [...document.querySelectorAll('#choices button')].map((button) => {
       const { color, backgroundColor, boxShadow } = getComputedStyle(button);
       const on = button.getAttribute('aria-pressed') === 'true';
-      return { on, text: contrast(color, backgroundColor), edge: contrast(on ? backgroundColor : boxShadow.match(/rgb\([^)]+\)/)[0], 'rgb(255, 252, 245)') };
+      return { on, text: contrast(color, backgroundColor), edge: contrast(boxShadow.match(/rgb\([^)]+\)/)[0], 'rgb(255, 252, 245)'), solid: contrast(backgroundColor, 'rgb(255, 252, 245)') >= 3 };
     });
     return {
       inBar: bar.contains(document.querySelector('#choices')),
@@ -63,7 +63,8 @@ describe('año y lluvia', { concurrency: 3 }, () => {
         assert.ok(seen.gap >= 0 && seen.gap < 24, `a ${seen.gap} px del botón`);
         assert.deepEqual([seen.clash, seen.covered, seen.cut], [[], [], []]);
         assert.equal(seen.styles.filter(({ on }) => on).length, 2);
-        for (const { text, edge } of seen.styles) assert.ok(text >= 4.5 && edge >= 3, `contraste ${text} y ${edge}`);
+        // Lo elegido va en claro con borde: el azul macizo es solo del botón principal.
+        for (const { text, edge, solid } of seen.styles) assert.ok(text >= 4.5 && edge >= 3 && !solid, `contraste ${text} y ${edge}`);
       }
       // Lo que dice de 2100 queda a la vista, y la elección se nota.
       assert.ok(await page.isVisible('#climate'));

@@ -123,6 +123,8 @@ export const PERSISTENT = { rain: 0.45, flow: 2 } as const;
 export type PieceType = 'basoa' | 'presa' | 'lurzorua' | 'horma';
 export const PIECE_TYPES: readonly PieceType[] = ['basoa', 'presa', 'lurzorua', 'horma'];
 export const MAX_PIECES = 6;
+/** Presas de madera por partida: es un apoyo en cabecera, no la solución. Las demás piezas solo tienen el máximo total. */
+export const MAX_DAMS = 1;
 
 export interface PieceSpec {
   /** Radio en metros, para las piezas circulares. */

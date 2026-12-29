@@ -280,7 +280,7 @@ export class WaterEngine {
 
   /** Coloca una pieza en plena tormenta. El agua que ya había en sus celdas se conserva. */
   addPiece(piece: Piece): void {
-    const { n, dtSim, zBase, channel } = this.terrain;
+    const { n, dtSim, zBase } = this.terrain;
     this.pieces = [...this.pieces, piece];
     const fields = buildFields(this.pieces, this.terrain, this.terrain, this.burst);
     const level = SEA_LEVEL[this.scenario.epoch];
@@ -293,7 +293,7 @@ export class WaterEngine {
     }
     this.findThirsty(fields);
     // El suelo solo se renueva bajo la pieza nueva: el resto sigue tan empapado como estaba.
-    for (const i of [...footprint(piece, this.terrain), ...storeCells(piece, channel, this.terrain)]) {
+    for (const i of [...footprint(piece, this.terrain), ...storeCells(piece, this.terrain, this.terrain)]) {
       this.infilLeft[this.cell(i)] = this.soilRoom[i] = fields.infilCap[i];
     }
   }

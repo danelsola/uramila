@@ -65,7 +65,7 @@ const layout = (page) =>
         on,
         cut: button.scrollWidth > button.clientWidth || range.getBoundingClientRect().width > width - 4,
         text: contrast(color, clear ? paper : backgroundColor),
-        edge: clear || button.id ? null : contrast(on ? backgroundColor : boxShadow.match(/rgb\([^)]+\)/)[0], paper),
+        edge: clear || button.id ? null : contrast(boxShadow.match(/rgb\([^)]+\)/)[0], paper),
       };
     });
     return {

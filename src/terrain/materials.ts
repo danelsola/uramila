@@ -59,6 +59,27 @@ const BOLD_RIVER_GLSL = `
         float bed = texture2D(uBed, vec2(vMapPos.x, 1.0 - vMapPos.y)).r * uBedGlow * step(0.0, vMetres);
         ground = blendLayer(ground, uBedTint, bed * uBedOpacity);`;
 
+/**
+ * Papel de maqueta: fibra muy tenue que solo aclara u oscurece el color, sin dibujar nada. Se apaga antes de que el grano
+ * sea menor que un píxel, para que no centellee. En el móvil no se calcula: a ese tamaño no se vería.
+ */
+const PAPER_GLSL = `
+  float paperHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float paperNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(paperHash(i), paperHash(i + vec2(1.0, 0.0)), f.x),
+      mix(paperHash(i + vec2(0.0, 1.0)), paperHash(i + vec2(1.0, 1.0)), f.x), f.y) - 0.5;
+  }
+  float paper(vec2 at) {
+    float pixel = max(length(dFdx(at)), length(dFdy(at)));
+    float fibre = paperNoise(at * vec2(260.0, 90.0)) + paperNoise(at * vec2(90.0, 260.0) + 31.0);
+    float grain = paperNoise(at * 520.0);
+    return fibre * smoothstep(0.004, 0.0015, pixel) + 0.8 * grain * smoothstep(0.002, 0.0007, pixel);
+  }`;
+/** Lo que llega a cambiar el color, de 0 a 1. */
+const PAPER_STRENGTH = 0.055;
+
 const colorOf = ([r, g, b]: readonly [number, number, number]): Color =>
   new Color().setRGB(r / 255, g / 255, b / 255, SRGBColorSpace);
 
@@ -119,6 +140,7 @@ export function terrainMaterial({ coastal, low, high }: Relief, scale: Scale, ra
         varying float vSlope;
         varying vec2 vMapPos;
         ${bold ? 'uniform sampler2D uBed;\n        uniform vec3 uBedTint;\n        uniform float uBedGlow, uBedOpacity, uRiverWiden;' : ''}
+        ${bold ? '' : PAPER_GLSL}
         ${BLEND_GLSL}
         ${LEVELS_GLSL}`,
       )
@@ -127,6 +149,7 @@ export function terrainMaterial({ coastal, low, high }: Relief, scale: Scale, ra
         `#include <color_fragment>
         vec3 ground = mix(uPaperLow, uPaperHigh, smoothstep(uRamp.x, uRamp.y, vMetres));
         ground = blendLayer(ground, uSlope, smoothstep(5.0, 28.0, vSlope) * uSlopeCover);
+        ${bold ? '' : `ground *= 1.0 + ${PAPER_STRENGTH.toFixed(3)} * paper(vMapPos);`}
         // Multiplicación en sRGB (2.2 aproxima la curva), para que la intensidad sea la percibida.
         ground *= pow(mix(vec3(1.0), uUrbanTint, texture2D(uUrban, vMapPos).a * uUrbanStrength), vec3(2.2));
         // El refuerzo compensa lo que se diluyen los trazos finos al verse pequeños.
@@ -145,7 +168,7 @@ export function terrainMaterial({ coastal, low, high }: Relief, scale: Scale, ra
   return material;
 }
 
-/** Corte de madera: degradado de arriba abajo con tres vetas muy suaves. */
+/** Corte de madera clara: degradado de arriba abajo con tres vetas muy suaves. */
 export function woodMaterial(): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
   material.onBeforeCompile = (shader) => {
@@ -169,7 +192,7 @@ export function woodMaterial(): MeshStandardMaterial {
         vec3 wood = mix(uWoodTop, uWoodBottom, smoothstep(0.0, 1.0, depth));
         float strata = smoothstep(0.02, 0.0, abs(depth - 0.28)) + smoothstep(0.035, 0.0, abs(depth - 0.55)) * 0.8
           + smoothstep(0.02, 0.0, abs(depth - 0.8));
-        diffuseColor.rgb = wood * (1.0 - 0.13 * strata);`,
+        diffuseColor.rgb = wood * (1.0 - 0.07 * strata);`,
       );
   };
   return material;

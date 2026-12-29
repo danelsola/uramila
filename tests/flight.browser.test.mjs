@@ -263,11 +263,12 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
     await page.tap('#start');
     await page.tap('#rain-go');
     await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
-    // Se mide en cuanto llega: medio segundo después sale la cámara narrativa, que va a 40°.
+    // Baja hasta 39°. Medio segundo después sale la cámara narrativa, que va a 40° y, en su primera parada, con el mismo giro:
+    // el margen la incluye, porque con el equipo cargado puede empezar antes de que se mida.
     const turn = await (await page.waitForFunction(() => {
       const { camera, rig } = window.ibaiari;
       const tilt = (Math.asin(-camera.getWorldDirection(camera.position.clone()).y) * 180) / Math.PI;
-      return Math.abs(tilt - 39) < 0.3 && { turn: (rig.bearing() * 180) / Math.PI };
+      return Math.abs(tilt - 39) < 1.2 && { turn: (rig.bearing() * 180) / Math.PI };
     })).jsonValue();
     near(turn.turn, board.turn);
     near(board.turn, (await framed(page)).turn);

@@ -2,7 +2,6 @@ import {
   BoxGeometry,
   BufferAttribute,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   DynamicDrawUsage,
   Group,
@@ -20,11 +19,14 @@ import { MAX_PIECES, PIECES, pieceSpec, type PieceType } from '../sim/config';
 import type { Piece } from '../sim/pieces';
 import type { GroundSurface } from '../terrain/ground';
 import { waterClock } from '../water/sea';
+import type { Footprint } from '../overlays/overlays';
 import { AT_REST, type Life } from './alive';
 import { DUST_SECONDS, dropHeight, isGrowing, LANDING, shrubSize, spread, treeSize } from './birth';
 import { createDust, type Dust } from './dust';
 import { createFoam, type Foam } from './foam';
 import { createPaving, type PavedSpot, type Paving } from './paving';
+import { grove, plantAt, TREES } from './grove';
+import { SPECIES, treeGeometry, TREE_HEIGHT, type Species } from './trees';
 
 /** Largo dibujado respecto al real: la presa va a escala; el muro es tan fino que necesita más. */
 const LENGTH_SCALE = { presa: 1, horma: 2.1 } as const;
@@ -42,7 +44,9 @@ const SHRUBS = [
   { end: 1, across: 0.034, size: 1.15, turn: 3.3 },
 ] as const;
 const WALL_HEIGHT = 0.18;
-const TREES = 15;
+/** Sitio libre de casas que pide cada árbol a su alrededor, en metros, y dónde se mira. */
+const CROWN_M = 13;
+const NEAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 /** Balanceo de las copas con la corriente: lo que se tumban y lo que oscilan, en unidades de escena por árbol. */
 const LEAN = 0.03;
 const ROCK = 0.018;
@@ -81,20 +85,20 @@ type Place = Pick<GroundSurface, 'sideM' | 'wide'>;
 const groveRadius = ({ sideM, wide }: Place): number => pieceSpec('basoa', wide).radius! / sideM;
 /** Piezas con volumen. El suelo permeable es un pavimento y va aparte. */
 type SolidType = Exclude<PieceType, 'lurzorua'>;
-/** Mallas: una por pieza con volumen y, aparte, las matas de la presa, que siguen el terreno de cada orilla. */
-type Shape = SolidType | 'sastraka';
-const SHAPES: readonly Shape[] = ['basoa', 'presa', 'sastraka', 'horma'];
-const shapesOf = (type: SolidType): readonly Shape[] => (type === 'presa' ? ['presa', 'sastraka'] : [type]);
+/** Mallas: una por especie de árbol, la presa, sus matas, que siguen el terreno de cada orilla, y el muro. */
+type Shape = Species | Exclude<SolidType, 'basoa'> | 'sastraka';
+const SHAPES: readonly Shape[] = [...SPECIES, 'presa', 'sastraka', 'horma'];
+const SHAPES_OF: Record<SolidType, readonly Shape[]> = { basoa: SPECIES, presa: ['presa', 'sastraka'], horma: ['horma'] };
+const isTree = (shape: Shape): shape is Species => (SPECIES as readonly Shape[]).includes(shape);
 
 /**
- * ¿Ocupa la pieza un punto del mapa? `margin` va en fracción del lado. El suelo permeable no ocupa nada: se
- * extiende entre las casas, que se quedan en su sitio.
+ * ¿Ocupa la pieza un punto del mapa? `margin` va en fracción del lado. El bosque y el suelo permeable no quitan
+ * ninguna casa: uno crece donde no las hay y el otro se extiende entre ellas.
  */
-export function covers(piece: Piece, place: Place, x: number, y: number, margin: number): boolean {
+export function covers(piece: Piece, x: number, y: number, margin: number): boolean {
   const dx = x - piece.x;
   const dy = y - piece.y;
-  if (piece.type === 'lurzorua') return false;
-  if (piece.type === 'basoa') return Math.hypot(dx, dy) < groveRadius(place) + margin * 0.5;
+  if (piece.type === 'lurzorua' || piece.type === 'basoa') return false;
   const cos = Math.cos(piece.angle);
   const sin = Math.sin(piece.angle);
   return (
@@ -109,14 +113,9 @@ function shapes(): Record<Shape, { geometry: BufferGeometry; count: number }> {
   /** Parte enterrada, para que no quede hueco en las laderas. */
   const sunk = 0.14;
   return {
-    basoa: {
-      count: TREES,
-      geometry: mergeGeometries([
-        tinted(new CylinderGeometry(0.009, 0.012, 0.06, 5).translate(0, 0.02, 0), '#8A6A48'),
-        tinted(new ConeGeometry(0.046, 0.095, 6).translate(0, 0.088, 0), '#7FA072'),
-        tinted(new ConeGeometry(0.034, 0.075, 6).translate(0, 0.137, 0), '#94B485'),
-      ]),
-    },
+    haltza: { count: TREES / SPECIES.length, geometry: treeGeometry('haltza') },
+    lizarra: { count: TREES / SPECIES.length, geometry: treeGeometry('lizarra') },
+    sahatsa: { count: TREES / SPECIES.length, geometry: treeGeometry('sahatsa') },
     presa: {
       count: 1,
       geometry: mergeGeometries([
@@ -165,7 +164,7 @@ function swaying(material: MeshStandardMaterial, geometry: BufferGeometry, capac
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        float bend = clamp(position.y / 0.17, 0.0, 1.0);
+        float bend = clamp(position.y / ${TREE_HEIGHT}, 0.0, 1.0);
         float beat = sin(uTime * 3.1 + instanceMatrix[3].x * 9.0 + instanceMatrix[3].z * 7.0);
         vec3 blown = vec3(push.x, 0.0, push.y) * bend * bend * (${LEAN} + ${ROCK} * beat);
         // De la escena al árbol, que va girado y a escala.
@@ -185,7 +184,9 @@ export class PieceView {
   readonly group = new Group();
   private readonly meshes: Record<Shape, InstancedMesh<BufferGeometry, MeshStandardMaterial>>;
   private readonly paving: Paving;
-  private readonly push: InstancedBufferAttribute;
+  private readonly push: Record<Species, InstancedBufferAttribute>;
+  /** Huella de las casas: donde haya una no crece ningún árbol. Llega después que el relieve. */
+  private town: Footprint | null = null;
   private readonly foam: Foam | null;
   private readonly dust: Dust | null;
   /** La última pieza que levantó polvo. */
@@ -221,11 +222,19 @@ export class PieceView {
         return [type, mesh];
       }),
     ) as unknown as Record<Shape, InstancedMesh<BufferGeometry, MeshStandardMaterial>>;
-    const { geometry, material } = this.meshes.basoa;
-    this.push = swaying(material, geometry, TREES * capacity);
+    this.push = Object.fromEntries(
+      SPECIES.map((species) => {
+        const { geometry, material } = this.meshes[species];
+        return [species, swaying(material, geometry, parts[species].count * capacity)];
+      }),
+    ) as Record<Species, InstancedBufferAttribute>;
     this.foam = ghost ? null : createFoam();
     this.dust = ghost ? null : createDust(ground);
     if (this.foam && this.dust) this.group.add(this.foam.mesh, this.dust.mesh);
+  }
+
+  setTown(footprint: Footprint): void {
+    this.town = footprint;
   }
 
   /**
@@ -266,11 +275,11 @@ export class PieceView {
         this.lather(piece, type, life.force);
         growing = this.puff(piece, type, age, still) || growing;
       }
-      for (const shape of shapesOf(type)) {
+      for (const shape of SHAPES_OF[type]) {
         for (const matrix of this.parts(piece, shape, swell, age, still)) {
-          if (shape === 'basoa') {
+          if (isTree(shape)) {
             const push = still ? 0 : life.force;
-            this.push.setXY(next[shape], life.east * push, life.south * push);
+            this.push[shape].setXY(next[shape], life.east * push, life.south * push);
           }
           this.meshes[shape].setMatrixAt(next[shape], matrix);
           this.meshes[shape].setColorAt(next[shape], this.tint);
@@ -284,7 +293,7 @@ export class PieceView {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    this.push.needsUpdate = true;
+    for (const push of Object.values(this.push)) push.needsUpdate = true;
     // Quitada con el polvo aún en el aire: se va con ella.
     if (this.dusty && this.dust && !pieces.includes(this.dusty)) this.dust.mesh.visible = false;
     this.paving.show(paved);
@@ -351,12 +360,14 @@ export class PieceView {
       return [helper.matrix.clone()];
     }
     const out: Matrix4[] = [];
-    for (const [k, { dx, dy, size, turn }] of grove(groveRadius(ground)).entries()) {
+    const radius = groveRadius(ground);
+    const kind = SPECIES.indexOf(shape as Species);
+    for (const [k, { dx, dy, size, turn }] of grove(radius).entries()) {
+      if (k % SPECIES.length !== kind) continue;
       const grown = treeSize(k, TREES, age, still);
       if (grown === 0) continue;
-      const spot = { x: piece.x + dx, y: piece.y + dy };
-      if (Math.min(spot.x, spot.y) < 0 || Math.max(spot.x, spot.y) > 1) continue;
-      if (ground.metresAt(spot) <= 0) continue; // Nada crece dentro del agua.
+      const spot = plantAt({ x: piece.x + dx, y: piece.y + dy }, radius, (at) => this.isFree(at));
+      if (!spot) continue;
       ground.place(spot, helper.position);
       helper.rotation.set(0, turn, 0);
       helper.scale.setScalar(size * scale * grown);
@@ -364,6 +375,19 @@ export class PieceView {
       out.push(helper.matrix.clone());
     }
     return out;
+  }
+
+  /** ¿Puede crecer un árbol ahí? Ni dentro del agua ni en una casa ni pegado a ella. */
+  private isFree({ x, y }: { x: number; y: number }): boolean {
+    if (Math.min(x, y) < 0 || Math.max(x, y) > 1 || this.ground.metresAt({ x, y }) <= 0) return false;
+    if (!this.town) return true;
+    const { pixels, size } = this.town;
+    const reach = CROWN_M / this.ground.sideM;
+    return NEAR.every(([i, j]) => {
+      const col = Math.floor((x + i * reach) * size);
+      const row = Math.floor((y + j * reach) * size);
+      return col < 0 || row < 0 || col >= size || row >= size || !pixels[row * size + col];
+    });
   }
 
   /** Matas donde los troncos tocan cada orilla: en un valle estrecho, más cerca del cauce que en el llano. */
@@ -393,25 +417,4 @@ export class PieceView {
       return [helper.matrix.clone()];
     });
   }
-}
-
-interface Spot {
-  dx: number;
-  dy: number;
-  size: number;
-  turn: number;
-}
-
-/** Árboles repartidos en espiral, con tamaños algo distintos. */
-function grove(radius: number): Spot[] {
-  return Array.from({ length: TREES }, (_, k) => {
-    const r = radius * Math.sqrt((k + 0.4) / TREES);
-    const angle = k * 2.39996;
-    return {
-      dx: r * Math.cos(angle),
-      dy: r * Math.sin(angle),
-      size: 0.85 + 0.35 * ((k * 0.618) % 1),
-      turn: k,
-    };
-  });
 }

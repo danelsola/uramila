@@ -199,7 +199,7 @@
         }
       ],
       "laguntza": {
-        "testua": "Udalerrien aurkibidea OpenStreetMap (ODbL) eta Wikidata (CC0) datuen laguntzaz prestatu da. 3D motorra: Three.js (MIT). «Uramila» izenaren letra-tipoa: Fraunces (SIL OFL).",
+        "testua": "Udalerrien aurkibidea OpenStreetMap (ODbL) eta Wikidata (CC0) datuen laguntzaz prestatu da. 3D motorra: Three.js (MIT). Izenburuen letra-tipoa: Fraunces (SIL OFL).",
         "estekak": [
           {
             "testua": "OpenStreetMap",
@@ -338,6 +338,8 @@
         "horma": "Horma lehorrean jarri behar da",
         "hurbil": "Hemen badago beste pieza bat",
         "beteta": "Pieza guztiak jarrita daude",
+        "etxeak": "Basoa ezin da etxeen gainean landatu: jarri leku librean.",
+        "presaBakarra": "Egurrezko presa bakarra jar daiteke partida bakoitzean.",
         "motorra": "Ezin izan da simulazioa abiarazi. Kargatu orria berriro.",
         "lehorra": "Hor ez doa ibaia"
       },
@@ -768,7 +770,7 @@
         }
       ],
       "laguntza": {
-        "testua": "Índice municipal preparado con apoyo de OpenStreetMap (ODbL) y Wikidata (CC0). Motor 3D: Three.js (MIT). Tipografía del nombre «Uramila»: Fraunces (SIL OFL).",
+        "testua": "Índice municipal preparado con apoyo de OpenStreetMap (ODbL) y Wikidata (CC0). Motor 3D: Three.js (MIT). Tipografía de los títulos: Fraunces (SIL OFL).",
         "estekak": [
           {
             "testua": "OpenStreetMap",
@@ -901,6 +903,8 @@
         "horma": "El muro va en terreno seco",
         "hurbil": "Aquí ya hay otra pieza",
         "beteta": "Ya están puestas todas las piezas",
+        "etxeak": "El bosque no puede ir encima de las casas: ponlo en terreno libre.",
+        "presaBakarra": "Solo se puede poner una presa de madera por partida.",
         "motorra": "No se ha podido iniciar la simulación. Recarga la página.",
         "lehorra": "Por ahí no pasa el río"
       },

@@ -1,4 +1,4 @@
-import { footprint, storeCells, wallSides, type Grid } from '../sim/pieces.ts';
+import { footprint, storeCells, wallSides, type Grid, type Land } from '../sim/pieces.ts';
 import type { Piece } from '../sim/pieces.ts';
 import { speedOf, type Water } from '../sim/wire.ts';
 
@@ -29,10 +29,10 @@ const ramp = (value: number, { from, to }: { from: number; to: number }): number
   Math.min(1, Math.max(0, (value - from) / (to - from)));
 
 /** Prepara las celdas de una pieza una sola vez. `soak` son los metros de agua que ha absorbido, según el motor. */
-export function watchPiece(piece: Piece, channel: Uint8Array, grid: Grid): (water: Water, soak: number) => Life {
+export function watchPiece(piece: Piece, land: Land, grid: Grid): (water: Water, soak: number) => Life {
   const cells =
     piece.type === 'horma' ? wallSides(piece, grid).wet
-    : piece.type === 'presa' ? [...footprint(piece, grid), ...storeCells(piece, channel, grid)]
+    : piece.type === 'presa' ? [...footprint(piece, grid), ...storeCells(piece, land, grid)]
     : footprint(piece, grid);
   return ({ depths, current }, soak) => {
     if (piece.type === 'lurzorua') return { ...AT_REST, force: 1 - Math.exp(-Math.max(0, soak) / SOAKED) };

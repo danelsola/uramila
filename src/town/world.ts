@@ -19,6 +19,7 @@ import { townCentre, ZoneMap } from '../game/zones';
 import riverTable from '../data/ibai-bideak.json';
 import inletTable from '../data/ibai-sarrerak.json';
 import { skirtGeometry, terrainGeometry } from '../terrain/geometry';
+import { smoothShore } from '../terrain/shore';
 import { GroundSurface, toFraction, type MapPoint } from '../terrain/ground';
 import { terrainMaterial, woodMaterial } from '../terrain/materials';
 import { createFalls, type Falls } from '../water/falls';
@@ -82,7 +83,7 @@ export function createWorld({ town, frame, relief }: TownData): World {
   const scale = scaleOf(relief, frame.sideM, MODEL_SIZE);
   if (manual) Object.assign(scale, { exaggeration: 1.6, yPerMetre: (MODEL_SIZE / frame.sideM) * 1.6 });
 
-  const geometry = terrainGeometry(heights, n, scale.yPerMetre);
+  const geometry = terrainGeometry(coastal ? smoothShore(heights, n + 1) : heights, n, scale.yPerMetre);
   const terrain = new Mesh(geometry, terrainMaterial(relief, scale, town.precipitacionAnualMm));
   const skirt = new Mesh(skirtGeometry(geometry, n), woodMaterial());
   for (const mesh of [terrain, skirt]) mesh.castShadow = mesh.receiveShadow = true;

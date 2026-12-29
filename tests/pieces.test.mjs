@@ -80,7 +80,7 @@ test('la vibración es de 14 ms y nunca rompe el juego', () => {
 });
 
 const grid = { n: 192, sideM: 3000, wide: true };
-const channel = new Uint8Array(192 * 192);
+const land = { channel: new Uint8Array(192 * 192), urban: new Uint8Array(192 * 192) };
 const piece = (type, side = 1) => ({ type, x: 96.5 / 192, y: 96.5 / 192, angle: 0, side });
 /** Agua igual en toda la maqueta: calado en metros y corriente hacia el este. */
 const flood = (metres, east = 40) => {
@@ -91,8 +91,8 @@ const flood = (metres, east = 40) => {
 };
 
 test('en seco ninguna pieza se mueve; con agua, el bosque se inclina hacia donde va', () => {
-  for (const type of ['basoa', 'presa', 'horma']) assert.deepEqual(watchPiece(piece(type), channel, grid)(noWater(192), 0), AT_REST);
-  const life = watchPiece(piece('basoa'), channel, grid);
+  for (const type of ['basoa', 'presa', 'horma']) assert.deepEqual(watchPiece(piece(type), land, grid)(noWater(192), 0), AT_REST);
+  const life = watchPiece(piece('basoa'), land, grid);
   const pushed = life(flood(1), 0);
   assert.equal(pushed.force, 1);
   assert.ok(pushed.east > 0.9 && Math.abs(pushed.south) < 0.05);
@@ -101,7 +101,7 @@ test('en seco ninguna pieza se mueve; con agua, el bosque se inclina hacia donde
 
 test('la espuma de la presa y del muro va a más con el calado', () => {
   for (const type of ['presa', 'horma']) {
-    const life = watchPiece(piece(type), channel, grid);
+    const life = watchPiece(piece(type), land, grid);
     const forces = [0.05, 0.3, 0.6, 2].map((metres) => life(flood(metres), 0).force);
     assert.equal(forces[0], 0);
     assert.equal(forces[3], 1);
@@ -110,7 +110,7 @@ test('la espuma de la presa y del muro va a más con el calado', () => {
 });
 
 test('el suelo permeable se oscurece poco a poco según lo que ha absorbido, y no con el agua que le pasa por encima', () => {
-  const life = watchPiece(piece('lurzorua'), channel, grid);
+  const life = watchPiece(piece('lurzorua'), land, grid);
   assert.equal(life(flood(2), 0).force, 0);
   const forces = [0.05, 0.2, 0.5, 2].map((soak) => life(noWater(192), soak).force);
   for (let k = 1; k < forces.length; k++) assert.ok(forces[k] > forces[k - 1]);
