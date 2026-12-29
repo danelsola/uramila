@@ -599,14 +599,14 @@ dialog {
   }
 }
 
-/* En PC se ven los ocho de un vistazo. */
+/* En PC, los nueve de tres en tres. */
 @media (min-width: 1080px) {
   #learn {
     width: 1040px;
   }
 
   .articles {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -1135,6 +1135,59 @@ dialog .credit {
 #app:has(.rain-sheet[open]) #start[data-halo] {
   animation: none;
   box-shadow: none;
+}
+
+/* --- Qué es la presa de madera, la primera vez que se elige --- */
+.dam-note {
+  width: min(580px, calc(100% - 24px));
+  padding: 0;
+}
+
+.dam-note::backdrop {
+  background: rgb(59 45 32 / 0.22);
+}
+
+.dam-note-body {
+  display: grid;
+  gap: 8px;
+  padding: 18px 20px 16px;
+}
+
+#dam-note-text {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.dam-note-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+#dam-note-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 0.8125rem;
+}
+
+#dam-note-link svg {
+  flex: none;
+}
+
+.dam-note .main-button {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
+@media (min-width: 640px) {
+  .dam-note .main-button {
+    flex-grow: 0;
+  }
 }
 
 /* --- Sin mapa oficial, sus botones no están --- */

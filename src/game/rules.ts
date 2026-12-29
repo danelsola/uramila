@@ -62,6 +62,10 @@ export const whyNoMore = (type: PieceType, placed: readonly Pick<Piece, 'type'>[
 export const OFF_TOWN = 'jokoa.oharra.hirigunea';
 /** Aviso del bosque sobre las casas. */
 export const ON_HOUSES = 'jokoa.oharra.etxeak';
+/** Aviso de la presa de madera lejos de un cauce, o donde no cabe. */
+export const OFF_STREAM = 'jokoa.oharra.presa';
+/** Los que salen en cuanto la pieza pasa por ahí, sin esperar a que se intente poner. */
+export const AT_ONCE: readonly string[] = [OFF_TOWN, ON_HOUSES, OFF_STREAM];
 
 /** Motivo por el que la pieza no cabe ahí (clave de texto), o null si se puede colocar. */
 export function whyInvalid(board: Board, piece: Piece, placed: readonly Piece[]): string | null {
@@ -77,9 +81,10 @@ export function whyInvalid(board: Board, piece: Piece, placed: readonly Piece[])
   if (height <= 0) return hint(type);
   if (type === 'basoa' && onHouses(board, piece)) return ON_HOUSES;
   if (type === 'presa') {
-    if (height < DAM_MIN_M) return hint(type);
-    if (height > board.damMax) return settle(board, type, x, y).dry ? 'jokoa.oharra.lehorra' : hint(type);
-    if (footprint(piece, board).some((spot) => board.urban[spot])) return hint(type);
+    if (height < DAM_MIN_M || height > board.damMax) return OFF_STREAM;
+    if (footprint(piece, board).some((spot) => board.urban[spot])) return OFF_STREAM;
+    // En una ladera sin cauce cerca no haría nada.
+    if (settle(board, type, x, y).dry) return OFF_STREAM;
   }
   if (type === 'lurzorua') {
     const [gx, gy] = downhill(board, x, y);

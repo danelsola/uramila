@@ -66,7 +66,8 @@ export async function launch() {
   return {
     /**
      * `flooded: false`: el mapa oficial no señala nada, como en Elgeta. `script` se ejecuta antes que la página. `late`: lo que
-     * tarda en llegar una capa, como `{ layer: 'RED_TRANS', ms: 1500 }`. `coast`: con mar.
+     * tarda en llegar una capa, como `{ layer: 'RED_TRANS', ms: 1500 }`. `coast`: con mar. En `options`, `firstDam: true` es un
+     * navegador donde aún no ha salido la ventanita de la presa de madera; en los demás ya se ha visto.
      */
     visit: (options = PC, query = '', flooded = true, script = null, late = null, coast = false) =>
       visit(browser, dev, options, query, flooded, script, late, coast),
@@ -78,7 +79,9 @@ export async function launch() {
 }
 
 async function visit(browser, dev, options, query, flooded, script, late, coast) {
-  const context = await browser.newContext(options);
+  const { firstDam = false, ...device } = options;
+  const context = await browser.newContext(device);
+  if (!firstDam) await context.addInitScript(() => localStorage.setItem('ibaiari-presa', '1'));
   // Con la malla ligera la tormenta se calcula en una fracción del tiempo; la guía es la misma.
   await context.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 }));
   if (script) await context.addInitScript(script);

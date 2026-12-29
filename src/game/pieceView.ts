@@ -44,6 +44,7 @@ const SHRUBS = [
   { end: 1, across: 0.034, size: 1.15, turn: 3.3 },
 ] as const;
 const WALL_HEIGHT = 0.18;
+const onMap = ({ x, y }: { x: number; y: number }): boolean => Math.min(x, y) >= 0 && Math.max(x, y) <= 1;
 /** Sitio libre de casas que pide cada árbol a su alrededor, en metros, y dónde se mira. */
 const CROWN_M = 13;
 const NEAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -191,6 +192,8 @@ export class PieceView {
   private readonly dust: Dust | null;
   /** La última pieza que levantó polvo. */
   private dusty: PlacedPiece | null = null;
+  /** No se puede poner donde está: se enseña entera, en rojo, aunque sus árboles caigan en casas. */
+  private denied = false;
   private readonly ground: GroundSurface;
   private readonly helper = new Object3D();
   private readonly tint = new Color();
@@ -303,6 +306,7 @@ export class PieceView {
   /** Tinte de la pieza fantasma: rojo suave si ahí no se puede colocar; apagada (`muted`), si es el suelo fuera del casco. */
   setValid(allowed: boolean, muted = false): void {
     const valid = allowed || muted;
+    this.denied = !valid;
     this.paving.mute(muted);
     for (const { material } of [...Object.values(this.meshes), this.paving.mesh]) {
       material.color.set(valid ? '#ffffff' : '#ff8f80');
@@ -366,8 +370,10 @@ export class PieceView {
       if (k % SPECIES.length !== kind) continue;
       const grown = treeSize(k, TREES, age, still);
       if (grown === 0) continue;
-      const spot = plantAt({ x: piece.x + dx, y: piece.y + dy }, radius, (at) => this.isFree(at));
-      if (!spot) continue;
+      const own = { x: piece.x + dx, y: piece.y + dy };
+      const spot = this.denied ? own : plantAt(own, radius, (at) => this.isFree(at));
+      // Fuera de la maqueta, ni siquiera la silueta.
+      if (!spot || !onMap(spot)) continue;
       ground.place(spot, helper.position);
       helper.rotation.set(0, turn, 0);
       helper.scale.setScalar(size * scale * grown);
@@ -379,7 +385,7 @@ export class PieceView {
 
   /** ¿Puede crecer un árbol ahí? Ni dentro del agua ni en una casa ni pegado a ella. */
   private isFree({ x, y }: { x: number; y: number }): boolean {
-    if (Math.min(x, y) < 0 || Math.max(x, y) > 1 || this.ground.metresAt({ x, y }) <= 0) return false;
+    if (!onMap({ x, y }) || this.ground.metresAt({ x, y }) <= 0) return false;
     if (!this.town) return true;
     const { pixels, size } = this.town;
     const reach = CROWN_M / this.ground.sideM;

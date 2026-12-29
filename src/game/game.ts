@@ -42,7 +42,7 @@ import { aftereffectOf, pushingWall, wayOut, worth2100 } from './downstream';
 import { hintFor, wallsHurt } from './hint';
 import { resourceFor } from './learnMore';
 import { discover, findingsIn, Marks } from './progress';
-import { isSpent, nearestSpot, OFF_TOWN, settle, whyInvalid, whyNoMore, type Board } from './rules';
+import { AT_ONCE, isSpent, nearestSpot, OFF_TOWN, settle, whyInvalid, whyNoMore, type Board } from './rules';
 import { Simulation } from './simulation';
 import { Today } from './today';
 import { grabs, reopened, type Point } from './touch';
@@ -159,13 +159,15 @@ export function createGame(deps: Deps): Game {
   let tool: PieceType | null = null;
   let selected: PlacedPiece | null = null;
   let ghost: PlacedPiece | null = null;
+  /** La pieza que se lleva en la mano no cabe donde está: se ve en rojo y con un aro. */
+  let refused = false;
   let draft: Draft | null = null;
   /** Del dedo que arrastra la pieza a su centro: así no salta al agarrarla. */
   let grip: Point | null = null;
   /** Tipo que se lleva arrastrando desde la barra. */
   let draggedType: PieceType | null = null;
-  /** El suelo permeable que se lleva en la mano está fuera del casco. */
-  let offTown = false;
+  /** Aviso a la vista por pasar la pieza por donde no puede ir (`AT_ONCE`). */
+  let warned: string | null = null;
   /** Giro manual de la pieza que está en la mano, en radianes. */
   let turn = 0;
   /** Última pieza puesta sin soltar la herramienta: es la que gira el botón. */
@@ -222,11 +224,7 @@ export function createGame(deps: Deps): Game {
     const type = tool;
     spots =
       ways && type && canPlace() && whyNoMore(type, pieces) === null
-        ? ways.zones.spots(type, pieces, (point) => {
-            // Una presa en seco se admite a mano, pero no se propone.
-            if (type === 'presa' && settle(ways.board, type, point.x, point.y).dry) return false;
-            return whyInvalid(ways.board, shape(ways.board, type, point, 0), pieces) === null;
-          })
+        ? ways.zones.spots(type, pieces, (point) => whyInvalid(ways.board, shape(ways.board, type, point, 0), pieces) === null)
         : null;
     hud.setZones(spots);
   };
@@ -251,12 +249,13 @@ export function createGame(deps: Deps): Game {
     const { x, y } = settle(on, type, point.x, point.y);
     return { type, x, y, ...orient(on, type, x, y, by), turn: by, bornAt };
   };
-  /** Al salir del casco con el suelo permeable se avisa una vez; al volver a entrar, el aviso se quita. */
-  const warnOffTown = (off: boolean): void => {
-    if (off === offTown) return;
-    offTown = off;
-    canvas.classList.toggle('blocked', off);
-    hud.showNotice(off ? OFF_TOWN : null);
+  /** Al pasar por donde la pieza no puede ir (el bosque, por las casas) se dice por qué una vez; al salir, el aviso se quita. */
+  const warn = (problem: string | null): void => {
+    const next = problem !== null && AT_ONCE.includes(problem) ? problem : null;
+    if (next === warned) return;
+    warned = next;
+    canvas.classList.toggle('blocked', next !== null);
+    hud.showNotice(next);
   };
   const showGhost = (point: MapPoint | null, type: PieceType | null = tool): void => {
     if (draft) return; // La pieza que se ajusta con el dedo ocupa su sitio.
@@ -264,13 +263,15 @@ export function createGame(deps: Deps): Game {
     ghost = point && type && on && canPlace() ? shape(on, type, point, -1e9) : null;
     // Al arrastrarla desde la barra con el dedo, ya va con el imán con el que se quedará.
     if (ghost && on && type && draggedType && touchScreen.matches) ghost = magnet(on, ghost, pieces);
+    refused = false;
     if (ghost && on) {
       const problem = whyInvalid(on, ghost, pieces);
-      stay?.ghostView.setValid(problem === null, problem === OFF_TOWN);
-      warnOffTown(problem === OFF_TOWN);
+      refused = problem !== null && problem !== OFF_TOWN;
+      stay?.ghostView.setValid(!refused, problem === OFF_TOWN);
+      warn(problem);
     } else {
       // El aviso se queda a leer, pero el cursor vuelve a ser el de siempre.
-      offTown = false;
+      warned = null;
       canvas.classList.remove('blocked');
     }
     stay?.ghostView.draw(ghost ? [ghost] : [], null, 0);
@@ -283,6 +284,7 @@ export function createGame(deps: Deps): Game {
       return false;
     }
     setTool(type);
+    if (type === 'presa' && phase === 'prep') hud.explainDam();
     return true;
   };
   const setTool = (type: PieceType | null): void => {
@@ -336,10 +338,7 @@ export function createGame(deps: Deps): Game {
   };
   /** Deja una pieza nueva en la maqueta. */
   const put = (piece: PlacedPiece): void => {
-    const on = board();
-    // En una ladera seca se puede poner, pero conviene saberlo.
-    const dry = on && piece.type === 'presa' && settle(on, piece.type, piece.x, piece.y).dry;
-    hud.showNotice(dry ? 'jokoa.oharra.lehorra' : null);
+    hud.showNotice(null);
     sound.tap(true);
     settleDown(piece);
     pieces.push(piece);
@@ -380,13 +379,12 @@ export function createGame(deps: Deps): Game {
   };
 
   // --- Ajuste con el dedo: tocar, arrastrar y confirmar -------------------
-  /** Imán del dedo: si la pieza no cabe donde ha caído, o la presa queda en seco, va al sitio bueno más próximo. */
+  /** Imán del dedo: si la pieza no cabe donde ha caído, va al sitio bueno más próximo. */
   const magnet = (on: Board, piece: PlacedPiece, others: readonly PlacedPiece[]): PlacedPiece => {
     const { type } = piece;
     const at = (x: number, y: number): PlacedPiece => ({ ...piece, x, y, ...orient(on, type, x, y, piece.turn) });
     const fits = (x: number, y: number): boolean => whyInvalid(on, at(x, y), others) === null;
-    const dry = type === 'presa' && settle(on, type, piece.x, piece.y).dry;
-    if (!dry && whyInvalid(on, piece, others) === null) return piece;
+    if (whyInvalid(on, piece, others) === null) return piece;
     const spot = nearestSpot(on, piece, fits, type === 'presa' ? on.streams : undefined);
     return spot ? at(spot.x, spot.y) : piece;
   };
@@ -410,12 +408,14 @@ export function createGame(deps: Deps): Game {
       changed();
     }
     chip.setValid(draft.problem === null);
+    warn(draft.problem);
     invalidate();
   };
   /** Cierra el ajuste sin guardar nada: una pieza nueva desaparece y una ya puesta se queda como estaba. */
   const closeDraft = (): void => {
     if (!draft) return;
     draft = null;
+    warn(null);
     dropGrip();
     chip.close();
     stay?.ghostView.draw([], null, 0);
@@ -890,7 +890,7 @@ export function createGame(deps: Deps): Game {
       const point = dropped ? placement.pointAt(x, y) : null;
       const type = draggedType;
       const adjust = point && type && touchScreen.matches && canPlace() && whyNoMore(type, pieces) === null;
-      if (point && type && !adjust) place(type, point);
+      const placed = point && type && !adjust && place(type, point);
       draggedType = null;
       turn = 0;
       hud.setTool(null);
@@ -898,6 +898,8 @@ export function createGame(deps: Deps): Game {
       showGhost(null);
       // Con el dedo encima no se ve bien dónde cae: se queda para ajustarla.
       if (adjust) shapeDraft(type, point, 0, null);
+      // Tras el clic con que el navegador cierra el arrastre, para que no caiga en la ventanita.
+      if (type === 'presa' && phase === 'prep' && (placed || adjust)) setTimeout(hud.explainDam);
     },
     onUndo: () => (draft ? closeDraft() : remove(pieces.at(-1))),
     onClear: () => {
@@ -1190,6 +1192,11 @@ export function createGame(deps: Deps): Game {
       if (draft) {
         camera.updateMatrixWorld();
         chip.follow(screenOf(draft.piece), radiusOf(draft.piece));
+      } else if (ghost && refused) {
+        camera.updateMatrixWorld();
+        chip.refuse(screenOf(ghost), radiusOf(ghost));
+      } else {
+        chip.refuse(null);
       }
       narrator.update(dt);
       // Con la tormenta parada, las piezas también se quedan como están.

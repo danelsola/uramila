@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, describe, test } from 'node:test';
-import { launch, PC, PHONE, SMALL } from './browser.mjs';
+import { launch, NARROW, PC, PHONE, SIDEWAYS, SMALL } from './browser.mjs';
 
 const TEXTS = JSON.parse(readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8'));
 const DAM = '.bar [data-piece="presa"]';
@@ -96,9 +96,15 @@ describe('reglas de las piezas', { concurrency: 2 }, () => {
     const town = await onScreen(page, 0.5, 0.5);
     await page.click('.bar [data-piece="basoa"]');
     await page.mouse.move(...town);
+    // Sin llegar a pulsar: silueta en rojo, cursor de prohibido y tres palabras.
+    await page.waitForFunction(() => document.querySelector('#notice').textContent !== '');
+    assert.equal(await page.textContent('#notice'), 'No sobre edificios');
+    assert.equal(await ghostTint(page), 'ff8f80');
+    assert.equal(await cursor(page), 'not-allowed');
+    await page.waitForSelector('#draft-ring.denied', { state: 'visible' });
     await page.mouse.click(...town);
     assert.equal(await page.textContent('#counter'), '0/6');
-    assert.equal(await page.textContent('#notice'), TEXTS.es.jokoa.oharra.etxeak);
+    assert.equal(await page.textContent('#notice'), 'No sobre edificios');
     assert.equal(await houses(page), all);
     // En la orilla, al lado del casco, sí; y las casas siguen todas.
     await put(page, [['basoa', 'goikoIbilgua'], ['basoa', 'lautada']]);
@@ -107,6 +113,168 @@ describe('reglas de las piezas', { concurrency: 2 }, () => {
     await page.click('.bar [data-piece="lurzorua"]');
     await page.mouse.click(...town);
     assert.equal(await page.textContent('#counter'), '3/6');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+});
+
+/** Color de la pieza que se lleva en la mano, en hexadecimal; null si no se ve ninguna. */
+const ghostTint = (page) =>
+  page.evaluate(() => {
+    let tint = null;
+    window.ibaiari.scene.traverse((mesh) => {
+      const { material } = mesh;
+      if (mesh.isMesh && mesh.visible && material.emissive?.getHexString() === '8a1f14' && (mesh.count ?? 1) > 0) tint = material.color.getHexString();
+    });
+    return tint;
+  });
+const cursor = (page) => page.evaluate(() => getComputedStyle(document.querySelector('#maketa')).cursor);
+
+describe('presa de madera', { concurrency: 2 }, () => {
+  const NOTE = '#dam-note';
+  const FIRST = { ...PC, firstDam: true };
+
+  for (const lang of ['eu', 'es']) {
+    test(`la primera vez se explica qué es (${lang}), una sola vez, y se sigue con ella en la mano`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors, loaded } = await placing(FIRST, lang);
+      const texts = TEXTS[lang].jokoa.lehenPresa;
+      // Las demás piezas no la abren.
+      for (const type of ['basoa', 'lurzorua', 'horma']) await page.click(`.bar [data-piece="${type}"]`);
+      assert.equal(await page.isVisible(NOTE), false);
+      await page.click(DAM);
+      assert.equal(await page.isVisible(NOTE), true);
+      assert.equal(await page.textContent('#dam-note-title'), texts.titulua);
+      assert.equal(await page.textContent('#dam-note-text'), texts.testua);
+      assert.equal(await page.textContent('#dam-note-link [data-i18n="jokoa.lehenPresa.esteka"]'), texts.esteka);
+      assert.deepEqual(await page.evaluate(() => {
+        const { href, target, rel } = document.querySelector('#dam-note-link');
+        return { href, target, rel };
+      }), { href: 'https://zientzia.eus/artikuluak/egur-hila-erreka-bizia/', target: '_blank', rel: 'noopener noreferrer' });
+      const lines = await page.evaluate(() => {
+        const text = document.querySelector('#dam-note-text');
+        return Math.round(text.offsetHeight / parseFloat(getComputedStyle(text).lineHeight));
+      });
+      assert.ok(lines <= 3, `${lines} líneas`);
+      assert.equal(await page.textContent('#dam-note-done'), texts.ulertuta);
+      await page.click('#dam-note-done');
+      assert.equal(await page.isVisible(NOTE), false);
+      assert.equal(await page.getAttribute(DAM, 'aria-pressed'), 'true');
+      // Ni al volver a elegirla ni en otra visita, en otro pueblo.
+      await page.click(DAM);
+      await page.click(DAM);
+      assert.equal(await page.isVisible(NOTE), false);
+      await page.goto(page.url().replace('tolosa', 'bergara'));
+      await loaded();
+      await page.waitForFunction(() => !document.querySelector('#start').disabled);
+      await page.evaluate(() => document.querySelector('#straight').click());
+      await page.click(DAM);
+      assert.equal(await page.getAttribute(DAM, 'aria-pressed'), 'true');
+      assert.equal(await page.isVisible(NOTE), false);
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+
+  for (const [how, leave] of [
+    ['Escape', (page) => page.keyboard.press('Escape')],
+    ['un clic fuera', (page) => page.mouse.click(720, 60)],
+  ]) {
+    test(`se cierra también con ${how}, sin soltar la presa, y ya no vuelve`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await placing(FIRST);
+      await page.keyboard.press('2');
+      assert.equal(await page.isVisible(NOTE), true);
+      await leave(page);
+      await page.waitForSelector(NOTE, { state: 'hidden' });
+      assert.equal(await page.getAttribute(DAM, 'aria-pressed'), 'true');
+      assert.equal(await page.evaluate(() => localStorage.getItem('ibaiari-presa')), '1');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.getAttribute(DAM, 'aria-pressed'), 'false');
+      await page.click(DAM);
+      assert.equal(await page.isVisible(NOTE), false);
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+
+  test('arrastrada desde la barra, sale al soltarla, ya puesta', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await placing(FIRST);
+    const spot = await onScreen(page, 0.25, 0.42);
+    const { x, y, width, height } = await page.locator(DAM).boundingBox();
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(...spot, { steps: 6 });
+    assert.equal(await page.isVisible(NOTE), false);
+    await page.mouse.up();
+    await page.waitForSelector(NOTE, { state: 'visible' });
+    assert.equal(await page.textContent('#counter'), '1/6');
+    await page.click('#dam-note-done');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  for (const [name, options] of [['390 × 844', PHONE], ['320 × 568', NARROW], ['844 × 390', SIDEWAYS]]) {
+    test(`en el móvil de ${name} cabe entera, sin desplazarse`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await placing({ ...options, firstDam: true });
+      await page.tap(DAM);
+      await page.waitForSelector(NOTE, { state: 'visible' });
+      const { scrolls, small } = await page.evaluate(() => {
+        const note = document.querySelector('#dam-note');
+        return {
+          scrolls: note.scrollHeight > note.clientHeight + 1 || note.scrollWidth > note.clientWidth + 1,
+          small: [...note.querySelectorAll('a, button')].filter((one) => one.offsetHeight < 44).map(({ id }) => id),
+        };
+      });
+      assert.equal(scrolls, false);
+      assert.deepEqual(small, []);
+      await page.tap('#dam-note-done');
+      await page.waitForSelector(NOTE, { state: 'hidden' });
+      assert.equal(await page.getAttribute(DAM, 'aria-pressed'), 'true');
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+
+  test('lejos de un arroyo no se pone: silueta en rojo y aviso corto', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await placing(PC);
+    const far = await onScreen(page, 0.5, 0.8);
+    await page.click(DAM);
+    await page.mouse.move(...far);
+    await page.waitForFunction(() => document.querySelector('#notice').textContent !== '');
+    assert.equal(await page.textContent('#notice'), 'Erreka txikian jarri');
+    assert.equal(await ghostTint(page), 'ff8f80');
+    await page.mouse.click(...far);
+    assert.equal(await page.textContent('#counter'), '0/6');
+    // De vuelta en el cauce, el aviso se quita y la presa se deja poner.
+    const near = await onScreen(page, 0.25, 0.42);
+    await page.mouse.move(...near);
+    assert.equal(await page.textContent('#notice'), '');
+    assert.equal(await ghostTint(page), null);
+    await page.waitForSelector('#draft-ring', { state: 'hidden' });
+    await page.mouse.click(...near);
+    assert.equal(await page.textContent('#counter'), '1/6');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  test('en «Gehiago jakin», el artículo de la madera lleva delante el nombre de la pieza', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await placing(PC);
+    for (const lang of ['eu', 'es']) {
+      await page.evaluate((lang) => document.querySelector(`[data-lang="${lang}"]`).click(), lang);
+      await page.evaluate(() => document.querySelector('#more').click());
+      const item = page.locator('#learn[open] .articles li', { has: page.locator('a[href$="/egur-hila-erreka-bizia/"]') });
+      const { gida, iturria } = TEXTS[lang].fitxak.estekak.find(({ id }) => id === 'egurra');
+      assert.equal(await item.locator('h3').textContent(), `${lang === 'eu' ? 'Egurrezko presa' : 'Presa de madera'}: Egur hila, erreka bizia`);
+      assert.equal(await item.locator('.guide-line').textContent(), gida);
+      assert.equal(await item.locator('.reference').textContent(), iturria);
+      assert.equal(await page.locator('#learn[open] .articles a[href$="/ibaietako-oztopoak-eraisten/"]').count(), 1);
+      await page.click('#learn-close');
+    }
     assert.deepEqual(errors, []);
     await context.close();
   });

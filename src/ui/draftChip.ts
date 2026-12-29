@@ -12,6 +12,8 @@ export interface DraftChip {
   setDragging: (dragging: boolean) => void;
   /** Sigue a la pieza: su sitio en la ventana y lo que ocupa, en píxeles. */
   follow: (piece: Point, radius: number) => void;
+  /** Sin botones: el aro rojo alrededor de la pieza que se lleva en la mano por donde no cabe. Null lo quita. */
+  refuse: (piece: Point | null, radius?: number) => void;
 }
 
 interface Actions {
@@ -40,6 +42,10 @@ export function createDraftChip({ onConfirm, onTurn, onRemove }: Actions): Draft
   const place = (element: HTMLElement, x: number, y: number): void => {
     element.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
   };
+  const circle = (piece: Point, radius: number): void => {
+    place(ring, piece.x, piece.y);
+    ring.style.setProperty('--radius', `${Math.max(26, radius + 6).toFixed(1)}px`);
+  };
   return {
     open: (turnable) => {
       chip.hidden = ring.hidden = false;
@@ -62,8 +68,13 @@ export function createDraftChip({ onConfirm, onTurn, onRemove }: Actions): Draft
     follow: (piece, radius) => {
       const corner = chipCorner(piece, radius, { width: chip.offsetWidth, height: chip.offsetHeight }, area);
       place(chip, corner.x, corner.y);
-      place(ring, piece.x, piece.y);
-      ring.style.setProperty('--radius', `${Math.max(26, radius + 6).toFixed(1)}px`);
+      circle(piece, radius);
+    },
+    refuse: (piece, radius = 0) => {
+      ring.hidden = piece === null;
+      if (!piece) return;
+      ring.classList.add('denied');
+      circle(piece, radius);
     },
   };
 }

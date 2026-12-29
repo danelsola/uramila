@@ -332,16 +332,21 @@
       },
       "oharra": {
         "basoa": "Basoa lehorrean jarri behar da",
-        "presa": "Egurrezko presa bailaran jarri behar da, herritik kanpo",
+        "presa": "Erreka txikian jarri",
         "lurzorua": "Lurzoru iragazkorrak leku laua behar du",
         "hirigunea": "Lurzoru iragazkorra hirigunean bakarrik jar daiteke (asfaltoa edo hormigoia dagoen tokian).",
         "horma": "Horma lehorrean jarri behar da",
         "hurbil": "Hemen badago beste pieza bat",
         "beteta": "Pieza guztiak jarrita daude",
-        "etxeak": "Basoa ezin da etxeen gainean landatu: jarri leku librean.",
+        "etxeak": "Ez etxeen gainean",
         "presaBakarra": "Egurrezko presa bakarra jar daiteke partida bakoitzean.",
-        "motorra": "Ezin izan da simulazioa abiarazi. Kargatu orria berriro.",
-        "lehorra": "Hor ez doa ibaia"
+        "motorra": "Ezin izan da simulazioa abiarazi. Kargatu orria berriro."
+      },
+      "lehenPresa": {
+        "titulua": "Ez da hormigoizko presa bat",
+        "testua": "Enborrez egindako iragazki bat da: ura moteldu egiten du, baina ura eta arrainak azpitik pasatzen dira. Europako iparraldeko erreka txikietan erabiltzen da (Euskadin ez da ohikoa; hemen hormigoizko presa zaharrak kentzen dira).",
+        "esteka": "Gehiago jakin: «Egur hila, erreka bizia»",
+        "ulertuta": "Ulertuta"
       },
       "emaitza": {
         "_oharra": "// Berrikusita (2026-12-24)",
@@ -482,6 +487,15 @@
           "gida": "Lurzoru iragazkorrari buruz gehiago jakiteko: zer gertatzen den lurra asfaltoz eta hormigoiz zigilatzean, eta nola ireki daitekeen berriz, Bruselako eta Vienako adibideekin.",
           "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/zigilatutako-zoruak/",
           "iturria": "Teknopolis · bideoa · 2012"
+        },
+        {
+          "id": "egurra",
+          "galdera": "Nola moteltzen dute enborrek ura erreka txikietan?",
+          "gaia": "Egurrezko presa",
+          "izena": "Egur hila, erreka bizia",
+          "gida": "Erreka txikietako enborrek eta egur-presa naturalek ura nola moteltzen duten eta arrainentzat babesa nola sortzen duten (EHUko ikerketetan oinarritua).",
+          "url": "https://zientzia.eus/artikuluak/egur-hila-erreka-bizia/",
+          "iturria": "Elhuyar Zientzia · 2008"
         },
         {
           "id": "bakio",
@@ -897,16 +911,21 @@
       },
       "oharra": {
         "basoa": "El bosque va en terreno seco",
-        "presa": "La presa de madera va en el valle, fuera del casco",
+        "presa": "Colócala en un arroyo",
         "lurzorua": "El suelo permeable necesita un sitio llano",
         "hirigunea": "El suelo permeable solo puede colocarse en zona urbana (donde hay asfalto u hormigón).",
         "horma": "El muro va en terreno seco",
         "hurbil": "Aquí ya hay otra pieza",
         "beteta": "Ya están puestas todas las piezas",
-        "etxeak": "El bosque no puede ir encima de las casas: ponlo en terreno libre.",
+        "etxeak": "No sobre edificios",
         "presaBakarra": "Solo se puede poner una presa de madera por partida.",
-        "motorra": "No se ha podido iniciar la simulación. Recarga la página.",
-        "lehorra": "Por ahí no pasa el río"
+        "motorra": "No se ha podido iniciar la simulación. Recarga la página."
+      },
+      "lehenPresa": {
+        "titulua": "No es una presa de hormigón",
+        "testua": "Es un filtro hecho con troncos: frena la crecida, pero el agua y los peces pasan por debajo. Se usa en arroyos pequeños del norte de Europa (en Euskadi no es habitual; aquí se retiran las presas viejas de hormigón).",
+        "esteka": "Saber más: «Egur hila, erreka bizia»",
+        "ulertuta": "Entendido"
       },
       "emaitza": {
         "azalera": "Superficie urbana inundada (en el juego)",
@@ -1039,6 +1058,15 @@
           "gida": "Para saber más sobre el suelo permeable: qué ocurre al sellar la tierra con asfalto y hormigón, y cómo se puede volver a abrir, con ejemplos de Bruselas y Viena.",
           "url": "https://zientzia.eus/teknopolis/teknopolis-erreportaiak/zigilatutako-zoruak/",
           "iturria": "Teknopolis · vídeo · 2012 · en euskera"
+        },
+        {
+          "id": "egurra",
+          "galdera": "¿Cómo frenan el agua los troncos en los arroyos pequeños?",
+          "gaia": "Presa de madera",
+          "izena": "Egur hila, erreka bizia",
+          "gida": "Cómo los troncos y pequeños diques naturales de madera frenan la corriente y crean refugio para peces en regatas vascas (basado en estudios de la EHU).",
+          "url": "https://zientzia.eus/artikuluak/egur-hila-erreka-bizia/",
+          "iturria": "Elhuyar Zientzia · 2008 · en euskera"
         },
         {
           "id": "bakio",

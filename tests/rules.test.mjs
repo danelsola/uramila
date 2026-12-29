@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { grove, plantAt, TREES } from '../src/game/grove.ts';
-import { isSpent, ON_HOUSES, ONE_DAM, settle, whyInvalid, whyNoMore } from '../src/game/rules.ts';
+import { AT_ONCE, isSpent, OFF_STREAM, ON_HOUSES, ONE_DAM, settle, whyInvalid, whyNoMore } from '../src/game/rules.ts';
 import { wettestTown } from '../src/game/zones.ts';
 import { MAX_DAMS, MAX_PIECES } from '../src/sim/config.ts';
 import { buildFields, footprint, storeCells } from '../src/sim/pieces.ts';
@@ -44,6 +44,16 @@ test('el bosque no va encima de las casas; el suelo permeable, sí', () => {
   // Rodeado de casas, aunque el centro caiga en un patio.
   const yard = { ...board, urban: mask((x, y) => urban[y * n + x] && !(x === 65 && y === 65)) };
   assert.equal(whyInvalid(yard, at(65, 65, 'basoa'), []), ON_HOUSES);
+});
+
+test('la presa de madera solo va en un cauce, y no en el del casco', () => {
+  assert.equal(whyInvalid(board, at(46, 100, 'presa'), []), null);
+  // A 1 km del río, en llano y a buena altura: ahí no haría nada.
+  assert.equal(whyInvalid(board, at(100, 100, 'presa'), []), OFF_STREAM);
+  assert.equal(whyInvalid(board, at(65, 65, 'presa'), []), OFF_STREAM);
+  assert.equal(whyInvalid({ ...board, damMax: 5 }, at(46, 100, 'presa'), []), OFF_STREAM);
+  // El muro no necesita cauce.
+  assert.equal(whyInvalid(board, at(100, 100, 'horma'), []), null);
 });
 
 test('el imán hacia el cauce no sube el bosque a una casa', () => {
@@ -109,9 +119,11 @@ test('la orilla se dibuja lisa sin tocar la tierra, el mar abierto ni el borde',
   });
 });
 
-test('los dos avisos existen en ambos idiomas', () => {
-  for (const lang of ['eu', 'es']) for (const key of [ON_HOUSES, ONE_DAM]) {
-    const text = key.split('.').reduce((node, part) => node[part], TEXTS[lang]);
-    assert.ok(text.length > 20 && text.length < 80, text);
-  }
+test('los avisos existen en ambos idiomas, y los de la casa y el cauce son de cuatro palabras como mucho', () => {
+  const read = (lang, key) => key.split('.').reduce((node, part) => node[part], TEXTS[lang]);
+  for (const lang of ['eu', 'es']) assert.ok(read(lang, ONE_DAM).length > 20 && read(lang, ONE_DAM).length < 80);
+  assert.deepEqual(['eu', 'es'].map((lang) => read(lang, ON_HOUSES)), ['Ez etxeen gainean', 'No sobre edificios']);
+  assert.deepEqual(['eu', 'es'].map((lang) => read(lang, OFF_STREAM)), ['Erreka txikian jarri', 'Colócala en un arroyo']);
+  // Salen al pasar por encima, sin tener que intentar poner la pieza.
+  for (const key of [ON_HOUSES, OFF_STREAM]) assert.ok(AT_ONCE.includes(key));
 });

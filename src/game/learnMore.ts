@@ -2,7 +2,7 @@
 import type { Epoch, PieceType } from '../sim/config';
 
 /** `id` de cada recurso en `UI-TEXTOS-EU-ES.json`. */
-export type ResourceId = 'deba' | 'zoruak' | 'bakio' | 'bilbo' | 'valentzia' | 'zuhaitzak' | 'oztopoak' | 'uholdeak';
+export type ResourceId = 'deba' | 'zoruak' | 'egurra' | 'bakio' | 'bilbo' | 'valentzia' | 'zuhaitzak' | 'oztopoak' | 'uholdeak';
 
 /** Municipios que protagonizan un recurso. */
 const TOWNS: Record<string, ResourceId> = { bakio: 'bakio', bilbo: 'bilbo' };

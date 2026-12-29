@@ -135,7 +135,7 @@
         </svg>
       </button>
 
-      <!-- Pieza que se está ajustando con el dedo: un aro la señala y sus botones van con ella. La lleva src/ui/draftChip.ts. -->
+      <!-- Pieza que se está ajustando con el dedo: un aro la señala y sus botones van con ella. El aro, en rojo, sale también con el ratón donde la pieza no cabe. La lleva src/ui/draftChip.ts. -->
       <div id="draft-ring" class="draft-ring" aria-hidden="true" hidden></div>
       <div id="draft" class="draft" role="group" data-i18n-aria="jokoa.doitu" hidden>
         <button type="button" id="draft-place" class="main-button">
@@ -359,6 +359,21 @@
           <!-- Solo con 2050 o 2100. Vacía sigue en la página, para que el lector de pantalla lea el cambio. -->
           <p id="rain-note" class="rain-note" role="status"></p>
           <button type="button" id="rain-go" class="main-button" data-i18n="jokoa.euriaHasi"></button>
+        </div>
+      </dialog>
+
+      <!-- Qué es la presa de madera, la primera vez que se elige. La lleva src/ui/damNote.ts. -->
+      <dialog id="dam-note" class="dam-note" aria-labelledby="dam-note-title" aria-describedby="dam-note-text">
+        <div class="dam-note-body">
+          <h2 id="dam-note-title" data-i18n="jokoa.lehenPresa.titulua"></h2>
+          <p id="dam-note-text" data-i18n="jokoa.lehenPresa.testua"></p>
+          <div class="dam-note-foot">
+            <a id="dam-note-link" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="jokoa.lehenPresa.esteka"></span><span class="sr-only"> (<span data-i18n="iturriak.leihoBerria"></span>)</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5h11v11M19 5L5.5 18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </a>
+            <button type="button" id="dam-note-done" class="main-button" data-i18n="jokoa.lehenPresa.ulertuta"></button>
+          </div>
         </div>
       </dialog>
 

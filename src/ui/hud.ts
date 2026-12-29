@@ -10,6 +10,7 @@ import { compactView, touchScreen } from '../config/app';
 import type { Epoch, PieceType, Rain, Scenario } from '../sim/config';
 import type { Town } from '../town/frame';
 import { createDialog, learnContent, sourcesContent } from './dialog';
+import { createDamNote } from './damNote';
 import { dockChoices } from './dock';
 import { covering } from './titleScreen';
 import { connectHold, createHoldView } from './holdView';
@@ -156,6 +157,8 @@ export interface Hud {
   setUra: (state: number | 'loading', blank?: boolean) => void;
   /** Falta alguna capa cartográfica: aviso breve, en cuanto no lo tape la portada ni una ventana. */
   warnIncomplete: () => void;
+  /** Qué es la presa de madera, la primera vez que se elige; las demás no hace nada. */
+  explainDam: () => void;
   /** Aviso breve; null lo quita. */
   showNotice: (key: string | null) => void;
   /** Error que impide mostrar una maqueta. Con `retry` se puede reintentar; con `dismiss`, seguir en la anterior. */
@@ -945,6 +948,7 @@ export function createHud(tour: Tour): Hud {
       incomplete = true;
       warnIncomplete();
     },
+    explainDam: createDamNote(),
     showNotice,
     showFatal: (key, retry, dismiss) => {
       loading.hidden = true;

@@ -9,6 +9,7 @@ const { items: towns } = JSON.parse(readFileSync(new URL('../public/data/municip
 const KNOWN = {
   deba: 'https://zientzia.eus/teknopolis/teknopolis-erreportaiak/deba-ibaia-berreskuratzeko-ahaleginetan/',
   zoruak: 'https://zientzia.eus/teknopolis/teknopolis-erreportaiak/zigilatutako-zoruak/',
+  egurra: 'https://zientzia.eus/artikuluak/egur-hila-erreka-bizia/',
   bakio: 'https://zientzia.eus/teknopolis/teknopolis-erreportaiak/bakiok-aurrea-hartu-dio-uholde-arriskuari/',
   bilbo: 'https://zientzia.eus/teknopolis/teknopolis-erreportaiak/hiriak-klima-aldaketaren-aurrean/',
   valentzia: 'https://zientzia.eus/podcastak/ekosfera/ekosfera-valentzia-hondamendi-baten-gaineko-gogoet/',
@@ -40,7 +41,20 @@ test('si no, lo que ha pasado en la partida, y al final el más general', () => 
 test('los enlaces son los de siempre, con una pregunta de una línea en cada idioma', () => {
   for (const { fitxak } of [eu, es]) {
     assert.deepEqual(Object.fromEntries(fitxak.estekak.map(({ id, url }) => [id, url])), KNOWN);
-    for (const { galdera } of fitxak.estekak) assert.ok(/\?$/.test(galdera) && galdera.length <= 54, galdera);
+    for (const { galdera } of fitxak.estekak) assert.ok(/\?$/.test(galdera) && galdera.length <= 57, galdera);
   }
   for (const town of towns) assert.ok(KNOWN[played(town.id)], town.id);
+});
+
+test('el de la madera se reconoce por la pieza, en los dos idiomas, y el de las presas viejas sigue', () => {
+  const pick = ({ fitxak }, id) => fitxak.estekak.find((one) => one.id === id);
+  assert.equal(pick(eu, 'egurra').gaia, eu.jokoa.presa);
+  assert.equal(pick(es, 'egurra').gaia, es.jokoa.presa);
+  assert.equal(pick(eu, 'egurra').iturria, 'Elhuyar Zientzia · 2008');
+  assert.equal(pick(es, 'egurra').iturria, 'Elhuyar Zientzia · 2008 · en euskera');
+  for (const texts of [eu, es]) {
+    // La ventanita de la primera presa enlaza el mismo artículo, con su título.
+    assert.ok(texts.jokoa.lehenPresa.esteka.endsWith(`«${pick(texts, 'egurra').izena}»`));
+    assert.ok(pick(texts, 'oztopoak'));
+  }
 });
