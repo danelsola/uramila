@@ -167,6 +167,16 @@ export function riverCrossings({ n, sideM, cells, river, named, inlets }: MainRi
   return out;
 }
 
+/**
+ * Entradas de agua de un pueblo sin río con nombre, como Abaltzisketa: no hay rótulo que seguir, pero sí ríos que llegan de
+ * fuera. Van justo donde el motor mete el caudal: `beds` son los lechos que ha preparado, de aguas arriba a aguas abajo.
+ * Los que empiezan dentro son la continuación de otro después de juntarse, no una entrada.
+ */
+export function inletCrossings(beds: readonly (readonly number[])[], n: number, sideM: number): Crossing[] {
+  const doors = new Map(beds.filter(([first]) => first !== undefined && isEdge(first, n)).map((bed) => [bed[0], bed]));
+  return [...doors.values()].map((bed) => crossing(bed, 'in', n, sideM / n));
+}
+
 /** Cauces con flecha de salida en una divisoria, contando el principal. */
 const MAX_EXITS = 3;
 /** Lo que tiene que sumar una red de regatas respecto a la mayor de las que salen para llevar también su flecha. */

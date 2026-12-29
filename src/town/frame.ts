@@ -72,16 +72,18 @@ const mercator = (lat: number, lon: number): [number, number] => [
   EARTH_R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)),
 ];
 
+/** Punto del terreno en fracción del lado de un encuadre: x hacia el este, y hacia el sur. Fuera de 0 a 1, no se ve. */
+export function spotIn({ minX, minY, maxX, maxY }: Bbox, lat: number, lon: number): { x: number; y: number } {
+  const [x, y] = mercator(lat, lon);
+  return { x: (x - minX) / (maxX - minX), y: (maxY - y) / (maxY - minY) };
+}
+
 /** Mercator es conforme: un cuadrado en EPSG:3857 también lo es sobre el terreno. */
 export function computeFrame({ lat, lon, sideKm = SIDE_KM, core = [lat, lon] }: Town): Frame {
   const [x, y] = mercator(lat, lon);
   const half = (sideKm * 500) / Math.cos((lat * Math.PI) / 180);
-  const [coreX, coreY] = mercator(...core);
-  return {
-    bbox: { minX: x - half, minY: y - half, maxX: x + half, maxY: y + half },
-    sideM: sideKm * 1000,
-    core: { x: 0.5 + (coreX - x) / (2 * half), y: 0.5 - (coreY - y) / (2 * half) },
-  };
+  const bbox = { minX: x - half, minY: y - half, maxX: x + half, maxY: y + half };
+  return { bbox, sideM: sideKm * 1000, core: spotIn(bbox, ...core) };
 }
 
 export const frameOf = (town: Town): Frame => (town.id === HOME.id ? HOME_FRAME : computeFrame(town));

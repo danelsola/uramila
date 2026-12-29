@@ -43,6 +43,8 @@ export const COLORS = {
   /** Ola de los edificios salvados. */
   saved: '#FFC83D',
   label: '#3D352B',
+  /** Pueblos vecinos: el mismo marrón, más claro. */
+  nextLabel: '#52483B',
   riverLabel: '#1F6F93',
   halo: '#FFF8EA',
 } as const;

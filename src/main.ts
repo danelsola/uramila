@@ -174,7 +174,7 @@ function start(stage: Stage, catalog: Catalog, ahead?: Ahead): void {
       clearOverlays();
       mounted = null;
     }
-    const world = createWorld(data);
+    const world = createWorld(data, catalog.towns);
     mounted = { world, controller };
     scene.add(world.root);
     stage.lightFrom(world.view.azimuth);

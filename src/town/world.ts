@@ -8,7 +8,7 @@ import { createLabels, type Labels } from '../scene/labels';
 import { VIEW_TILT } from '../scene/controls';
 import { FORCING_DT, isBig } from '../sim/config';
 import type { Terrain } from '../sim/engine';
-import { otherExits, riverCrossings } from '../sim/course';
+import { inletCrossings, otherExits, riverCrossings, type Crossing } from '../sim/course';
 import { planHydrology, type Hydrology, type Inlet } from '../sim/hydrology';
 import { surveyGround } from '../sim/orient';
 import { findStreams } from '../sim/snap';
@@ -27,6 +27,7 @@ import { createFlood, type Flood } from '../water/flood';
 import { createSea, type Sea } from '../water/sea';
 import { HOME, type Town } from './frame';
 import type { TownData } from './loader';
+import { neighboursIn } from './neighbours';
 import { bestAzimuth, HOME_AZIMUTH, scaleOf } from './scale';
 
 /** Lo que solo se puede preparar cuando llegan las capas de ríos y casco. */
@@ -64,7 +65,7 @@ export interface World {
   addWaterways: (masks: Masks) => Waterways;
   /** Rótulos; null hasta que llegan las capas. */
   labels: Labels | null;
-  /** Por dónde entra y sale el río principal; solo en el interior y cuando llegan las capas. */
+  /** Por dónde entra y sale el río principal o, si no lo hay, por dónde entra el agua; null si no se marca nada. */
   flow: FlowMarks | null;
 }
 
@@ -73,7 +74,8 @@ const INLETS = inletTable as unknown as Record<string, Inlet[] | undefined>;
 /** Alto que se reserva en Ondarroa para encuadrar la maqueta. */
 const HOME_RIM = 0.8;
 
-export function createWorld({ town, frame, relief }: TownData): World {
+/** `towns`: el índice de municipios, de donde salen los rótulos de los vecinos. */
+export function createWorld({ town, frame, relief }: TownData, towns: readonly Town[]): World {
   const n = QUALITY.segments;
   const manual = town.id === HOME.id;
   const { heights, cells, coastal } = relief;
@@ -136,16 +138,21 @@ export function createWorld({ town, frame, relief }: TownData): World {
       });
       const falls = createFalls(geometry, plan, n);
       const centre = townCentre(casco, n, frame.sideM, frame.core);
-      const labels = createLabels(ground, town, centre, world.view.azimuth);
+      const labels = createLabels(ground, town, centre, world.view.azimuth, neighboursIn(towns, town, frame, centre));
       world.labels = labels;
       root.add(falls.mesh, labels.group);
+      const named = RIVERS[town.id];
+      let crossings: Crossing[] = [];
+      if (!named) crossings = inletCrossings(plan.routes.map(({ path }) => path), n, frame.sideM);
       // Si el río acaba en el mar o en una ría, el sentido ya se ve y la marea lo invierte: sin flechas.
-      if (!coastal && !plan.sea.includes(1)) {
-        const named = RIVERS[town.id] ?? [];
+      else if (!coastal && !plan.sea.includes(1)) {
         const rivers = { n, sideM: frame.sideM, cells, river: plan.river, named, inlets };
         const main = riverCrossings(rivers);
         // En las divisorias de aguas, también la salida de los demás cauces parecidos.
-        world.flow = createFlowMarks(ground, [...main, ...otherExits(rivers, main)]);
+        crossings = [...main, ...otherExits(rivers, main)];
+      }
+      if (crossings.length > 0) {
+        world.flow = createFlowMarks(ground, crossings);
         root.add(world.flow.group);
       }
       const survey = surveyGround(cells, plan.river, { n, sideM: frame.sideM, wide: !manual });
