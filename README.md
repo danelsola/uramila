@@ -18,7 +18,7 @@ npm run audit            # revisa los 252 municipios (usa el Chrome instalado y 
 
 Uramila kode irekikoa da (MIT lizentzia): edozein irakaslek, dibulgazio-erakundek edo udalek libreki erabil eta egoki dezake, programatzen jakin gabe ere. Hiru urrats dira:
 
-1. **Eman proiektuaren esteka AA tresna bati.** Kopiatu `https://github.com/danelsola/uramila` eta itsatsi elkarrizketan. Tresnak ezin badu esteka ireki, deskargatu proiektua GitHubeko «Code» botoitik («Download ZIP») eta eman fitxategi hori.
+1. **Eman proiektuaren esteka AA-tresna bati.** Kopiatu `https://github.com/danelsola/uramila` eta itsatsi elkarrizketan. Tresnak ezin badu esteka ireki, deskargatu proiektua GitHubeko «Code» botoitik («Download ZIP») eta eman fitxategi hori.
 2. **Esan zer aldatu nahi duzun, zure hitzekin.** Adibidez:
    - Testuak ikasmaila batera egokitzeko: «Egokitu jokoaren testuak Lehen Hezkuntzako 6. mailako ikasleentzat, esaldi labur eta hitz errazekin».
    - Beste hizkuntza batera itzultzeko: «Itzuli jokoaren testu guztiak frantsesera, eta gehitu hizkuntza hori aukeretan».

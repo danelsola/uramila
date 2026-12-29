@@ -135,12 +135,20 @@ test('reutilizar: los créditos enlazan al apartado del README de cada idioma', 
   const readme = read('../README.md');
   const anchors = [...readme.matchAll(/^## (.+)$/gm)].map(([, title]) => title.toLowerCase().replaceAll(' ', '-'));
   for (const [lang, atala] of [['eu', 'nola-berrerabili-edo-egokitu-uramila'], ['es', 'cómo-reutilizar-o-adaptar-uramila']]) {
-    const { berrerabili } = texts[lang].iturriak.kredituak.find((entry) => entry.berrerabili);
+    const { testua, berrerabili } = texts[lang].iturriak.kredituak.find((entry) => entry.berrerabili);
+    // La licencia se dice una sola vez.
+    assert.equal(testua.match(/\bMIT\b/g).length, 1);
+    assert.equal(berrerabili.testua, undefined);
     assert.equal(decodeURIComponent(berrerabili.atala), atala);
     assert.ok(anchors.includes(atala), atala);
   }
   const [, basque] = readme.match(/^## Nola berrerabili(.+?)^## /ms);
   assert.doesNotMatch(basque, /\bIA\b/);
+  // En euskera, «AA-tresna», siempre con guion.
+  for (const text of [JSON.stringify(texts.eu), basque, read('../GARAPENA.md')]) {
+    assert.match(text, /\bAA-tresna/);
+    assert.doesNotMatch(text, /\bAA\s+tresn/);
+  }
 });
 
 test('publicación: solo se guardan para siempre los archivos con hash', () => {

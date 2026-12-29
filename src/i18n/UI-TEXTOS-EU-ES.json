@@ -98,10 +98,9 @@
         },
         {
           "titulua": "Lizentzia eta kode irekia",
-          "testua": "Kode irekiko proiektua (MIT lizentzia): edozein udalek, ikastetxek, unibertsitatek, erakundek edo pertsonak libreki berrerabili, egokitu eta jarrai dezake.",
+          "testua": "Kode irekiko proiektua (MIT lizentzia): edozein udalek, ikastetxek, unibertsitatek, erakundek edo pertsonak libreki berrerabili, egokitu eta jarrai dezake, baita programatzen jakin gabe ere (adibidez, AA-tresna bati biltegiaren esteka emanda).",
           "kodea": "Deskargatu kodea GitHubetik",
           "berrerabili": {
-            "testua": "Kode irekia (MIT): proiektua libreki berrerabili edo egokitu dezakezu, baita programatzen jakin gabe ere (adibidez, AA tresna bati biltegiaren esteka emanda).",
             "esteka": "Nola berrerabili (GitHub)",
             "atala": "nola-berrerabili-edo-egokitu-uramila"
           }
@@ -688,10 +687,9 @@
         },
         {
           "titulua": "Licencia y código abierto",
-          "testua": "Proyecto de código abierto (licencia MIT): cualquier ayuntamiento, centro educativo, universidad, entidad o persona puede reutilizarlo, adaptarlo y continuarlo libremente.",
+          "testua": "Proyecto de código abierto (licencia MIT): cualquier ayuntamiento, centro educativo, universidad, entidad o persona puede reutilizarlo, adaptarlo y continuarlo libremente, incluso sin saber programar (por ejemplo, pasando el enlace del repositorio a una herramienta de IA).",
           "kodea": "Descargar código en GitHub",
           "berrerabili": {
-            "testua": "Código abierto (MIT): puedes reutilizar o adaptar este proyecto libremente, incluso sin saber programar (por ejemplo, pasando el enlace del repositorio a una herramienta de IA).",
             "esteka": "Cómo reutilizarlo (GitHub)",
             "atala": "c%C3%B3mo-reutilizar-o-adaptar-uramila"
           }

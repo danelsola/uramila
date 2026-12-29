@@ -1,6 +1,6 @@
 # GARAPENA · Uramila · Uraren bidea
 
-Garapen egunkari publikoa, VI. Open Data Euskadi 2026 lehiaketaren 4.6 oinarria dokumentatzeko: AA tresnen erabilera gardena eta egilearen esku-hartze sortzailea, teknikoa eta analitikoa.
+Garapen egunkari publikoa, VI. Open Data Euskadi 2026 lehiaketaren 4.6 oinarria dokumentatzeko: AA-tresnen erabilera gardena eta egilearen esku-hartze sortzailea, teknikoa eta analitikoa.
 
 *Resumen en castellano: diario público de desarrollo de Uramila. Recoge la autoría y las decisiones iniciales, las iteraciones descartadas, los problemas reales detectados y corregidos por el autor, el uso de herramientas de AA por fases, las peticiones WMS reales a los servicios oficiales y las instrucciones de despliegue y escalabilidad.*
 
@@ -41,9 +41,9 @@ Garapen egunkari publikoa, VI. Open Data Euskadi 2026 lehiaketaren 4.6 oinarria 
 - **Lehiaketarako kanpo auditoriaren ondorengo aldaketak (2026-12-27):** jokoaren emaitza eta URAren geruza ofiziala guztiz bereiztea (mapa ofiziala irekita dagoela, emaitzaren txartelak ez du jokoaren ehunekorik erakusten); adierazleari «Hiriguneko azalera urpean (jokoan)» izena jartzea, eta piezen eragina handituta dagoela ohartaraztea; `Eusko Jaurlaritza / Gobierno Vasco` aitortza eta `WMS_URA` fitxaren esteka gehitzea; kartografia-geruzaren bat falta denean aldi baterako oharra erakustea; eta Ondarroako ordenagailuko eta mugikorreko emaitzak berriro neurtzea (`README.md`). Ez da fisika aldatu, ezta udalerrien kalibrazioa ere.
 - **Piezen arauak, ibaiertzeko basoa eta itxura (2026-12-29):** Danelen erabakiz, partida bakoitzean egurrezko presa bakarra jar daiteke, eta ibaiertzeko basoa ezin da etxeen gainean landatu; lurzoru iragazkorra, berriz, bai. Koniferoen ordez, ibaiertzeetako zuhaitz hostozabalak daude orain: haltzak, lizarrak eta sahatsak. Zailtasuna ukitu aurretik neurtu zen arau berriekin Bilbo, Donostia eta Gasteiz irabaz daitezkeela `Gaur` agertokian, eta hala da hiru euri motekin: ez da helbururik aldatu. Interfazean, urdin iluna botoi nagusirako bakarrik gorde da, amaierako txartela baxuagoa da mugikorrean, eta uraren urdin guztiak familia berekoak dira. Maketan ez dago apaingarrizko baserririk edo zuhaitzik: eraikin guztiak datu errealetatik datoz, eta zuhaitz guztiak jokalariaren piezak dira.
 
-## 4. AA tresnen erabilera gardena (4.6 oinarria)
+## 4. AA-tresnen erabilera gardena (4.6 oinarria)
 
-Danel Solabarrietak asmatu, zuzendu eta balioztatu du proiektua. AA tresnak laguntzaile izan dira, haren erabakien pean. Taula hau bat dator lehiaketako memoriaren 7. atalarekin.
+Danel Solabarrietak asmatu, zuzendu eta balioztatu du proiektua. AA-tresnak laguntzaile izan dira, haren erabakien pean. Taula hau bat dator lehiaketako memoriaren 7. atalarekin.
 
 | Tresna | Lagundu zuen fasea | Egileak erabaki eta egiaztatu zuena |
 |---|---|---|

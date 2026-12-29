@@ -71,17 +71,23 @@ describe('arranque', { concurrency: 2 }, () => {
     for (const lang of ['eu', 'es']) {
       await page.evaluate((lang) => document.querySelector(`[data-lang="${lang}"]`).click(), lang);
       await page.click('#info');
-      const { berrerabili, kodea } = TEXTS[lang].iturriak.kredituak[1];
+      const { testua, berrerabili, kodea } = TEXTS[lang].iturriak.kredituak[1];
       const card = page.locator('.credits section').nth(1);
-      // El texto y su enlace, justo debajo del enlace al código.
+      // Un solo texto y, debajo, los dos enlaces: el código y la guía.
       const lines = await card.locator('p').allTextContents();
-      assert.equal(lines.length, 4);
-      assert.ok(lines[1].startsWith(kodea));
-      assert.equal(lines[2], berrerabili.testua);
-      assert.ok(lines[3].startsWith(berrerabili.esteka));
-      const link = card.locator('a').last();
-      assert.equal(await link.getAttribute('href'), `https://github.com/danelsola/uramila#${berrerabili.atala}`);
-      assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+      assert.equal(lines.length, 2);
+      assert.equal(lines[0], testua);
+      const links = card.locator('a');
+      assert.equal(await links.count(), 2);
+      for (const [k, text, url] of [
+        [0, kodea, 'https://github.com/danelsola/uramila'],
+        [1, berrerabili.esteka, `https://github.com/danelsola/uramila#${berrerabili.atala}`],
+      ]) {
+        const link = links.nth(k);
+        assert.ok((await link.textContent()).startsWith(text));
+        assert.equal(await link.getAttribute('href'), url);
+        assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+      }
       assert.ok(await card.evaluate((element) => element.scrollWidth <= element.clientWidth));
       await page.click('#sources-close');
     }

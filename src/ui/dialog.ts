@@ -69,11 +69,10 @@ function creditsBlock(): HTMLElement {
     title.textContent = entry.titulua;
     const item = document.createElement('section');
     item.append(title, withEmail(entry.testua));
-    if ('kodea' in entry && entry.kodea && REPO_URL) item.append(links([{ testua: entry.kodea, url: REPO_URL }]));
-    if ('berrerabili' in entry && entry.berrerabili && REPO_URL) {
-      const { testua, esteka, atala } = entry.berrerabili;
+    if ('kodea' in entry && entry.kodea && entry.berrerabili && REPO_URL) {
+      const { esteka, atala } = entry.berrerabili;
       // `atala`: el apartado del README, tal como GitHub escribe su título en la dirección.
-      item.append(paragraph('', testua), links([{ testua: esteka, url: `${REPO_URL}#${atala}` }]));
+      item.append(links([{ testua: entry.kodea, url: REPO_URL }, { testua: esteka, url: `${REPO_URL}#${atala}` }]));
     }
     block.append(item);
   }
