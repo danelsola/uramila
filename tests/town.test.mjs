@@ -118,11 +118,34 @@ test('el sorteo recorre los 252 y nunca repite el actual', () => {
 
 test('textos: sin erratas conocidas ni rayas, y «Zigilatutako zoruak» en segundo lugar', () => {
   const raw = readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8');
-  assert.doesNotMatch(raw, /en\u00a0?euskera|[—–]|\bIA\b/);
+  assert.doesNotMatch(raw, /en\u00a0?euskera|[—–]/);
   const { eu, es } = JSON.parse(raw);
+  // En euskera, siempre «AA»; en castellano, «IA».
+  assert.doesNotMatch(JSON.stringify(eu), /\bIA\b/);
+  assert.doesNotMatch(JSON.stringify(es), /\bAA\b/);
   assert.equal(eu.fitxak.estekak[1].gaia, eu.jokoa.lurzorua);
   assert.equal(es.fitxak.estekak[1].gaia, es.jokoa.lurzorua);
   for (const { iturria } of es.fitxak.estekak) assert.match(iturria, / · en euskera$/);
+});
+
+test('reutilizar: los créditos enlazan al apartado del README de cada idioma', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const texts = JSON.parse(read('../src/i18n/UI-TEXTOS-EU-ES.json'));
+  // Como lo hace GitHub: en minúsculas y con guiones.
+  const readme = read('../README.md');
+  const anchors = [...readme.matchAll(/^## (.+)$/gm)].map(([, title]) => title.toLowerCase().replaceAll(' ', '-'));
+  for (const [lang, atala] of [['eu', 'nola-berrerabili-edo-egokitu-uramila'], ['es', 'cómo-reutilizar-o-adaptar-uramila']]) {
+    const { berrerabili } = texts[lang].iturriak.kredituak.find((entry) => entry.berrerabili);
+    assert.equal(decodeURIComponent(berrerabili.atala), atala);
+    assert.ok(anchors.includes(atala), atala);
+  }
+  const [, basque] = readme.match(/^## Nola berrerabili(.+?)^## /ms);
+  assert.doesNotMatch(basque, /\bIA\b/);
+});
+
+test('publicación: solo se guardan para siempre los archivos con hash', () => {
+  const headers = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  assert.equal(headers, '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n');
 });
 
 test('textos: reglas de estilo en la interfaz, mismas claves y atribución oficial', () => {

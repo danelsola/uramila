@@ -30,8 +30,14 @@ const tour = createTour();
 const hud = createHud(tour);
 const titleScreen = createTitleScreen();
 
+/** Descarga de Ondarroa que ya está en marcha cuando llega el índice de municipios. */
+interface Ahead {
+  data: Promise<TownData>;
+  controller: AbortController;
+}
+
 /** Escena, cámara y juego: se crean una sola vez y las localidades entran y salen de ellos. */
-function start(stage: Stage, catalog: Catalog): void {
+function start(stage: Stage, catalog: Catalog, ahead?: Ahead): void {
   const { renderer, scene, camera } = stage;
   const rig = createCameraRig(camera, canvas, hud.isDialogOpen);
   const compass = createCompass(rig);
@@ -215,7 +221,7 @@ function start(stage: Stage, catalog: Catalog): void {
     game.resume();
   };
 
-  const open = async (town: Town, located = false): Promise<void> => {
+  const open = async (town: Town, located = false, ahead?: Ahead): Promise<void> => {
     wanted = town.id;
     if (mounted?.world.town.id === town.id) {
       if (canvas.closest('.switching')) stay();
@@ -223,12 +229,12 @@ function start(stage: Stage, catalog: Catalog): void {
     }
     // Solo cuenta la última elegida: lo que se estuviera descargando se corta.
     loading?.abort();
-    const controller = (loading = new AbortController());
+    const controller = (loading = ahead?.controller ?? new AbortController());
     hud.hideFatal();
     game.suspend();
     hud.setTown(town, true);
     try {
-      const data = await loadTown(town, located, controller.signal);
+      const data = await (ahead?.data ?? loadTown(town, located, controller.signal));
       if (loading !== controller) return;
       loading = null;
       mount(data, controller);
@@ -244,7 +250,7 @@ function start(stage: Stage, catalog: Catalog): void {
   };
 
   createSelector(catalog, () => wanted, (town, located) => void open(town, located));
-  void open(catalog.find(askedTown()) ?? catalog.find(HOME.id) ?? HOME);
+  void open(catalog.find(askedTown()) ?? catalog.find(HOME.id) ?? HOME, false, ahead);
 
   if (import.meta.env.DEV) Object.assign(window, { ibaiari: { renderer, scene, camera, game, stage, rig, world: () => mounted?.world } });
 }
@@ -263,6 +269,16 @@ function share(town: Town): void {
   history.replaceState(null, '', url);
 }
 
+/** Ondarroa no necesita el índice y se pide a la vez que él; cualquier otra localidad tiene que esperarlo. */
+function loadAhead(): Ahead | undefined {
+  if ((askedTown() ?? HOME.id) !== HOME.id) return undefined;
+  const controller = new AbortController();
+  const data = loadTown(HOME, false, controller.signal);
+  // Si falla antes de que llegue el índice, el aviso lo da después `open`.
+  data.catch(() => {});
+  return { data, controller };
+}
+
 async function begin(): Promise<void> {
   // Un enlace compartido va directo a su localidad; si no, se entra por la portada.
   if (enteredByTitle) {
@@ -271,7 +287,8 @@ async function begin(): Promise<void> {
   }
   try {
     const stage = createStage(canvas);
-    start(stage, await loadCatalog(CATALOG_URL));
+    const ahead = loadAhead();
+    start(stage, await loadCatalog(CATALOG_URL), ahead);
   } catch (error) {
     console.error(error);
     titleScreen.close();

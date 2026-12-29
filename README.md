@@ -14,6 +14,32 @@ npm test                 # objetivos, pistas, zona del suelo, sentido del río, 
 npm run audit            # revisa los 252 municipios (usa el Chrome instalado y el dist/ ya generado)
 ```
 
+## Nola berrerabili edo egokitu Uramila
+
+Uramila kode irekikoa da (MIT lizentzia): edozein irakaslek, dibulgazio-erakundek edo udalek libreki erabil eta egoki dezake, programatzen jakin gabe ere. Hiru urrats dira:
+
+1. **Eman proiektuaren esteka AA tresna bati.** Kopiatu `https://github.com/danelsola/uramila` eta itsatsi elkarrizketan. Tresnak ezin badu esteka ireki, deskargatu proiektua GitHubeko «Code» botoitik («Download ZIP») eta eman fitxategi hori.
+2. **Esan zer aldatu nahi duzun, zure hitzekin.** Adibidez:
+   - Testuak ikasmaila batera egokitzeko: «Egokitu jokoaren testuak Lehen Hezkuntzako 6. mailako ikasleentzat, esaldi labur eta hitz errazekin».
+   - Beste hizkuntza batera itzultzeko: «Itzuli jokoaren testu guztiak frantsesera, eta gehitu hizkuntza hori aukeretan».
+   - Beste eskualde edo arro batera eramateko: «Egokitu jokoa Nafarroako Arga ibaiaren arrora, eta ordeztu Euskadiko datu-geruzak hango datu irekiekin». Hau da lan gehien eskatzen duena: hango uholde-eremuen, ibaien eta eraikinen mapa irekiak behar dira.
+3. **Probatu eta berrikusi argitaratu aurretik.** Eskatu tresnari jokoa zure ordenagailuan irekitzeko eta gero argitaratzeko urratsak azaltzeko. Egiaztatu testuak eta datuak zuzenak direla, AAk hutsak egin ditzakeelako.
+
+Argitaratzean, gorde `LICENSE` fitxategia eta aipatu datuen iturriak: mapek eta gainerako datuek beren lizentziak dituzte («Fuentes» atalean daude).
+
+## Cómo reutilizar o adaptar Uramila
+
+Uramila es de código abierto (licencia MIT): cualquier docente, entidad divulgativa o municipio puede usarlo y adaptarlo libremente, incluso sin saber programar. Son tres pasos:
+
+1. **Pasa el enlace del proyecto a una herramienta de IA.** Copia `https://github.com/danelsola/uramila` y pégalo en la conversación. Si la herramienta no puede abrir el enlace, descarga el proyecto desde el botón «Code» de GitHub («Download ZIP») y dale ese archivo.
+2. **Di qué quieres cambiar, con tus palabras.** Por ejemplo:
+   - Para adaptar los textos a un nivel escolar: «Adapta los textos del juego a alumnado de 6.º de Primaria, con frases cortas y palabras sencillas».
+   - Para traducirlo a otro idioma: «Traduce todos los textos del juego al francés y añade ese idioma a las opciones».
+   - Para llevarlo a otra comarca o cuenca: «Adapta el juego a la cuenca del río Arga, en Navarra, y sustituye las capas de datos de Euskadi por los datos abiertos de allí». Es lo que más trabajo pide: hacen falta mapas abiertos de zonas inundables, ríos y edificios de ese lugar.
+3. **Prueba y revisa antes de publicar.** Pide a la herramienta que te explique cómo abrir el juego en tu ordenador y cómo publicarlo después. Comprueba que los textos y los datos son correctos, porque la IA puede equivocarse.
+
+Al publicarlo, conserva el archivo `LICENSE` y cita las fuentes de los datos: los mapas y los demás datos tienen sus propias licencias (están en el apartado «Fuentes»).
+
 ## Antes de publicar
 
 Todo está en `src/config.ts`; después hay que volver a compilar.
