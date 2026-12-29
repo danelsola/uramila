@@ -262,8 +262,8 @@ describe('maqueta con el dedo', { concurrency: 6 }, () => {
         if (upright && phone !== NARROW) assert.ok(height <= 120, `barra de ${height} px con ${pieces}`);
       }
     }
-    assert.equal(TEXTS.eu.jokoa.erretilua.presa, '<strong>Egurrezko presa</strong>: erreka-buruan (Europa iparraldeko eredua, ez Euskadin)');
-    assert.equal(TEXTS.es.jokoa.erretilua.presa, '<strong>Presa de madera</strong>: en cabecera (modelo del norte de Europa, no en Euskadi)');
+    assert.equal(TEXTS.eu.jokoa.erretilua.presa, '<strong>Egurrezko presa</strong>: erreka-buruan (Erresuma Batuko eta Europa erdialdeko eredua, ez Euskadin)');
+    assert.equal(TEXTS.es.jokoa.erretilua.presa, '<strong>Presa de madera</strong>: en cabecera (modelo de Reino Unido y Centroeuropa, no en Euskadi)');
     assert.deepEqual(errors, []);
     await context.close();
   });

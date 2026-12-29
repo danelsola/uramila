@@ -1139,7 +1139,7 @@ dialog .credit {
 
 /* --- Qué es la presa de madera, la primera vez que se elige --- */
 .dam-note {
-  width: min(580px, calc(100% - 24px));
+  width: min(700px, calc(100% - 24px));
   padding: 0;
 }
 
@@ -4202,7 +4202,7 @@ dialog .credit {
   .tray-line {
     flex: 1 1 0;
     min-width: 0;
-    padding: 6px 4px 6px 12px;
+    padding: 4px 4px 4px 12px;
   }
 
   /* Con una pieza en la mano, la línea necesita el sitio: deshacer queda en icono y «Garbitu» vuelve al soltarla. */

@@ -258,7 +258,7 @@
         "hasiera": "Aukeratu pieza bat.",
         "ukitu": "Ukitu pieza bat doitzeko.",
         "basoa": "<strong>Ibaiertzeko basoa</strong>: ibai ondoan",
-        "presa": "<strong>Egurrezko presa</strong>: erreka-buruan (Europa iparraldeko eredua, ez Euskadin)",
+        "presa": "<strong>Egurrezko presa</strong>: erreka-buruan (Erresuma Batuko eta Europa erdialdeko eredua, ez Euskadin)",
         "lurzorua": "<strong>Lurzoru iragazkorra</strong>: hirigunean",
         "horma": "<strong>Hormigoizko horma</strong>: ibaiertzean"
       },
@@ -343,8 +343,8 @@
         "motorra": "Ezin izan da simulazioa abiarazi. Kargatu orria berriro."
       },
       "lehenPresa": {
-        "titulua": "Ez da hormigoizko presa bat",
-        "testua": "Enborrez egindako iragazki bat da: ura moteldu egiten du, baina ura eta arrainak azpitik pasatzen dira. Europako iparraldeko erreka txikietan erabiltzen da (Euskadin ez da ohikoa; hemen hormigoizko presa zaharrak kentzen dira).",
+        "titulua": "Egurrezko presa, ez hormigoizkoa",
+        "testua": "Enborrez egindako hesi iragazkorra da: ur-goraldia moteltzen du, baina ohiko urari eta arrainei azpitik pasatzen uzten die. Erresuma Batuko eta Europa erdialdeko erreka txikietan erabiltzen da (Euskadin ez da ohikoa; hemen hormigoizko presa zaharrak kentzen dira).",
         "esteka": "Gehiago jakin: «Egur hila, erreka bizia»",
         "ulertuta": "Ulertuta"
       },
@@ -843,7 +843,7 @@
         "hasiera": "Elige una pieza.",
         "ukitu": "Toca una pieza para ajustarla.",
         "basoa": "<strong>Bosque de ribera</strong>: junto al río",
-        "presa": "<strong>Presa de madera</strong>: en cabecera (modelo del norte de Europa, no en Euskadi)",
+        "presa": "<strong>Presa de madera</strong>: en cabecera (modelo de Reino Unido y Centroeuropa, no en Euskadi)",
         "lurzorua": "<strong>Suelo permeable</strong>: en el casco",
         "horma": "<strong>Muro de hormigón</strong>: en la orilla"
       },
@@ -922,8 +922,8 @@
         "motorra": "No se ha podido iniciar la simulación. Recarga la página."
       },
       "lehenPresa": {
-        "titulua": "No es una presa de hormigón",
-        "testua": "Es un filtro hecho con troncos: frena la crecida, pero el agua y los peces pasan por debajo. Se usa en arroyos pequeños del norte de Europa (en Euskadi no es habitual; aquí se retiran las presas viejas de hormigón).",
+        "titulua": "Presa de madera, no de hormigón",
+        "testua": "Es una barrera permeable hecha con troncos: frena la crecida, pero deja pasar por debajo el agua normal y los peces. Se usa en arroyos pequeños de Reino Unido y Centroeuropa (en Euskadi no es habitual; aquí se retiran las presas viejas de hormigón).",
         "esteka": "Saber más: «Egur hila, erreka bizia»",
         "ulertuta": "Entendido"
       },
