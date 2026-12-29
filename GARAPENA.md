@@ -2,7 +2,7 @@
 
 Garapen egunkari publikoa, VI. Open Data Euskadi 2026 lehiaketaren 4.6 oinarria dokumentatzeko: AA-tresnen erabilera gardena eta egilearen esku-hartze sortzailea, teknikoa eta analitikoa.
 
-*Resumen en castellano: diario público de desarrollo de Uramila. Recoge la autoría y las decisiones iniciales, las iteraciones descartadas, los problemas reales detectados y corregidos por el autor, el uso de herramientas de AA por fases, las peticiones WMS reales a los servicios oficiales y las instrucciones de despliegue y escalabilidad.*
+*Resumen en castellano: diario público de desarrollo de Uramila. Recoge la autoría y las decisiones iniciales, las iteraciones descartadas, los problemas reales detectados y corregidos por el autor, el uso de herramientas de IA por fases, las peticiones WMS reales a los servicios oficiales y las instrucciones de despliegue y escalabilidad.*
 
 ## 1. Egiletza, helburua eta hasierako erabakiak
 
