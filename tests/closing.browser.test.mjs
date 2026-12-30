@@ -192,7 +192,7 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
     return cards;
   };
 
-  for (const [name, options, plan] of [['PC, con piezas', LAPTOP, SOFT], ['móvil, sin piezas', PHONE, []]]) {
+  for (const [name, options, plan, closed] of [['PC, con piezas', LAPTOP, SOFT, 'ispaster'], ['móvil, sin piezas', PHONE, [], 'bidania-goiatz']]) {
     test(`en ${name}, un pueblo que nunca se moja queda seco y propone otro`, async (t) => {
       if (missing) return t.skip(missing);
       const { context, page, errors } = await played(options, 'elgeta&cifras=0,0', plan);
@@ -205,9 +205,9 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
       await context.close();
     });
 
-    test(`en ${name}, un valle cerrado explica por qué se acumula el agua, en la caja de siempre`, async (t) => {
+    test(`en ${name}, un valle cerrado (${closed}) explica por qué se acumula el agua, en la caja de siempre`, async (t) => {
       if (missing) return t.skip(missing);
-      const { context, page, errors } = await played(options, 'bidania-goiatz&cifras=70,77.4', plan);
+      const { context, page, errors } = await played(options, `${closed}&cifras=70,77.4`, plan);
       const cards = await said(page);
       for (const lang of ['eu', 'es']) assert.equal(cards[lang].feedback, TEXTS[lang].jokoa.emaitza.haranItxia);
       assert.deepEqual(errors, []);
@@ -230,12 +230,14 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
     await worse.context.close();
   });
 
-  test('un valle abierto muy inundado no lleva el aviso de valle cerrado', async (t) => {
-    if (missing) return t.skip(missing);
-    const { context, page } = await played(PHONE, 'tolosa&cifras=70,77.4', SOFT);
-    assert.notEqual(await page.textContent('#feedback'), TEXTS.eu.jokoa.emaitza.haranItxia);
-    await context.close();
-  });
+  for (const [kind, town] of [['valle abierto', 'tolosa'], ['pueblo de costa', 'bakio']]) {
+    test(`un ${kind} muy inundado no lleva el aviso de valle cerrado`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page } = await played(PHONE, `${town}&cifras=70,77.4`, SOFT);
+      assert.notEqual(await page.textContent('#feedback'), TEXTS.eu.jokoa.emaitza.haranItxia);
+      await context.close();
+    });
+  }
 
   for (const [name, options] of [['PC', PC], ['móvil', PHONE]]) {
     test(`en ${name}, «Probatu 2100ean» hace llover de un toque sobre las mismas piezas`, async (t) => {

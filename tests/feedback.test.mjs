@@ -56,15 +56,14 @@ test('en una cubeta cerrada se explica siempre por qué se acumula el agua, tamb
   }
 });
 
-test('la cubeta cerrada va solo donde se midió: ni costa ni río que entre', () => {
+test('la cubeta cerrada va solo donde se midió: sin río que entre y, en la costa, solo Ispaster', () => {
   const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
   const inlets = read('../src/data/ibai-sarrerak.json');
   const closed = read('../public/data/municipios-euskadi.json').items.filter(({ closedBasin }) => closedBasin);
-  assert.deepEqual(closed.map(({ id }) => id), ['bidania-goiatz']);
-  for (const { id, isCoastal } of closed) {
-    assert.equal(isCoastal, false);
-    assert.equal(inlets[id], undefined);
-  }
+  assert.deepEqual(closed.map(({ id }) => id), ['ispaster', 'bidania-goiatz']);
+  for (const { id } of closed) assert.equal(inlets[id], undefined);
+  // Tiene costa, pero su casco está a casi 100 m de altura, en una cubeta aparte.
+  assert.deepEqual(closed.filter(({ isCoastal }) => isCoastal).map(({ id }) => id), ['ispaster']);
 });
 
 test('pueblo seco y cubeta cerrada: los textos acordados', () => {
