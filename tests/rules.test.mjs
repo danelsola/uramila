@@ -6,7 +6,7 @@ import { grove, plantAt, TREES } from '../src/game/grove.ts';
 import { AT_ONCE, isSpent, OFF_STREAM, ON_HOUSES, ONE_DAM, settle, whyInvalid, whyNoMore } from '../src/game/rules.ts';
 import { wettestTown } from '../src/game/zones.ts';
 import { MAX_DAMS, MAX_PIECES } from '../src/sim/config.ts';
-import { buildFields, footprint, storeCells } from '../src/sim/pieces.ts';
+import { buildFields, footprint, sealedCells, storeCells } from '../src/sim/pieces.ts';
 import { smoothShore } from '../src/terrain/shore.ts';
 
 const TEXTS = JSON.parse(readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8'));
@@ -16,7 +16,7 @@ const mask = (is) => Uint8Array.from({ length: n * n }, (_, i) => (is(i % n, Mat
 const urban = mask((x, y) => x >= 50 && x < 80 && y >= 50 && y < 80);
 const river = mask((x) => x === 46);
 const board = {
-  n, sideM, wide: true, urban, river, soil: null, streams: river, damMax: 100, channel: river,
+  n, sideM, wide: true, urban, river, soil: null, streams: river, damMax: 100, channel: river, paved: urban,
   cells: new Float32Array(n * n).fill(10), relief: new Float32Array(n * n).fill(10),
 };
 const at = (x, y, type) => ({ type, x: (x + 0.5) / n, y: (y + 0.5) / n, angle: 0, side: 1 });
@@ -64,7 +64,7 @@ test('el imán hacia el cauce no sube el bosque a una casa', () => {
 
 test('donde hay casas el bosque ni crece ni absorbe', () => {
   const wood = at(49, 65, 'basoa');
-  const land = { channel: river, urban };
+  const land = { channel: river, urban, paved: urban };
   assert.ok(footprint(wood, board).some((cell) => urban[cell]), 'pisa alguna casa');
   assert.ok(storeCells(wood, land, board).length > 0);
   assert.ok(storeCells(wood, land, board).every((cell) => !urban[cell] && !river[cell]));
@@ -72,6 +72,28 @@ test('donde hay casas el bosque ni crece ni absorbe', () => {
   const soil = { channel: river, urban, paved: urban, rough: new Uint8Array(n * n) };
   const [bare, planted] = [[], [wood]].map((pieces) => buildFields(pieces, soil, board, false));
   urban.forEach((is, cell) => is && assert.equal(planted.infilCap[cell], bare.infilCap[cell]));
+});
+
+test('el suelo permeable solo absorbe en edificios y calles; en Ondarroa, y si no se sabe qué está sellado, en todo su círculo', () => {
+  const streets = mask((x, y) => urban[y * n + x] || y === 60);
+  const land = { channel: river, urban, paved: streets };
+  const soil = at(49, 60, 'lurzorua');
+  const cells = storeCells(soil, land, board);
+  const all = footprint(soil, board);
+  assert.deepEqual(cells, all.filter((cell) => streets[cell] && !river[cell]));
+  assert.ok(cells.some((cell) => !urban[cell]), 'también en una calle sin casas');
+  assert.ok(cells.length < all.length / 2, 'en el prado, nada');
+  const free = (piece, place, grid) => assert.deepEqual(storeCells(piece, place, grid), footprint(piece, grid).filter((cell) => !river[cell]));
+  free(soil, land, { ...board, wide: false });
+  free(soil, { ...land, paved: new Uint8Array(n * n) }, board);
+  // Lo que se dibuja es lo que absorbe.
+  const drawn = sealedCells(land, board);
+  assert.deepEqual(cells, all.filter((cell) => drawn[cell]));
+  assert.equal(sealedCells(land, { ...board, wide: false }), null);
+  assert.equal(sealedCells({ ...land, paved: new Uint8Array(n * n) }, board), null);
+  // Fuera de lo sellado, el campo se queda como estaba.
+  const [bare, laid] = [[], [soil]].map((pieces) => buildFields(pieces, { ...land, rough: new Uint8Array(n * n) }, board, true));
+  for (const cell of all) if (!drawn[cell]) assert.deepEqual([laid.infilRate[cell], laid.infilCap[cell]], [bare.infilRate[cell], bare.infilCap[cell]]);
 });
 
 test('un árbol que caería en una casa se aparta un poco o no se planta', () => {

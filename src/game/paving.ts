@@ -1,4 +1,14 @@
-import { Color, Mesh, MeshStandardMaterial, Vector4, type BufferGeometry } from 'three';
+import {
+  Color,
+  DataTexture,
+  LinearFilter,
+  Mesh,
+  MeshStandardMaterial,
+  RedFormat,
+  Vector4,
+  type BufferGeometry,
+  type Texture,
+} from 'three';
 import { MAX_PIECES } from '../sim/config';
 
 /** Suelo permeable que se dibuja: centro en fracción del lado, radio en metros y brillo (1, el normal). */
@@ -16,6 +26,10 @@ export interface Paving {
   show: (spots: readonly PavedSpot[]) => void;
   /** Apaga los colores: fuera del casco no se puede poner. */
   mute: (muted: boolean) => void;
+  /** Celdas selladas, donde la pieza actúa: fuera de ellas casi no se pinta. Null, se pinta el círculo entero. */
+  setSealed: (cells: Uint8Array | null) => void;
+  /** ¿Se recorta a lo sellado? */
+  trim: (trimmed: boolean) => void;
 }
 
 /** Relleno, barras y borde de la rejilla: los suyos y, apagada, los de un papel gris cálido. */
@@ -32,6 +46,8 @@ const RIM_M = 13;
 const RIM_PX = 2.4;
 /** Ancho de la onda con la que se despliega, en metros. */
 const WAVE_M = 90;
+/** Lo que queda a la vista donde la pieza no actúa: nada de la rejilla y un hilo del borde, para ver hasta dónde llega. */
+const OUTSIDE = { fill: 0, rim: 0.4 };
 const glsl = (value: number): string => value.toFixed(2);
 
 /**
@@ -43,6 +59,12 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
   const spots = { value: Array.from({ length: MAX_PIECES }, () => new Vector4()) };
   const tints = { value: Array.from({ length: MAX_PIECES }, () => new Color()) };
   const count = { value: 0 };
+  const sealed = { value: null as Texture | null };
+  const trimmed = { value: 0 };
+  let trims = true;
+  const applyTrim = (): void => {
+    trimmed.value = trims && sealed.value ? 1 : 0;
+  };
   const [fill, bar, rim] = TONES.live.map((hex) => ({ value: new Color(hex) }));
   const material = new MeshStandardMaterial({
     roughness: 0.9,
@@ -59,6 +81,8 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
       uSpots: spots,
       uTints: tints,
       uCount: count,
+      uSealed: sealed,
+      uTrimmed: trimmed,
       uSide: { value: sideM },
       uFill: fill,
       uBar: bar,
@@ -84,7 +108,8 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
         uniform vec3 uTints[${MAX_PIECES}];
         uniform vec3 uFill, uBar, uRim;
         uniform int uCount;
-        uniform float uSide;
+        uniform float uSide, uTrimmed;
+        uniform sampler2D uSealed;
         varying vec3 vSpot;`,
       )
       .replace(
@@ -93,6 +118,8 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
         // Metros sobre el mapa y metros que ocupa un píxel. Las derivadas, antes de cualquier salto.
         vec2 ground = vSpot.xy * uSide;
         float pixel = max(fwidth(ground.x), fwidth(ground.y));
+        // La textura mezcla celdas vecinas: a la mitad queda un contorno suave, sin escalones.
+        float acts = mix(1.0, smoothstep(0.35, 0.65, texture2D(uSealed, vSpot.xy).r), uTrimmed);
         if (vSpot.z <= 0.0) discard;
         float cover = 0.0;
         float rim = 0.0;
@@ -121,7 +148,9 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
         diffuseColor.rgb *= mix(mix(uFill, uBar, bar), uRim, rim * (1.0 - wave)) * glow;
         diffuseColor.rgb = mix(diffuseColor.rgb, uFill * 1.25, 0.7 * wave);
         // El fondo deja ver algo el terreno, para que siga pareciendo parte de la maqueta.
-        diffuseColor.a *= cover * mix(0.82, 1.0, max(bar, rim));`,
+        diffuseColor.a *= cover * mix(0.82, 1.0, max(bar, rim));
+        // En prados y huertas no actúa: ahí solo se insinúa hasta dónde llega.
+        diffuseColor.a *= mix(mix(${glsl(OUTSIDE.fill)}, ${glsl(OUTSIDE.rim)}, rim), 1.0, acts);`,
       );
   };
 
@@ -134,6 +163,24 @@ export function createPaving(terrain: BufferGeometry, sideM: number, ghost: bool
     mute: (muted) => {
       const tones = TONES[muted ? 'muted' : 'live'];
       [fill, bar, rim].forEach((uniform, k) => uniform.value.set(tones[k]));
+    },
+    setSealed: (cells) => {
+      sealed.value?.dispose();
+      sealed.value = null;
+      if (cells) {
+        const size = Math.sqrt(cells.length);
+        const texture = new DataTexture(cells.map((is) => is * 255), size, size, RedFormat);
+        texture.minFilter = texture.magFilter = LinearFilter;
+        texture.unpackAlignment = 1;
+        texture.needsUpdate = true;
+        sealed.value = texture;
+        mesh.userData.textures = [texture]; // Se libera con la maqueta.
+      }
+      applyTrim();
+    },
+    trim: (on) => {
+      trims = on;
+      applyTrim();
     },
     show: (shown) => {
       count.value = Math.min(MAX_PIECES, shown.length);

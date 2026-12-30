@@ -17,7 +17,7 @@ const urban = mask((x, y) => x >= 28 && x < 36 && y >= 28 && y < 36);
 const river = mask((x) => x === 32);
 const board = (soil) => ({
   n, sideM, wide: true, urban, river, soil, streams: river, damMax: 100,
-  cells: new Float32Array(n * n).fill(10), relief: new Float32Array(n * n).fill(10), channel: river,
+  cells: new Float32Array(n * n).fill(10), relief: new Float32Array(n * n).fill(10), channel: river, paved: urban,
 });
 const at = (x, y, type = 'lurzorua') => ({ type, x: (x + 0.5) / n, y: (y + 0.5) / n, angle: 0, side: 1 });
 
@@ -33,7 +33,14 @@ test('el suelo permeable va en el casco y a 60 m, no en el monte ni en el cauce'
 
 test('sin máscara urbana no se bloquea', () => {
   assert.equal(asphalted(new Uint8Array(n * n), river, n, sideM), null);
-  assert.equal(whyInvalid(board(null), at(5, 5), []), null);
+  assert.equal(whyInvalid({ ...board(null), paved: new Uint8Array(n * n) }, at(5, 5), []), null);
+});
+
+test('sin máscara urbana, pero con calles, no cabe un suelo que no toque ninguna', () => {
+  const streets = { ...board(null), urban: new Uint8Array(n * n), paved: mask((x) => x === 40) };
+  assert.equal(whyInvalid(streets, at(45, 30), []), null);
+  assert.equal(whyInvalid(streets, at(12, 30), []), OFF_TOWN);
+  assert.equal(whyInvalid({ ...streets, wide: false }, at(12, 30), []), null); // Ondarroa no tiene ese límite.
 });
 
 // --- Casco propio y casco vecino ---

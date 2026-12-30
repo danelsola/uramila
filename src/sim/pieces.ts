@@ -85,22 +85,32 @@ export const wallSides = (piece: Piece, grid: Grid): { wet: number[]; dry: numbe
 const POOL_M = 40;
 const poolCells = ({ n, sideM, wide }: Grid): number => (wide ? Math.max(2, Math.round((POOL_M * n) / sideM)) : 2);
 
-/** Lo que hay en cada celda y limita a las piezas naturales: el lecho y las casas. */
-export type Land = Pick<Soil, 'channel' | 'urban'>;
+/** Lo que hay en cada celda y limita a las piezas naturales: el lecho, las casas y lo pavimentado. */
+export type Land = Pick<Soil, 'channel' | 'urban' | 'paved'>;
+
+/** Fuera de Ondarroa, el suelo permeable solo actúa en lo sellado. Si falló la capa y no hay nada sellado, en todas partes. */
+const onlySealed = ({ paved }: Land, { wide }: Grid): boolean => wide && paved.includes(1);
+
+/** Celdas donde actúa el suelo permeable, para dibujarlo solo ahí; null si no tiene ese límite. */
+export const sealedCells = (land: Land, grid: Grid): Uint8Array | null =>
+  onlySealed(land, grid) ? land.paved.map((is, cell) => (is && !land.channel[cell] ? 1 : 0)) : null;
 
 /**
  * Celdas donde una pieza natural guarda agua. El bosque y el suelo, en las suyas, fuera del lecho; el bosque,
- * además, solo donde no hay casas, que es donde crecen sus árboles. La presa, en el remanso que se forma junto
- * a ella, también dentro del cauce. El muro no guarda nada.
+ * además, solo donde no hay casas, que es donde crecen sus árboles, y el suelo, fuera de Ondarroa, solo en
+ * edificios y calles: en un prado no hay asfalto que quitar. La presa, en el remanso que se forma junto a ella,
+ * también dentro del cauce. El muro no guarda nada.
  */
-export function storeCells(piece: Piece, { channel, urban }: Land, grid: Grid): number[] {
+export function storeCells(piece: Piece, land: Land, grid: Grid): number[] {
   if (piece.type === 'horma') return [];
   if (piece.type === 'presa') {
     const width = poolCells(grid);
     return [...sideBand(piece, grid, false, width), ...sideBand(piece, grid, true, width)];
   }
-  const grows = piece.type === 'basoa';
-  return footprint(piece, grid).filter((cell) => !channel[cell] && !(grows && urban[cell]));
+  const { channel, urban, paved } = land;
+  const cells = footprint(piece, grid).filter((cell) => !channel[cell]);
+  if (piece.type === 'basoa') return cells.filter((cell) => !urban[cell]);
+  return onlySealed(land, grid) ? cells.filter((cell) => paved[cell]) : cells;
 }
 
 /** Suelo de partida de cada celda. */

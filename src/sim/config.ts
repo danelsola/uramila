@@ -154,12 +154,14 @@ export const PIECES: Record<PieceType, PieceSpec> = {
  * y frena poco, porque con el rozamiento de Ondarroa uno en la orilla baja hacía de tapón y subía el agua;
  * la presa retiene más; y el muro protege todo el largo con que se dibuja. En el cauce solo actúa la presa.
  * Calibrado el 24/12/2026. El 27/12/2026 el bosque pasa de 155 a 180 m, absorbe algo más del doble y frena menos
- * (antes, 0,12): el suelo permeable ya solo va en el casco, y aguas arriba el bosque tiene que notarse (véase el README).
+ * (antes, 0,12): el suelo permeable ya solo va en el casco, y aguas arriba el bosque tiene que notarse. El 30/12/2026
+ * el suelo solo absorbe en edificios y calles (`storeCells`) y algo menos, y el bosque llega a 210 m, absorbe más y
+ * frena más que el prado: en un pueblo pequeño ganaban los suelos puestos sobre el campo (véase el README).
  */
 const WIDE_PIECES: Record<PieceType, PieceSpec> = {
-  basoa: { radius: 180, raise: 0, drag: 0.05, infiltration: 3500, capacity: 7 },
+  basoa: { radius: 210, raise: 0, drag: 0.09, infiltration: 4800, capacity: 9.6 },
   presa: { ...PIECES.presa, infiltration: 90000, capacity: 160 },
-  lurzorua: { radius: 200, raise: 0, drag: BASE_DRAG, infiltration: 4200, capacity: 8.4 },
+  lurzorua: { radius: 200, raise: 0, drag: BASE_DRAG, infiltration: 3800, capacity: 7.6 },
   horma: { ...PIECES.horma, cells: { 256: [12, 1], 192: [8, 1] } },
 };
 const BIG_SIDE_M = 4500;

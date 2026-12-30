@@ -80,7 +80,7 @@ test('la vibración es de 14 ms y nunca rompe el juego', () => {
 });
 
 const grid = { n: 192, sideM: 3000, wide: true };
-const land = { channel: new Uint8Array(192 * 192), urban: new Uint8Array(192 * 192) };
+const land = { channel: new Uint8Array(192 * 192), urban: new Uint8Array(192 * 192), paved: new Uint8Array(192 * 192) };
 const piece = (type, side = 1) => ({ type, x: 96.5 / 192, y: 96.5 / 192, angle: 0, side });
 /** Agua igual en toda la maqueta: calado en metros y corriente hacia el este. */
 const flood = (metres, east = 40) => {

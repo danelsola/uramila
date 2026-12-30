@@ -292,8 +292,10 @@ export class WaterEngine {
       this.rainMask[p] = this.z[p] > level ? this.rainShare : 0;
     }
     this.findThirsty(fields);
-    // El suelo solo se renueva bajo la pieza nueva: el resto sigue tan empapado como estaba.
-    for (const i of [...footprint(piece, this.terrain), ...storeCells(piece, this.terrain, this.terrain)]) {
+    // El suelo solo se renueva bajo la pieza nueva: el resto sigue tan empapado como estaba. Fuera de Ondarroa, el
+    // suelo permeable solo cambia lo pavimentado: el bosque que quede dentro de su círculo no vuelve a empezar seco.
+    const own = this.terrain.wide && piece.type === 'lurzorua' ? [] : footprint(piece, this.terrain);
+    for (const i of [...own, ...storeCells(piece, this.terrain, this.terrain)]) {
       this.infilLeft[this.cell(i)] = this.soilRoom[i] = fields.infilCap[i];
     }
   }

@@ -1,14 +1,13 @@
 import { MAX_DAMS, MAX_PIECES, type PieceType } from '../sim/config.ts';
 import { downhill, type Ground } from '../sim/orient.ts';
 import { snapToStream, type Snapped } from '../sim/snap.ts';
-import { footprint, type Piece } from '../sim/pieces.ts';
+import { footprint, storeCells, type Land, type Piece } from '../sim/pieces.ts';
 
 const MIN_GAP_M = 45;
 
-export interface Board extends Ground {
+export interface Board extends Ground, Land {
   /** Cotas del DEM sin corregir el lecho. */
   cells: Float32Array;
-  urban: Uint8Array;
   /** Cauces y vaguadas que atraen a presas y bosques. */
   streams: Uint8Array;
   /** Casco y calles, sin el cauce: el único sitio del suelo permeable. Null si no se sabe dónde está el casco. */
@@ -87,6 +86,8 @@ export function whyInvalid(board: Board, piece: Piece, placed: readonly Piece[])
     if (settle(board, type, x, y).dry) return OFF_STREAM;
   }
   if (type === 'lurzorua') {
+    // Sin una sola calle ni edificio debajo no absorbería nada.
+    if (storeCells(piece, board, board).length === 0) return OFF_TOWN;
     const [gx, gy] = downhill(board, x, y);
     const slope = Math.atan((Math.hypot(gx, gy) * n) / sideM);
     if (slope > (board.soil ? STREET_SLOPE : PLAIN_SLOPE)) return hint(type);

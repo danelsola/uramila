@@ -240,6 +240,11 @@ export class PieceView {
     this.town = footprint;
   }
 
+  /** Dónde actúa el suelo permeable, celda a celda; null si en todo su círculo. */
+  setSealed(cells: Uint8Array | null): void {
+    this.paving.setSealed(cells);
+  }
+
   /**
    * Recoloca todas las piezas. Devuelve true mientras alguna siga apareciendo. `pulse` destaca
    * algunas con una fuerza entre 0 y 1, y `lifeOf` dice qué le hace el agua a cada una.
@@ -308,6 +313,8 @@ export class PieceView {
     const valid = allowed || muted;
     this.denied = !valid;
     this.paving.mute(muted);
+    // Donde no se puede poner se ve el círculo entero: recortado, en el campo no quedaría nada que ver.
+    this.paving.trim(allowed);
     for (const { material } of [...Object.values(this.meshes), this.paving.mesh]) {
       material.color.set(valid ? '#ffffff' : '#ff8f80');
       material.emissive.set(valid ? '#000000' : '#8a1f14');

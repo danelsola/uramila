@@ -160,6 +160,8 @@ export function createWorld({ town, frame, relief }: TownData, towns: readonly T
         ...survey,
         cells,
         urban: casco,
+        paved,
+        channel: plan.channel,
         soil: asphalted(casco, plan.river.map((is, cell) => is | plan.channel[cell]), n, frame.sideM),
         streams: findStreams(survey),
         damMax: damLimit(plan, manual),

@@ -120,7 +120,7 @@ Con la primera pieza puesta (pasos 6 y 7) no hay pastilla, solo el halo: así no
 - **La primera presa** (`src/ui/damNote.ts`, textos en `jokoa.lehenPresa`): la primera vez que se elige la presa de madera, una ventanita cuenta que no es una de hormigón y enlaza un artículo. Sale una sola vez por navegador (`ibaiari-presa`), nunca con la tormenta en marcha, y se cierra con su botón, con `Escape` o tocando fuera, con la presa aún en la mano. Si se arrastra desde la barra, espera a que se suelte.
 - **Solo en un cauce**: a más de 110 m de cualquier cauce o vaguada, la presa no se puede poner (`OFF_STREAM` en `src/game/rules.ts`). Hasta el 29/12/2026 se admitía con el ratón, con un aviso, aunque ahí no hacía nada; con el dedo y con el teclado asistido ya no se podía.
 - **Donde una pieza no cabe** se ve en rojo, con un aro alrededor, también con el ratón. En los casos más comunes (`AT_ONCE`: bosque sobre casas, presa fuera de un cauce y suelo fuera del casco), el aviso sale al pasar por encima, sin tener que pulsar; los dos primeros son de tres o cuatro palabras.
-- **Suelo permeable** (`src/game/paving.ts`): una rejilla verde con el borde oscuro, pintada sobre la malla del relieve, sin grosor. Las casas la atraviesan y nunca quedan tapadas. El borde mide 13 m y, de lejos, nunca menos de 2,4 píxeles, para contar las piezas de un vistazo en cascos densos; donde dos se pisan, se ven los dos bordes. La rejilla va fija al mapa y se funde cuando sus barras bajan de un píxel. **Solo se puede poner en el casco**: la huella urbana más 60 m, sin el cauce (`asphalted` en `src/overlays/masks.ts`). Fuera, la pieza se ve en gris, no se coloca y sale una vez el aviso `jokoa.oharra.hirigunea`. Dentro se admite una pendiente de 25° en vez de 15°, porque con 15° los cascos en ladera, como Soraluze, se quedaban casi sin sitio. Si no hay huella urbana, no se bloquea nada.
+- **Suelo permeable** (`src/game/paving.ts`): una rejilla verde con el borde oscuro, pintada sobre la malla del relieve, sin grosor. Las casas la atraviesan y nunca quedan tapadas. El borde mide 13 m y, de lejos, nunca menos de 2,4 píxeles, para contar las piezas de un vistazo en cascos densos; donde dos se pisan, se ven los dos bordes. La rejilla va fija al mapa y se funde cuando sus barras bajan de un píxel. **Solo se puede poner en el casco**: la huella urbana más 60 m, sin el cauce (`asphalted` en `src/overlays/masks.ts`). Fuera, la pieza se ve en gris, no se coloca y sale una vez el aviso `jokoa.oharra.hirigunea`. Dentro se admite una pendiente de 25° en vez de 15°, porque con 15° los cascos en ladera, como Soraluze, se quedaban casi sin sitio. Si no hay huella urbana, no se bloquea nada, salvo que en su círculo no haya ni una calle. Fuera de Ondarroa **solo absorbe en edificios y calles** (`storeCells` en `src/sim/pieces.ts`), y la rejilla se pinta solo ahí: en prados y huertas queda apenas un hilo del borde, para ver hasta dónde llega. Si falla la capa urbana y no se sabe qué está sellado, actúa en todo su círculo.
 - La presa se pone sola perpendicular al cauce y el muro, paralelo. `R`, `Mayús` + rueda o el botón `↻` giran 30° la pieza de la mano, la última puesta o la seleccionada.
 - **Bosque de ribera** (`src/game/trees.ts` y `src/game/grove.ts`): quince frondosas de copa redondeada, cinco de cada tipo: alisos, fresnos y sauces, en tres verdes. **No se puede plantar encima de las casas**: ni con el centro en una celda del casco ni con más de la mitad de su círculo entre edificios (`onHouses` en `src/game/rules.ts`, aviso `jokoa.oharra.etxeak`). Si alguna casa queda dentro del círculo, sigue en su sitio: ahí ni crecen árboles ni se absorbe agua (`storeCells` en `src/sim/pieces.ts`).
 - **Una presa de madera por partida** (`MAX_DAMS` en `src/sim/config.ts`): con ella puesta, su botón se apaga, sin cifras, y al pulsarlo sale `jokoa.oharra.presaBakarra`. Las demás piezas solo tienen el tope de seis en total.
@@ -268,10 +268,13 @@ Las tormentas son las mismas que en Ondarroa. Lo que cambia se deduce solo:
 - **Caudal**: el de Ondarroa por la raíz de (cuenca / 93 km²), con tope `MAX_FLOW_SCALE = 0.5`. Es el único coeficiente ajustado. Con 1, la Zirimiri luzea ya mojaba una quinta parte de Tolosa, Balmaseda y Gernika-Lumo; con 0,5, «Gaur · Euri-jasa» queda cerca del mapa oficial de 100 años.
 - **Zirimiri luzea**: fuera de Ondarroa llueve menos dentro del encuadre (× 0,45) y el río trae más (× 2) (`PERSISTENT` en `src/sim/config.ts`). Un temporal de días llega sobre todo por el río; con el reparto de antes, Gasteiz y Gernika-Lumo se encharcaban mucho más que en el mapa oficial.
 - **Paso de cálculo**: 0,35 s también en móvil. Con 0,45 s los ríos rápidos desaguaban de más y Tolosa inundaba un tercio menos que en PC. Las cuentas por tormenta son las mismas.
-- **Piezas**: fuera de Ondarroa alcanzan más (`WIDE_PIECES`): suelo permeable de 200 m de radio que absorbe mucho más y no frena el agua del casco, bosque de 180 m que apenas frena, presa con un remanso de unos 40 m a cada lado que retiene más y muro tan largo como se dibuja. Con las piezas de Ondarroa, seis apenas cambiaban la inundación. Es una licencia de juego: esa retención es propia de un parque inundable o de una balsa de laminación, no de un simple pavimento ni de una presa de troncos.
+- **Piezas**: fuera de Ondarroa alcanzan más (`WIDE_PIECES`): suelo permeable de 200 m de radio que absorbe mucho más, solo en edificios y calles, y no frena el agua del casco, bosque de 210 m que frena algo más que un prado, presa con un remanso de unos 40 m a cada lado que retiene más y muro tan largo como se dibuja. Con las piezas de Ondarroa, seis apenas cambiaban la inundación. Es una licencia de juego: esa retención es propia de un parque inundable o de una balsa de laminación, no de un simple pavimento ni de una presa de troncos.
 - **Refuerzo del 24/12/2026**: el suelo permeable absorbe un 40 % más por metro cuadrado. Al bosque y a la presa hubo que darles más, porque aguas arriba su efecto medido era casi nulo y un 40 % más de casi nada no se habría notado. El muro no se ha tocado.
 - **Alcance del 24/12/2026**: bosque de 130 a 155 m y suelo de 170 a 200 m. Con 175 y 230 m, 2100 se ganaba siempre en Tolosa. El rozamiento del bosque baja de 0,7 a 0,12, porque en la orilla baja hacía de tapón y podía subir la inundación. El remanso de la presa mide lo mismo en metros en PC y en móvil (`POOL_M` en `src/sim/pieces.ts`); en PC se quedaba corto.
 - **Bosque del 27/12/2026**: de 155 a 180 m, absorbe y guarda algo más del doble, y su rozamiento baja de 0,12 a 0,05. Con los valores anteriores, seis bosques aguas arriba bajaban la inundación solo un 4 o 5 % en 2100 y en Güeñes y Aramaio la subían; ahora, un 10 %. Solos no ganan: la jugada es bosque arriba y suelo permeable en el casco.
+- **Ajuste del 30/12/2026**: el suelo permeable deja de absorber en prados y huertas, y actúa solo en edificios y calles. El bosque pasa de 180 a 210 m, absorbe y guarda más que el suelo, y su rozamiento sube de 0,05 a 0,09. Ondarroa no cambia: 18 tormentas con seis piezas dan el mismo calado, celda a celda, que antes.
+  - **Montaña pequeña** (Gaur y 2100, PC y móvil, jugadas colocadas sin buscar la mejor posición): el bosque, con o sin presa, supera al suelo en todos los casos medidos en Aramaio, Munitibar y Areatza, y en 6 de 8 en Zeanuri. En Elduain, en 10 de 18, y casi siempre se gana mezclando una presa, tres bosques y dos suelos. En Orexa y Arratzu sigue rindiendo más el suelo. Beizama no se inunda.
+  - **Rozamiento**: seis bosques en la orilla baja, junto al casco inundado, no dejan más agua que no poner nada: Tolosa 32,8 → 22,9, Gernika-Lumo 30,9 → 23,5 y Gasteiz 13,4 → 11,7 (PC, Gaur, Euri-jasa). En Zeanuri, en cambio, esa jugada no mejora nada en 2100: ahí el bosque va aguas arriba.
 - **Lecho**: el río se rebaja siguiendo el cauce oficial y se rellenan los hoyos del relieve, menos las hondonadas del casco (`src/sim/hydrology.ts`).
 
 ### Agua de lluvia en el casco
@@ -305,22 +308,22 @@ Z: Zirimiri luzea. Za: Zaparrada. E: Euri-jasa. Medido el 26/12/2026, con las ho
 
 **Mutriku, Getaria y Eibar** (26/12/2026, 2100 con Euri-jasa, en el navegador y colocando con clics): en Mutriku, un suelo sobre la plaza baja del 3,3 al 2,4 % y uno en la ladera de encima, al 0,8 % (se pedía 2,7). En Getaria, tres suelos en el casco bajan del 3,4 al 0,6 % (2,8). En Eibar, dos presas en el Ego, una en cada uno de dos afluentes y dos suelos bajan del 30,7 al 18,6 % (21,5); era antes del límite de una presa.
 
-**Las tres capitales con una sola presa y sin bosques sobre las casas** (29/12/2026, Gaur, en Node con el mismo motor y las reglas de `src/game/rules.ts`). Inundación sin piezas → con cuatro suelos / con dos bosques y cuatro suelos / con una presa, dos bosques y tres suelos (lo que se pide). La dificultad no se ha tocado:
+**Las tres capitales con las reglas actuales** (30/12/2026, Gaur, en Node con el mismo motor y las reglas de `src/game/rules.ts`; coloca las piezas un programa que sabe dónde se inunda, sin buscar la mejor jugada). Inundación sin piezas → con cuatro suelos / con dos bosques y cuatro suelos / con una presa, dos bosques y tres suelos (lo que se pide):
 
 | | Zirimiri luzea | Zaparrada | Euri-jasa |
 |---|---|---|---|
-| Bilbo, PC | 7,0 → 4,2 / 4,0 / 3,8 (5,9) | 7,9 → 4,9 / 4,6 / 4,5 (6,7) | 10,1 → 7,2 / 6,7 / 6,4 (8,6) |
-| Donostia, PC | 4,6 → 2,9 / 2,8 / 3,0 (3,9) | 7,9 → 4,5 / 4,4 / 4,5 (6,8) | 10,3 → 7,2 / 6,9 / 6,5 (8,7) |
-| Gasteiz, PC | 7,2 → 4,8 / 4,5 / 5,4 (6,2) | 10,8 → 8,0 / 7,9 / 8,8 (9,2) | 13,4 → 9,6 / 9,5 / 10,7 (11,4) |
-| Bilbo, móvil | 6,6 → 3,8 / 3,6 / 3,7 (5,6) | 7,0 → 4,3 / 4,0 / 3,9 (5,9) | 9,2 → 6,4 / 5,9 / 5,2 (7,9) |
-| Donostia, móvil | 5,5 → 3,0 / 3,0 / 3,0 (4,6) | 8,5 → 5,7 / 5,6 / 6,1 (7,2) | 11,3 → 8,3 / 8,0 / 7,6 (9,6) |
-| Gasteiz, móvil | 7,0 → 4,5 / 4,4 / 5,2 (5,9) | 10,4 → 7,6 / 7,5 / 8,1 (8,9) | 12,9 → 10,0 / 9,7 / 10,0 (11,0) |
+| Bilbo, PC | 7,0 → 4,4 / 4,4 / 3,2 (5,9) | 7,9 → 5,1 / 5,0 / 5,0 (6,7) | 10,1 → 7,4 / 7,1 / 7,3 (8,6) |
+| Donostia, PC | 4,6 → 3,1 / 2,3 / 2,6 (3,9) | 7,9 → 5,6 / 5,5 / 4,0 (6,8) | 10,3 → 8,4 / 7,6 / 6,0 (8,7) |
+| Gasteiz, PC | 7,2 → 4,9 / 4,4 / 4,4 (6,2) | 10,8 → 8,5 / 7,0 / 7,2 (9,2) | 13,4 → 10,4 / 8,5 / 8,6 (11,4) |
+| Bilbo, móvil | 6,6 → 3,9 / 3,8 / 3,0 (5,6) | 7,0 → 4,4 / 4,2 / 4,4 (5,9) | 9,2 → 6,6 / 6,3 / 6,6 (7,9) |
+| Donostia, móvil | 5,5 → 3,2 / 2,4 / 2,6 (4,6) | 8,5 → 6,5 / 6,2 / 6,8 (7,2) | 11,3 → 9,0 / 8,0 / 7,9 (9,6) |
+| Gasteiz, móvil | 7,0 → 5,0 / 4,3 / 4,3 (5,9) | 10,4 → 8,0 / 6,8 / 6,9 (8,9) | 12,9 → 9,8 / 8,1 / 8,3 (11,0) |
 
-Solo con bosques no basta en Euri-jasa: hacen falta suelos permeables en el casco. En Gasteiz, además, dos bosques y dos suelos se quedan cortos en PC (11,7).
+Antes del ajuste, solo con bosques no bastaba en Euri-jasa. No se ha repetido en las tres; en Gasteiz, seis bosques en la orilla baja se siguen quedando cortos (11,7 en PC).
 
 Las jugadas de aquí abajo con dos presas o más son de antes de esa regla y ya no se pueden hacer.
 
-**Retos comprobados antes de esas dos reglas** (27/12/2026, en Node con el mismo motor, Euri-jasa, rejilla de PC). La jugada natural son dos bosques aguas arriba y cuatro suelos donde se inunda el casco; la otra cambia un bosque por una presa de madera. Inundación sin piezas → con la jugada natural / con presa (lo que se pide):
+**Retos comprobados antes de limitar las presas, de no plantar sobre las casas y del ajuste del 30/12/2026** (27/12/2026, en Node con el mismo motor, Euri-jasa, rejilla de PC). La jugada natural son dos bosques aguas arriba y cuatro suelos donde se inunda el casco; la otra cambia un bosque por una presa de madera. Inundación sin piezas → con la jugada natural / con presa (lo que se pide):
 
 | | Gaur | 2050 | 2100 |
 |---|---|---|---|
@@ -335,11 +338,14 @@ Las jugadas de aquí abajo con dos presas o más son de antes de esa regla y ya 
 - **Ondarroa** pide más estrategia, como antes: lo que cuenta son los bosques aguas arriba. Con la regla de una presa (29/12/2026, PC), hoy se supera con dos bosques arriba y cuatro suelos (28,1 → 20,6; se pide 23,9) o con una presa, dos bosques y tres suelos (21,7), y no solo con suelos (25,9). En 2050, con cuatro bosques y dos suelos (32,7 → 24,2; con el corte del 15 % se pide 27,8). En 2100, con esa misma jugada y sin presa (34,7 → 24,3; se pide 29,5).
 - **23 pueblos pequeños** (rejilla móvil): 20 se inundan. La jugada natural o la de la presa superan 18 hoy y 16 en 2100. Aramaio, Mallabia, Munitibar y Larraul tienen jugada ganadora en 2100, pero hay que buscarla: en Mallabia, seis suelos; en Larraul, dos presas y cuatro suelos; en Aramaio, cuatro bosques en las laderas y dos suelos.
 
-**El corte único del 15 % en 2100 con Euri-jasa** (30/12/2026, en Node con el mismo motor y las reglas de `src/game/rules.ts`, rejilla de PC, seis piezas y una presa como mucho). De 32 municipios de todas las tipologías se superan 31. Inundación sin piezas → con piezas (lo que se pide):
+**El corte único del 15 % en 2100 con Euri-jasa** (30/12/2026, con el ajuste de ese día, en Node con el mismo motor y las reglas de `src/game/rules.ts`, rejilla de PC, seis piezas y una presa como mucho). De 35 municipios de todas las tipologías, Beizama no se inunda y se superan 32 de los otros 34. Inundación sin piezas → con piezas (lo que se pide):
 
-- **Con seis suelos en el casco inundado**: Bilbo 11,7 → 8,0 (9,9), Donostia 13,8 → 8,6 (11,8), Gasteiz 16,0 → 11,9 (13,6), Laudio 24,8 → 19,6 (21,1), Asparrena 12,2 → 10,0 (10,4), Tolosa 44,5 → 28,5 (37,8), Durango 12,8 → 7,3 (10,9), Getxo 14,3 → 8,3 (12,2) y Zarautz 51,5 → 31,0 (43,8). Los nueve se superan también en móvil.
-- **Hay que buscar la jugada**: Eibar 30,7 → 25,8 (26,1), Larraul 24,6 → 20,1 (20,9), Oiartzun 8,1 → 6,9 (6,9), Aramaio 22,8 → 19,4 (19,4) y Galdames 18,6 → 15,5 (15,8). Menos en Eibar, con una presa.
-- **Arratzu** no se ha superado en unas 270 jugadas: 3,2 → 2,8 (2,7), a una celda del objetivo. De sus 26 celdas inundadas, 16 están en el propio cauce, donde solo actúa la presa.
+- **Con seis suelos en el casco inundado**: Bilbo 11,7 → 8,9 (9,9), Donostia 13,8 → 10,3 (11,8), Gasteiz 16,0 → 12,9 (13,6), Laudio 24,8 → 20,9 (21,1), Tolosa 44,5 → 32,7 (37,8), Durango 12,8 → 7,8 (10,9), Getxo 14,3 → 10,2 (12,2) y Zarautz 51,5 → 34,8 (43,8). Los ocho se superan también en móvil.
+- **Con seis bosques**: Aramaio 22,8 → 19,4 (19,4), Munitibar 28,5 → 21,9 (24,3), Areatza 13,6 → 11,3 (11,6) y Zeanuri 21,3 → 17,8 (18,1), este buscando la posición.
+- **Hay que buscar la jugada**: Eibar 30,7 → 26,1 (26,1), con una presa, un bosque y cuatro suelos.
+- **Elduain** se queda a una décima: 8,5 → 7,3 (7,2). Con las piezas de antes, una búsqueda parecida llegaba a 7,4. Sus otros 17 escenarios, entre PC y móvil, se superan.
+- **Arratzu** tampoco se supera: 3,2 → 2,8 (2,7), a una celda del objetivo. De sus 26 celdas inundadas, 16 están en el propio cauce, donde solo actúa la presa.
+- **Sin repetir desde el ajuste**: Asparrena, Larraul, Oiartzun y Galdames, que antes se superaban.
 
 **Retos comprobados antes, con otros objetivos** (24/12/2026, antes de respetar las hondonadas del casco, banco en Node con el mismo motor y jugadas de sentido común, sin buscar la mejor: una presa y un bosque aguas arriba y el resto suelo permeable donde se inunda el casco). Euri-jasa, rejilla móvil, bajada de la inundación con seis piezas:
 
@@ -359,7 +365,8 @@ Los porcentajes que se piden en esta tabla, las piezas y los suelos fuera del ca
 **Límites conocidos**:
 
 - Ibarra, Errigoiti e Itsasondo casi nunca se ganan a ojo: buena parte del agua se estanca lejos del río.
-- Muskiz, Arratzu y Galdames no se superaban hoy en Euri-jasa con esas jugadas. En 2100, con las reglas actuales, Muskiz y Galdames sí se superan, y Arratzu se queda a una celda.
+- Muskiz, Arratzu y Galdames no se superaban hoy en Euri-jasa con esas jugadas. En 2100, con el corte del 15 %, Muskiz y Galdames sí se superaban antes del ajuste del 30/12/2026; no se han repetido.
+- **Arratzu, con Euri-jasa, no tiene jugada ganadora conocida** ni en Gaur ni en 2100. Sin piezas → la mejor (lo que se pide): en PC, 3,0 → 2,7 (2,6) y 3,2 → 2,8 (2,7); en móvil, 4,1 → 3,5 (3,4) en las dos épocas. En móvil, Gaur sí se ganaba antes del ajuste (3,3). Con Zirimiri luzea y con Zaparrada, en Gaur, sí se gana. **Elduain** en 2100 con Euri-jasa y en PC se queda en 7,3 (7,2). Son búsquedas limitadas: no prueban que sea imposible.
 - Laudio en 2100 con Euri-jasa: la mejor jugada encontrada en una búsqueda corta baja un 24 %. No llegaba al 30 % que se pedía antes; ahora se pide un 15 %.
 - Usurbil sigue siendo fácil en 2050 y 2100: su inundación es pequeña y viene sobre todo de lluvia que se queda en el llano, y el suelo permeable la absorbe.
 - Las marcas guardadas antes de este cambio se conservan, aunque se lograran con otras piezas y otros objetivos.

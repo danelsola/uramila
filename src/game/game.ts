@@ -22,6 +22,7 @@ import {
 import { floodedByRiver } from '../sim/reach';
 import { inflowShape, rainShape } from '../sim/hydrograph';
 import { orient } from '../sim/orient';
+import { sealedCells } from '../sim/pieces';
 import { noWater, type Water } from '../sim/wire';
 import type { MapPoint } from '../terrain/ground';
 import { createBuildings, type Buildings } from '../terrain/buildings';
@@ -1117,6 +1118,8 @@ export function createGame(deps: Deps): Game {
     if (stay !== here) return;
     const ways = world.addWaterways(masks);
     here.ways = ways;
+    const sealed = sealedCells(ways.terrain, ways.terrain);
+    for (const each of [view, ghostView]) each.setSealed(sealed);
     if (touchScreen.matches) setBed(damBed(ways.board), ways.board.n);
     findSpots();
     ways.falls.setFlow(riverFlow(0), null);

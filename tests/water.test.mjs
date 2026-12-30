@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CLEAR_SECONDS, sunbreakAt } from '../src/scene/weather.ts';
 import { EngineMemory, WaterEngine } from '../src/sim/engine.ts';
+import { footprint, storeCells } from '../src/sim/pieces.ts';
 import { currentIn, depthsIn, FASTEST, frameBytes, noWater, speedOf, STILL, waterIn } from '../src/sim/wire.ts';
 import { glowAt, savedBuildings, WAVE, WAVE_SECONDS, waveStarts } from '../src/terrain/saved.ts';
 import { Currents, POINTS } from '../src/water/currents.ts';
@@ -45,6 +46,22 @@ test('mirar la corriente no cambia ni un milímetro del cálculo', () => {
   assert.ok(Math.max(...a) > 100, 'hay crecida');
   assert.deepEqual(a, b);
   assert.equal(watched.affectedPercent(), alone.affectedPercent());
+});
+
+test('un suelo permeable puesto en plena tormenta no renueva el bosque que pisa', () => {
+  const place = valley();
+  for (let row = 100; row < 110; row++) for (let col = 100; col < 110; col++) place.paved[row * N + col] = place.urban[row * N + col] = 1;
+  const at = (type, col) => ({ type, x: (col + 0.5) / N, y: 102.5 / N, angle: 0, side: 1 });
+  const [wood, soil] = [at('basoa', 92), at('lurzorua', 105)];
+  const engine = new WaterEngine(place, { epoch: 'gaur', rain: 'euriJasa' }, [wood], new EngineMemory(N));
+  for (let k = 0; k < 900; k++) engine.step();
+  const laid = new Set(storeCells(soil, place, place));
+  const shared = storeCells(wood, place, place).filter((cell) => !laid.has(cell) && footprint(soil, place).includes(cell));
+  const before = shared.map((cell) => engine.soaked(cell));
+  assert.ok(shared.length > 20 && Math.max(...before) > 0.01, 'el bosque ya ha absorbido agua bajo el círculo del suelo');
+  engine.addPiece(soil);
+  assert.deepEqual(shared.map((cell) => engine.soaked(cell)), before);
+  assert.ok([...laid].every((cell) => engine.soaked(cell) === 0), 'lo pavimentado empieza seco');
 });
 
 test('la corriente va río abajo, y donde no hay agua está quieta', () => {
