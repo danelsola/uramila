@@ -680,7 +680,7 @@ export function createGame(deps: Deps): Game {
   const showProgress = (): void => {
     if (!stay) return;
     const baseline = simulation.baselineOf(scenario);
-    const goal = baseline == null ? null : goalFor(baseline, scenario.epoch, stay.ways?.challenge.home);
+    const goal = baseline == null ? null : goalFor(baseline);
     hud.setProgressMarks(stay.marks.won(), goal);
   };
   const setPaused = (value: boolean): void => {
@@ -751,11 +751,10 @@ export function createGame(deps: Deps): Game {
     const without = calm?.depths;
     if (percent !== null && baseline !== null && pieces.length > 0) {
       const { epoch } = scenario;
-      const { home } = stay.ways.challenge;
-      const won = isWon(percent, baseline, pieces.length, epoch, home);
-      outcome.goal = goalFor(baseline, epoch, home);
+      const won = isWon(percent, baseline, pieces.length);
+      outcome.goal = goalFor(baseline);
       outcome.won = won;
-      outcome.verdict = verdictOf(percent, baseline, epoch, home);
+      outcome.verdict = verdictOf(percent, baseline);
       outcome.to2100 = worth2100(scenario, outcome.verdict, percent, baseline);
       if (calm) showAftereffect(won, aftermath.peak, calm);
       if (outcome.verdict && !won && without) {

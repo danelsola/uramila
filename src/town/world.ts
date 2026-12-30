@@ -170,7 +170,6 @@ export function createWorld({ town, frame, relief }: TownData, towns: readonly T
         bigRiver: bigRiverLand(plan, n, frame.sideM),
         riverside: riverLand(plan, n, frame.sideM),
         challenge: challengeFor({
-          home: manual,
           big,
           km2,
           urban: casco.reduce((sum, is) => sum + is, 0) / casco.length,

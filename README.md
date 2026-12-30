@@ -142,7 +142,7 @@ Con la primera pieza puesta (pasos 6 y 7) no hay pastilla, solo el halo: así no
 
 Todo está en `src/game/challenge.ts` y `src/game/progress.ts` y sale de comparar la partida con la misma tormenta sin piezas, así que sirve para cualquier localidad.
 
-- **Objetivo de cada casilla** (`goalFor`): reducir la inundación un 15 %, igual en 251 municipios y en las tres épocas (`CUT`); la dificultad crece porque en 2050 y 2100 llega más agua. Ondarroa conserva los suyos: 15 % hoy, 22 % en 2050 y 30 % en 2100 (`HOME_CUTS`). Hasta el 27/12/2026 los demás pedían del 15 al 30 % según la época y el tamaño del río, y Asparrena podía pedir el doble que Agurain. Si sin piezas se inunda menos del 5 %, nunca se pide más del 20 %: hoy solo afecta a Ondarroa. Todo se calcula sobre el valor real y se decide a la décima de punto, la misma precisión que se lee en pantalla.
+- **Objetivo de cada casilla** (`goalFor`): reducir la inundación un 15 %, igual en los 252 municipios y en las tres épocas (`CUT`), sin excepciones; la dificultad crece porque en 2050 y 2100 llega más agua. Hasta el 27/12/2026 se pedía del 15 al 30 % según la época y el tamaño del río, y Asparrena podía pedir el doble que Agurain; hasta el 30/12/2026, Ondarroa conservaba un 22 % en 2050 y un 30 % en 2100. Si la inundación sin piezas es mínima, hay que bajarla al menos una décima. Todo se calcula sobre el valor real y se decide a la décima de punto, la misma precisión que se lee en pantalla.
 - **Cifras**: siempre con un decimal y coma. El porcentaje es la parte del casco urbano que queda bajo 15 cm de agua o más en la maqueta. El cambio se da en puntos porcentuales, restando las dos cifras que se leen (`pointsBetween`), para que la cuenta cuadre: de 6,1 a 4,3 %, -1,8 puntos. No se enseña ningún volumen: la línea de balance dice con palabras si las piezas han retenido poca agua, una parte o mucha, según la parte del agua que entró en el encuadre (`held` en `src/sim/chronicle.ts`; umbrales `SOME_HELD` y `MUCH_HELD` en `src/game/feedback.ts`).
 - **2050 y 2100**: el selector avisa de que son escenarios divulgativos simplificados, igual en la costa y en el interior. En el móvil, la cápsula de la lluvia lo resume en una línea (`#rain-note`) que solo sale al elegir 2050 o 2100: «Escenario simplificado: lluvia más intensa y nivel medio del mar +75 cm», sin el mar en los pueblos del interior.
 - **Pistas**: describen lo que pasa en el juego («Jokoan… / En el juego…»), no recomendaciones para ríos reales. Hay dos excepciones: la descripción de la presa de madera (`jokoa.gida.presa`), que explica qué es, y la pista del bosque de ribera (`jokoa.emaitza.pista.basoa`), que es una solución real en Euskadi.
@@ -332,8 +332,14 @@ Las jugadas de aquí abajo con dos presas o más son de antes de esa regla y ya 
 | Agurain | 22,0 → 7,4 / 11,2 (18,7) | 23,2 → 15,3 / 14,3 (19,7) | 24,1 → 16,7 / 16,1 (20,5) |
 | Berantevilla | 5,2 → 1,9 / 1,3 (4,4) | 6,0 → 2,5 / 1,4 (5,1) | 6,4 → 2,6 / 2,3 (5,5) |
 
-- **Ondarroa** pide más estrategia, como antes: lo que cuenta son los bosques aguas arriba. Con la regla de una presa (29/12/2026, PC), hoy se supera con dos bosques arriba y cuatro suelos (28,1 → 20,6; se pide 23,9) o con una presa, dos bosques y tres suelos (21,7), y no solo con suelos (25,9). En 2050, con cuatro bosques y dos suelos (32,7 → 24,2; 25,5). En 2100, la jugada medida (34,7 → 21,7; 24,3) llevaba dos presas y no se ha vuelto a medir.
+- **Ondarroa** pide más estrategia, como antes: lo que cuenta son los bosques aguas arriba. Con la regla de una presa (29/12/2026, PC), hoy se supera con dos bosques arriba y cuatro suelos (28,1 → 20,6; se pide 23,9) o con una presa, dos bosques y tres suelos (21,7), y no solo con suelos (25,9). En 2050, con cuatro bosques y dos suelos (32,7 → 24,2; con el corte del 15 % se pide 27,8). En 2100, con esa misma jugada y sin presa (34,7 → 24,3; se pide 29,5).
 - **23 pueblos pequeños** (rejilla móvil): 20 se inundan. La jugada natural o la de la presa superan 18 hoy y 16 en 2100. Aramaio, Mallabia, Munitibar y Larraul tienen jugada ganadora en 2100, pero hay que buscarla: en Mallabia, seis suelos; en Larraul, dos presas y cuatro suelos; en Aramaio, cuatro bosques en las laderas y dos suelos.
+
+**El corte único del 15 % en 2100 con Euri-jasa** (30/12/2026, en Node con el mismo motor y las reglas de `src/game/rules.ts`, rejilla de PC, seis piezas y una presa como mucho). De 32 municipios de todas las tipologías se superan 31. Inundación sin piezas → con piezas (lo que se pide):
+
+- **Con seis suelos en el casco inundado**: Bilbo 11,7 → 8,0 (9,9), Donostia 13,8 → 8,6 (11,8), Gasteiz 16,0 → 11,9 (13,6), Laudio 24,8 → 19,6 (21,1), Asparrena 12,2 → 10,0 (10,4), Tolosa 44,5 → 28,5 (37,8), Durango 12,8 → 7,3 (10,9), Getxo 14,3 → 8,3 (12,2) y Zarautz 51,5 → 31,0 (43,8). Los nueve se superan también en móvil.
+- **Hay que buscar la jugada**: Eibar 30,7 → 25,8 (26,1), Larraul 24,6 → 20,1 (20,9), Oiartzun 8,1 → 6,9 (6,9), Aramaio 22,8 → 19,4 (19,4) y Galdames 18,6 → 15,5 (15,8). Menos en Eibar, con una presa.
+- **Arratzu** no se ha superado en unas 270 jugadas: 3,2 → 2,8 (2,7), a una celda del objetivo. De sus 26 celdas inundadas, 16 están en el propio cauce, donde solo actúa la presa.
 
 **Retos comprobados antes, con otros objetivos** (24/12/2026, antes de respetar las hondonadas del casco, banco en Node con el mismo motor y jugadas de sentido común, sin buscar la mejor: una presa y un bosque aguas arriba y el resto suelo permeable donde se inunda el casco). Euri-jasa, rejilla móvil, bajada de la inundación con seis piezas:
 
@@ -345,7 +351,7 @@ Las jugadas de aquí abajo con dos presas o más son de antes de esa regla y ya 
 
 - **Jugador intuitivo**: esa jugada sabe dónde se inunda. Aparte se probaron jugadas al azar pero sensatas, sin saberlo: 1 o 2 presas aguas arriba, 1 a 3 bosques en laderas y 2 o 3 suelos junto al casco y el río, con 40 m de imprecisión. Con dos piezas de cada, en Euri-jasa, hoy ganan todas en Bilbo, Usurbil, Tolosa y Ondarroa, y al menos nueve de cada diez en Oiartzun. En 2100 no gana ninguna en Bilbo ni en Ondarroa y sí cuatro de cada diez en Tolosa. En Oiartzun, 2100 se supera con tres o cuatro presas repartidas por las dos cabeceras.
 - **Hoy** (antes del último ajuste de alcance): de 29 municipios probados (los destacados y 18 al azar), 28 se inundan y 25 se superan así en Euri-jasa. Casi siempre bastan cuatro piezas.
-- **2050 y 2100** (también antes de ese ajuste): en la muestra de 18, esa misma jugada supera 9 de los 17 que se inundan en 2050 y 3 en 2100. Para los demás hay que afinar. En Ondarroa, 2100 con Euri-jasa se supera en PC con dos presas y cuatro bosques aguas arriba (34,7 → 21,2).
+- **2050 y 2100** (también antes de ese ajuste): en la muestra de 18, esa misma jugada supera 9 de los 17 que se inundan en 2050 y 3 en 2100. Para los demás hay que afinar. En Ondarroa, con el corte único del 15 %, 2100 con Euri-jasa se supera sin ninguna presa, con cuatro bosques aguas arriba y dos suelos en el casco: 34,7 → 24,3 en PC (se pide 29,5) y 31,4 → 25,3 en móvil (26,7).
 - **La trampa del muro sigue ahí**: tres muros junto al cauce no mejoran casi nada y en Oiartzun, Hondarribia o Tolosa empeoran la inundación.
 
 Los porcentajes que se piden en esta tabla, las piezas y los suelos fuera del casco son los de entonces.
@@ -353,7 +359,7 @@ Los porcentajes que se piden en esta tabla, las piezas y los suelos fuera del ca
 **Límites conocidos**:
 
 - Ibarra, Errigoiti e Itsasondo casi nunca se ganan a ojo: buena parte del agua se estanca lejos del río.
-- Muskiz, Arratzu y Galdames no se superan hoy en Euri-jasa con esas jugadas. No se ha buscado otra.
+- Muskiz, Arratzu y Galdames no se superaban hoy en Euri-jasa con esas jugadas. En 2100, con las reglas actuales, Muskiz y Galdames sí se superan, y Arratzu se queda a una celda.
 - Laudio en 2100 con Euri-jasa: la mejor jugada encontrada en una búsqueda corta baja un 24 %. No llegaba al 30 % que se pedía antes; ahora se pide un 15 %.
 - Usurbil sigue siendo fácil en 2050 y 2100: su inundación es pequeña y viene sobre todo de lluvia que se queda en el llano, y el suelo permeable la absorbe.
 - Las marcas guardadas antes de este cambio se conservan, aunque se lograran con otras piezas y otros objetivos.
