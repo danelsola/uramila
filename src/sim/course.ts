@@ -98,7 +98,8 @@ function crossing(border: readonly number[], kind: Crossing['kind'], n: number, 
   const row = Math.floor(cell / n);
   // Hacia fuera del bloque, perpendicular al borde.
   const normal = row === 0 ? -Math.PI / 2 : row === n - 1 ? Math.PI / 2 : col === 0 ? Math.PI : 0;
-  const way = Math.atan2(row - Math.floor(inside / n), col - (inside % n));
+  // Un lecho de una sola celda, de los que entran directos a la ría, no da rumbo: va recta.
+  const way = inside === cell ? normal : Math.atan2(row - Math.floor(inside / n), col - (inside % n));
   const tilt = Math.atan2(Math.sin(way - normal), Math.cos(way - normal));
   const angle = normal + Math.max(-MAX_TILT, Math.min(MAX_TILT, tilt));
   const sign = kind === 'out' ? 1 : -1;
@@ -168,8 +169,8 @@ export function riverCrossings({ n, sideM, cells, river, named, inlets }: MainRi
 }
 
 /**
- * Entradas de agua de un pueblo sin río con nombre, como Abaltzisketa: no hay rótulo que seguir, pero sí ríos que llegan de
- * fuera. Van justo donde el motor mete el caudal: `beds` son los lechos que ha preparado, de aguas arriba a aguas abajo.
+ * Entradas de agua cuando no se sabe por dónde llega el río principal, o no lo hay, como en Abaltzisketa. Van justo
+ * donde el motor mete el caudal: `beds` son los lechos que ha preparado, de aguas arriba a aguas abajo.
  * Los que empiezan dentro son la continuación de otro después de juntarse, no una entrada.
  */
 export function inletCrossings(beds: readonly (readonly number[])[], n: number, sideM: number): Crossing[] {
@@ -232,4 +233,52 @@ export function otherExits({ n, sideM, cells, river, inlets }: MainRiver, main: 
     .sort((a, b) => b.size - a.size)
     .slice(0, MAX_EXITS - 1)
     .map(({ path }) => crossing(path, 'out', n, cellM));
+}
+
+/** Salidas de esos mismos lechos, donde llegan al borde. Si acaban junto a una entrada, el sentido es dudoso y no se marcan. */
+export function outletCrossings(beds: readonly (readonly number[])[], n: number, sideM: number): Crossing[] {
+  const inlets = inletCrossings(beds, n, sideM);
+  const exits = new Map(
+    beds.filter((bed) => bed.length > 1 && isEdge(bed[bed.length - 1], n)).map((bed) => [bed[bed.length - 1], [...bed].reverse()]),
+  );
+  return [...exits.values()]
+    .map((bed) => crossing(bed, 'out', n, sideM / n))
+    .filter((exit) => inlets.every(({ x, y }) => Math.hypot(x - exit.x, y - exit.y) >= SAME_DOOR));
+}
+
+/** Lo que puede separarse un cruce de costa del que da la red hidrográfica, en fracción del lado: una ría es ancha. */
+const SAME_ESTUARY = 0.2;
+
+export interface TownRivers extends Omit<MainRiver, 'named'> {
+  /** Sin él, el municipio no tiene río con nombre. */
+  named: MainRiver['named'] | undefined;
+  /** Lechos que ha preparado el motor, de aguas arriba a aguas abajo. */
+  beds: readonly (readonly number[])[];
+  /** Hay mar o ría en el encuadre. */
+  coastal: boolean;
+}
+
+/**
+ * Todas las flechas de un municipio. Manda el río con nombre; si no se sabe por dónde entra, van las entradas del motor
+ * y, si tampoco se sabe por dónde sale, las salidas de esos lechos.
+ *
+ * En la costa el relieve no basta, porque el agua está toda a la misma cota: solo vale lo que confirma la red
+ * hidrográfica. Así Usurbil enseña por dónde sigue el Oria hacia Orio, y Orio no lleva una flecha mar adentro.
+ */
+export function flowCrossings({ named, beds, coastal, ...site }: TownRivers): Crossing[] {
+  const { n, sideM, inlets } = site;
+  const confirmed = ({ x, y, kind }: Crossing): boolean =>
+    !coastal ||
+    inlets.some(([inX, inY, , outX, outY]) => {
+      const [doorX, doorY] = kind === 'in' ? [inX, inY] : [outX, outY];
+      return doorX !== null && doorY !== null && Math.hypot(x - doorX, y - doorY) < SAME_ESTUARY;
+    });
+  const entries = inletCrossings(beds, n, sideM);
+  if (!named) return entries;
+  const river = { ...site, named };
+  const main = riverCrossings(river).filter(confirmed);
+  if (main.some(({ kind }) => kind === 'in')) return main;
+  if (main.length === 0) return [...entries, ...outletCrossings(beds, n, sideM).filter(confirmed)];
+  // En las divisorias de aguas no entra nada: llevan también la salida de los demás cauces parecidos.
+  return [...entries, ...main, ...otherExits(river, main)];
 }

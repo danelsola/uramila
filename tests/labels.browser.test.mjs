@@ -1,4 +1,4 @@
-/** En el Chrome instalado (véase `browser.mjs`): rótulos de los pueblos vecinos, sin solapes, y flechas de entrada sin río con nombre. */
+/** En el Chrome instalado (véase `browser.mjs`): rótulos de los pueblos vecinos, sin solapes, y flechas del borde. */
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { launch, PC as DESKTOP, PHONE as MOBILE } from './browser.mjs';
@@ -108,6 +108,22 @@ describe('rótulos de vecinos y flechas', { concurrency: 2 }, () => {
         assert.ok(x > 1 || y > 1, 'va por fuera, en los bordes este y sur');
         assert.ok(dx * (0.5 - x) + dy * (0.5 - y) > 0, 'señala hacia dentro');
       }
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+
+  for (const [held, device] of [['PC', PC], ['móvil', PHONE]]) {
+    test(`en ${held}, Usurbil, en una ría llana, enseña por dónde entra el Oria y por dónde sale`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await chrome.visit(device, '?herria=usurbil', true, null, null, 'oria');
+      await still(page);
+      await page.waitForFunction(() => window.ibaiari.world().flow?.group.visible);
+      const marks = await arrows(page);
+      assert.equal(marks.length, 2, JSON.stringify(marks));
+      const [into, out] = marks;
+      assert.ok(into.seen && into.x > 1 && into.dx < -0.5, 'entra por el este');
+      assert.ok(out.seen && out.x < 0 && out.dx < -0.5, 'sale por el oeste');
       assert.deepEqual(errors, []);
       await context.close();
     });

@@ -42,7 +42,26 @@ const TOWN = png(256, (x, y) => (inTown(x, y) ? INK : CLEAR));
 const FLOOD = png(256, (_, y) => (Math.abs(y - 0.42) < 0.04 ? [255, 85, 0, 255] : CLEAR));
 const NOTHING = png(256, () => CLEAR);
 
+/** El Oria en Usurbil, de oeste a este: un meandro en una vega llana, con la ría en el tramo final. */
+const ORIA = [
+  [0, 0.54], [0.075, 0.513], [0.176, 0.468], [0.147, 0.354], [0.205, 0.255], [0.315, 0.287], [0.331, 0.39], [0.362, 0.493], [0.4, 0.619], [0.433, 0.684],
+  [0.5, 0.722], [0.605, 0.63], [0.662, 0.517], [0.714, 0.454], [0.776, 0.402], [0.863, 0.37], [0.928, 0.438], [1, 0.48],
+];
+const onOria = (x, y) =>
+  ORIA.slice(1).some(([bx, by], k) => {
+    const [ax, ay] = ORIA[k];
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    return Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)) < 0.008;
+  });
+/** Las capas que cambian en esa ría; el terreno, a 3 m. */
+const ESTUARY = {
+  mapterhorn: png(512, () => [128, 3, 0, 255]),
+  'LAYERS=has_rios': png(256, (x, y) => (onOria(x, y) ? [0, 92, 230, 255] : CLEAR)),
+  has_masas_agua_transicion: png(256, (x, y) => (x < 0.2 && y > 0.35 && onOria(x, y) ? [0, 92, 230, 255] : CLEAR)),
+};
+
 const layer = (url, flooded, coast) => {
+  if (coast === 'oria') for (const [name, image] of Object.entries(ESTUARY)) if (url.includes(name)) return image;
   if (url.includes('mapterhorn')) return coast ? COAST : TILE;
   if (url.includes('inundabilidad')) return flooded ? FLOOD : NOTHING;
   if (url.includes('LAYERS=has_rios')) return RIVER;
@@ -66,7 +85,8 @@ export async function launch() {
   return {
     /**
      * `flooded: false`: el mapa oficial no señala nada, como en Elgeta. `script` se ejecuta antes que la página. `late`: lo que
-     * tarda en llegar una capa, como `{ layer: 'RED_TRANS', ms: 1500 }`. `coast`: con mar. En `options`, `firstDam: true` es un
+     * tarda en llegar una capa, como `{ layer: 'RED_TRANS', ms: 1500 }`. `coast`: con mar; `'oria'`, la ría llana
+     * de Usurbil. En `options`, `firstDam: true` es un
      * navegador donde aún no ha salido la ventanita de la presa de madera; en los demás ya se ha visto.
      */
     visit: (options = PC, query = '', flooded = true, script = null, late = null, coast = false) =>

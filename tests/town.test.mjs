@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { OFF_TOWN, whyInvalid } from '../src/game/rules.ts';
 import { townCentre } from '../src/game/zones.ts';
 import { asphalted, coversTown } from '../src/overlays/masks.ts';
-import { otherExits, riverCrossings } from '../src/sim/course.ts';
+import { flowCrossings, otherExits, riverCrossings } from '../src/sim/course.ts';
 import { Catalog } from '../src/town/catalog.ts';
 
 const n = 64;
@@ -102,6 +102,77 @@ test('nunca hay más de tres salidas', () => {
   const main = riverCrossings(course);
   assert.deepEqual(main.map(({ kind }) => kind), ['out']);
   assert.equal(otherExits(course, main).length, 2);
+});
+
+// --- Flechas de un municipio, con su respaldo ---
+// Una ría llana como la del Oria en Usurbil: entra por el este, sale por el oeste y casi todo está al nivel del mar.
+const estuary = ({ inlets = [[0.989, 0.51, 801.8, 0, 0.51]], height = (x) => (x > 50 ? 0.4 : 0), ...extra } = {}) =>
+  flowCrossings({
+    n, sideM: 3800, coastal: true, inlets, river: mask((x, y) => y === 32),
+    cells: Float32Array.from({ length: n * n }, (_, i) => (Math.floor(i / n) === 32 ? height(i % n) : 20)),
+    named: [[0.1, 0.51], [0.5, 0.51], [0.9, 0.51]],
+    beds: [Array.from({ length: 40 }, (_, k) => cell(n - 1 - k, 32))], // El lecho del motor acaba dentro, en la ría.
+    ...extra,
+  });
+const kinds = (marks) => marks.map(({ kind }) => kind);
+
+test('ría llana, como en Usurbil: se ve por dónde entra el río y por dónde sigue', () => {
+  const [into, out, ...rest] = estuary();
+  assert.equal(rest.length, 0);
+  assert.ok(into.kind === 'in' && into.x > 0.98 && into.dx < -0.9);
+  assert.ok(out.kind === 'out' && out.x < 0.02 && out.dx < -0.9);
+});
+
+test('si la ría acaba en el mar, como en Orio, solo lleva la flecha de entrada', () => {
+  assert.deepEqual(kinds(estuary({ inlets: [[0.989, 0.51, 831.5, null, null]] })), ['in']);
+});
+
+test('en la costa no se marca un cruce que la red hidrográfica no confirma', () => {
+  // La red dice que la crecida entra por el sur: manda ella, y no el extremo del río del rótulo.
+  const south = Array.from({ length: 20 }, (_, k) => cell(20, n - 1 - k));
+  const [into, ...rest] = estuary({ inlets: [[0.33, 0.99, 1759.6, null, null]], beds: [south] });
+  assert.equal(rest.length, 0);
+  assert.ok(into.kind === 'in' && into.y > 0.98 && into.dy < -0.9);
+});
+
+test('interior: si no se puede seguir el río del rótulo, van la entrada y la salida de los lechos del motor', () => {
+  const through = Array.from({ length: n }, (_, k) => cell(n - 1 - k, 32));
+  const lost = { coastal: false, named: [[0.5, 0.51]], beds: [through] };
+  assert.deepEqual(kinds(estuary(lost)), ['in', 'out']);
+  // Si el lecho acaba junto a otra entrada, su salida es dudosa.
+  assert.deepEqual(kinds(estuary({ ...lost, beds: [through, [cell(0, 34), cell(1, 34)]] })), ['in', 'in']);
+});
+
+test('interior: si el río del rótulo nace dentro, conserva su salida y se añade lo que entra de fuera', () => {
+  const north = Array.from({ length: 30 }, (_, k) => cell(40, k));
+  const marks = estuary({
+    coastal: false, height: (x) => x, named: [[0.1, 0.51], [0.4, 0.51]], river: mask((x, y) => y === 32 && x < 30),
+    inlets: [[0.63, 0.01, 12, 0, 0.51]], beds: [north],
+  });
+  assert.deepEqual(kinds(marks), ['in', 'out']);
+  assert.ok(marks[0].y < 0.02 && marks[0].dy > 0.9);
+  assert.ok(marks[1].x < 0.02 && marks[1].dx < -0.9);
+});
+
+test('con el río del rótulo entero no se añade ningún afluente, y sin entradas no se inventa ninguna', () => {
+  const north = Array.from({ length: 30 }, (_, k) => cell(40, k));
+  const whole = { coastal: false, height: (x) => x };
+  assert.deepEqual(kinds(estuary({ ...whole, beds: [north] })), ['in', 'out']);
+  assert.deepEqual(estuary({ inlets: [], beds: [] }), []);
+  assert.deepEqual(kinds(estuary({ named: undefined, beds: [north] })), ['in']);
+});
+
+test('un lecho de una sola celda, que entra directo a la ría, lleva la flecha recta hacia dentro', () => {
+  for (const [spot, dx, dy] of [[cell(20, n - 1), 0, -1], [cell(20, 0), 0, 1], [cell(0, 20), 1, 0], [cell(n - 1, 20), -1, 0]]) {
+    const [mark] = estuary({ named: undefined, beds: [[spot]] });
+    assert.ok(Math.hypot(mark.dx - dx, mark.dy - dy) < 1e-9, `${mark.dx}, ${mark.dy}`);
+  }
+});
+
+test('Usurbil: los datos de la red dan la entrada y la salida del Oria', () => {
+  const [inlet] = JSON.parse(readFileSync(new URL('../src/data/ibai-sarrerak.json', import.meta.url), 'utf8')).usurbil;
+  const [x, , , outX] = inlet;
+  assert.ok(x > 0.95 && outX === 0);
 });
 
 // --- Pueblo aleatorio y textos ---

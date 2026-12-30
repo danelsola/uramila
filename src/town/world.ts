@@ -8,7 +8,7 @@ import { createLabels, type Labels } from '../scene/labels';
 import { VIEW_TILT } from '../scene/controls';
 import { FORCING_DT, isBig } from '../sim/config';
 import type { Terrain } from '../sim/engine';
-import { inletCrossings, otherExits, riverCrossings, type Crossing } from '../sim/course';
+import { flowCrossings } from '../sim/course';
 import { planHydrology, type Hydrology, type Inlet } from '../sim/hydrology';
 import { surveyGround } from '../sim/orient';
 import { findStreams } from '../sim/snap';
@@ -65,7 +65,7 @@ export interface World {
   addWaterways: (masks: Masks) => Waterways;
   /** Rótulos; null hasta que llegan las capas. */
   labels: Labels | null;
-  /** Por dónde entra y sale el río principal o, si no lo hay, por dónde entra el agua; null si no se marca nada. */
+  /** Por dónde entra y sale el río principal o, si no se sabe, por dónde entra el agua; null si no se marca nada. */
   flow: FlowMarks | null;
 }
 
@@ -141,16 +141,16 @@ export function createWorld({ town, frame, relief }: TownData, towns: readonly T
       const labels = createLabels(ground, town, centre, world.view.azimuth, neighboursIn(towns, town, frame, centre));
       world.labels = labels;
       root.add(falls.mesh, labels.group);
-      const named = RIVERS[town.id];
-      let crossings: Crossing[] = [];
-      if (!named) crossings = inletCrossings(plan.routes.map(({ path }) => path), n, frame.sideM);
-      // Si el río acaba en el mar o en una ría, el sentido ya se ve y la marea lo invierte: sin flechas.
-      else if (!coastal && !plan.sea.includes(1)) {
-        const rivers = { n, sideM: frame.sideM, cells, river: plan.river, named, inlets };
-        const main = riverCrossings(rivers);
-        // En las divisorias de aguas, también la salida de los demás cauces parecidos.
-        crossings = [...main, ...otherExits(rivers, main)];
-      }
+      const crossings = flowCrossings({
+        n,
+        sideM: frame.sideM,
+        cells,
+        river: plan.river,
+        named: RIVERS[town.id],
+        inlets,
+        beds: plan.routes.map(({ path }) => path),
+        coastal,
+      });
       if (crossings.length > 0) {
         world.flow = createFlowMarks(ground, crossings);
         root.add(world.flow.group);
