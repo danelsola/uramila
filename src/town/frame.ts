@@ -15,6 +15,8 @@ export interface Town {
   lat: number;
   lon: number;
   isCoastal: boolean;
+  /** Casco en una cubeta sin salida en superficie ni río que entre: en la realidad desagua bajo tierra (véase el README). */
+  closedBasin?: boolean;
   featured?: boolean;
   river?: string;
   /** El río en castellano, si no se llama igual: «Nervión». */

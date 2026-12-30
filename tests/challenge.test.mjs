@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { goalFor, isWon, verdictOf } from '../src/game/challenge.ts';
+import { goalFor, isDry, isWon, verdictOf } from '../src/game/challenge.ts';
 
 test('todos los municipios menos Ondarroa piden un 15 % en las tres épocas', () => {
   for (const epoch of ['gaur', 'e2050', 'e2100']) assert.equal(goalFor(40, epoch), 34);
@@ -30,4 +30,12 @@ test('ganar y el veredicto usan el objetivo que toca', () => {
   assert.equal(verdictOf(32.6, 38.4, 'e2100', false), 'irabazi');
   assert.equal(verdictOf(32.6, 38.4, 'e2100', true), 'gertu');
   assert.equal(verdictOf(38.4, 38.4, 'e2100', false), 'urrun');
+});
+
+test('pueblo seco: solo con un 0 exacto, con piezas y sin ellas', () => {
+  assert.equal(isDry(0, 0), true);
+  assert.equal(isDry(0, 0.04), false); // Se lee 0,0, pero algo de agua hay: «casi seco».
+  assert.equal(isDry(0.3, 0), false); // Un muro ha mojado un pueblo que quedaba seco.
+  assert.equal(isDry(0, undefined), false);
+  assert.equal(isDry(null, null), false);
 });

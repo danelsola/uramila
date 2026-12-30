@@ -7,7 +7,7 @@ import { feedbackFor } from '../src/game/feedback.ts';
 const { eu, es } = JSON.parse(readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8'));
 const report = { dams: 0, damsOver: 0, walls: 0, wallsDiverting: 0, soft: 0, softDry: 0, held: 0 };
 const say = (facts, pieces = {}) =>
-  feedbackFor({ noFigure: false, worse: false, verdict: 'irabazi', hint: null, effect: null, finding: null, upstream: false, ...facts, report: { ...report, ...pieces } });
+  feedbackFor({ noFigure: false, worse: false, verdict: 'irabazi', hint: null, effect: null, finding: null, upstream: false, basin: false, ...facts, report: { ...report, ...pieces } });
 const name = (said) => said && said.key.split('.').at(-1);
 
 test('una sola frase, la más útil: muro que daña, río abajo, pista, hallazgo, río grande y balance', () => {
@@ -47,4 +47,37 @@ test('cada frase del balance existe en los dos idiomas', () => {
     const text = key.split('.').reduce((node, part) => node?.[part], texts);
     assert.ok(typeof text === 'string' && text, key);
   }
+});
+
+test('en una cubeta cerrada se explica siempre por qué se acumula el agua, también sin piezas', () => {
+  const all = { basin: true, hint: 'horma', effect: 'behera', finding: 'hormarenTranpa', upstream: true };
+  for (const verdict of ['irabazi', 'gertu', 'urrun', null]) {
+    assert.deepEqual(say({ ...all, verdict }), { kind: 'basin', key: 'jokoa.emaitza.haranItxia' });
+  }
+});
+
+test('la cubeta cerrada va solo donde se midió: ni costa ni río que entre', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+  const inlets = read('../src/data/ibai-sarrerak.json');
+  const closed = read('../public/data/municipios-euskadi.json').items.filter(({ closedBasin }) => closedBasin);
+  assert.deepEqual(closed.map(({ id }) => id), ['bidania-goiatz']);
+  for (const { id, isCoastal } of closed) {
+    assert.equal(isCoastal, false);
+    assert.equal(inlets[id], undefined);
+  }
+});
+
+test('pueblo seco y cubeta cerrada: los textos acordados', () => {
+  assert.deepEqual([eu, es].map(({ jokoa }) => [jokoa.emaitza.lehorDago.titulua, jokoa.emaitza.lehorDago.testua, jokoa.emaitza.haranItxia]), [
+    [
+      'Herria lehor dago',
+      'Herri honetan ez da ibai-urik pilatzen. Probatu inguruko ibar-hondoko herri bat.',
+      'Haran itxi honetan ura lurpeko hustubideetatik joaten da errealitatean; jokoak gainazaleko ura bakarrik kalkulatzen du, eta horregatik pilatzen da gehiago hemen.',
+    ],
+    [
+      'El pueblo queda seco',
+      'En este pueblo no se acumula agua del río. Prueba con un pueblo cercano de fondo de valle.',
+      'En este valle cerrado el agua escapa en la realidad por sumideros subterráneos; el juego solo simula el agua en superficie y por eso aquí se acumula más.',
+    ],
+  ]);
 });

@@ -357,6 +357,11 @@
         "uretan": "Hiriguneko azalera urpean (jokoan): {n}",
         "eskala": "Piezen eragina handituta dago; ehunekoek ez dute benetako obren eraginkortasuna kalkulatzen (ur-geruza ≥ 15 cm).",
         "lehor": "Herria ia lehor",
+        "lehorDago": {
+          "titulua": "Herria lehor dago",
+          "testua": "Herri honetan ez da ibai-urik pilatzen. Probatu inguruko ibar-hondoko herri bat."
+        },
+        "haranItxia": "Haran itxi honetan ura lurpeko hustubideetatik joaten da errealitatean; jokoak gainazaleko ura bakarrik kalkulatzen du, eta horregatik pilatzen da gehiago hemen.",
         "amaitu": "Ekaitza amaitu da",
         "probatu": "Orain jarri piezak, urari lekua emateko eta kalteak murrizteko.",
         "epaia": {
@@ -935,6 +940,11 @@
         "uretan": "Superficie urbana inundada (en el juego): {n}",
         "eskala": "Efectos de las piezas amplificados; los porcentajes no estiman la eficacia de obras reales (calado ≥ 15 cm).",
         "lehor": "El pueblo, casi seco",
+        "lehorDago": {
+          "titulua": "El pueblo queda seco",
+          "testua": "En este pueblo no se acumula agua del río. Prueba con un pueblo cercano de fondo de valle."
+        },
+        "haranItxia": "En este valle cerrado el agua escapa en la realidad por sumideros subterráneos; el juego solo simula el agua en superficie y por eso aquí se acumula más.",
         "amaitu": "La tormenta ha terminado",
         "probatu": "Ahora coloca piezas para dar espacio al agua y reducir los daños.",
         "epaia": {

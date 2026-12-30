@@ -1,6 +1,6 @@
 import type { StormEvent, StormReport } from '../sim/chronicle';
 import { ALL_CELLS, cellKey, type Finding } from '../game/progress';
-import { isWorse, pointsBetween, tenth, type Challenge, type Verdict } from '../game/challenge';
+import { isDry, isWorse, pointsBetween, tenth, type Challenge, type Verdict } from '../game/challenge';
 import type { Aftereffect } from '../game/downstream';
 import { feedbackFor } from '../game/feedback';
 import type { Hint } from '../game/hint';
@@ -62,6 +62,8 @@ export interface Outcome {
   goal: number | null;
   /** Río o ciudad grande con Euri-jasa: se recuerda lo que se decide aguas arriba. */
   upstream: boolean;
+  /** Cubeta cerrada con agua: se explica por qué aquí se acumula más. */
+  basin: boolean;
   won: boolean;
   /** Null sin piezas, sin porcentaje o si no había nada que reducir. */
   verdict: Verdict | null;
@@ -393,6 +395,7 @@ export function createHud(tour: Tour): Hud {
   const floodedText = (): string => {
     if (!outcome || outcome.percent === null) return '';
     const seen = { with: null, without: outcome.baseline, today: outcome.today?.percent }[view] ?? outcome.percent;
+    if (isDry(seen, outcome.baseline)) return t('jokoa.emaitza.lehorDago.titulua');
     return tenth(seen) === 0 ? t('jokoa.emaitza.lehor') : fill('jokoa.emaitza.uretan', { n: floodText(seen) });
   };
 
@@ -431,6 +434,8 @@ export function createHud(tour: Tour): Hud {
       byId('score-cut').textContent = pointsText(pointsBetween(other, mine));
       const advice = worse ? 'okerrago' : verdict;
       comparison.textContent = fill(`jokoa.emaitza.epaia.azalpena.${advice}`, { n: floodText(target) });
+    } else if (isDry(mine, other)) {
+      comparison.textContent = t('jokoa.emaitza.lehorDago.testua');
     } else if (pieces === 0) {
       comparison.textContent = t('jokoa.emaitza.probatu');
     } else if (other === null) {

@@ -745,6 +745,7 @@ export function createGame(deps: Deps): Game {
     if (baseline === undefined) return;
     aftermath.pending = false;
     outcome.baseline = baseline;
+    outcome.basin = stay.world.town.closedBasin === true && baseline !== null && baseline > 0;
     const { percent, report } = outcome;
     const calm = simulation.baselinePeak(scenario);
     const without = calm?.depths;
@@ -1023,6 +1024,7 @@ export function createGame(deps: Deps): Game {
         pieces: pieces.length,
         report,
         goal: null,
+        basin: false,
         upstream: scenario.rain === 'euriJasa' && byBigRiver(peak.depths),
         won: false,
         verdict: null,

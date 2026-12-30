@@ -90,5 +90,8 @@ export function verdictOf(percent: number, baseline: number, epoch: Epoch, home:
   return saved >= CLOSE_POINTS || saved >= baseline * CLOSE_CUT ? 'gertu' : 'urrun';
 }
 
+/** Ni una celda del casco inundada, con piezas y sin ellas. Con un poco de agua, aunque se lea 0,0, el pueblo queda «casi seco». */
+export const isDry = (percent: number | null, baseline: number | null | undefined): boolean => percent === 0 && baseline === 0;
+
 /** ¿Han empeorado las piezas la inundación? Se mira en las cifras que se leen, para no contradecirlas. */
 export const isWorse = (percent: number, baseline: number): boolean => pointsBetween(baseline, percent) > 0;

@@ -6,7 +6,7 @@ import type { Hint } from './hint';
 import type { Finding } from './progress';
 
 export interface Feedback {
-  kind: 'hint' | 'effect' | 'finding' | 'upstream' | 'balance';
+  kind: 'basin' | 'hint' | 'effect' | 'finding' | 'upstream' | 'balance';
   /** Clave del texto y los valores de sus huecos. */
   key: string;
   values?: Record<string, string>;
@@ -21,6 +21,8 @@ export interface FeedbackFacts {
   effect: Aftereffect | null;
   finding: Finding | null;
   upstream: boolean;
+  /** Cubeta cerrada con agua: la cifra sale alta porque el juego no conoce los sumideros. */
+  basin: boolean;
   report: StormReport;
 }
 
@@ -62,11 +64,14 @@ function balance({ worse, verdict, report }: FeedbackFacts): Feedback | null {
 }
 
 /**
- * Como mucho una frase, la que más ayuda a la siguiente partida: el muro que daña al propio pueblo, lo que se está viendo
- * río abajo, la pista, lo descubierto por primera vez y, si no hay nada de eso, el balance de las piezas.
+ * Como mucho una frase, la que más ayuda a la siguiente partida: por qué se acumula tanta agua en una cubeta cerrada,
+ * el muro que daña al propio pueblo, lo que se está viendo río abajo, la pista, lo descubierto por primera vez y, si no
+ * hay nada de eso, el balance de las piezas.
  */
 export function feedbackFor(facts: FeedbackFacts): Feedback | null {
-  const { noFigure, verdict, hint, effect, finding, upstream } = facts;
+  const { noFigure, verdict, hint, effect, finding, upstream, basin } = facts;
+  // También sin piezas: explica la propia cifra, no la jugada.
+  if (basin) return { kind: 'basin', key: 'jokoa.emaitza.haranItxia' };
   // Sin veredicto, la línea de la comparación ya dice qué han hecho las piezas.
   if (verdict === null) return noFigure ? balance(facts) : null;
   const tip: Feedback | null = hint && { kind: 'hint', key: `jokoa.emaitza.pista.${hint}` };

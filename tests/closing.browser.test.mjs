@@ -17,9 +17,10 @@ after(() => chrome?.close());
 
 /**
  * El valle simulado apenas se inunda: aquí el casco pasa del 20 al 14 %. Con muros, además, el agua corre deprisa por
- * todas partes, como si la empujaran. Y apunta con qué piezas y escenario empieza cada tormenta.
+ * todas partes, como si la empujaran. Con `&cifras=con,sin` en la dirección, esos son los porcentajes. Y apunta con qué piezas y escenario empieza cada tormenta.
  */
 const rig = () => {
+  const [withPieces, without] = (new URLSearchParams(location.search).get('cifras') ?? '14,20').split(',').map(Number);
   window.starts = [];
   window.Worker = class extends Worker {
     constructor(...from) {
@@ -28,7 +29,7 @@ const rig = () => {
         if (data.type !== 'done' && data.type !== 'baseline') return;
         const cells = data.peak.byteLength / 4;
         const pushed = data.type === 'done' && window.starts.at(-1).pieces.some(({ type }) => type === 'horma');
-        data.percent = data.type === 'done' ? 14 : 20;
+        data.percent = data.type === 'done' && window.starts.at(-1).pieces.length > 0 ? withPieces : without;
         new Uint16Array(data.peak, 0, cells).fill(900);
         // Un byte por eje: 128 es agua parada.
         new Uint8Array(data.peak, cells * 2).fill(128).forEach((_, k, bytes) => k % 2 === 0 && pushed && (bytes[k] = 250));
@@ -69,7 +70,8 @@ async function finish(page) {
   await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
   await page.evaluate(() => document.querySelector('#skip').click());
   await page.waitForSelector('#app[data-phase="result"]', { state: 'attached', timeout: 60000 });
-  await page.waitForSelector('#views [data-view="without"]:not(:disabled)', { timeout: 60000 });
+  // Sin piezas no hay nada que comparar y el conmutador no se ve.
+  await page.waitForSelector('#views [data-view="without"]:not(:disabled)', { state: 'attached', timeout: 60000 });
 }
 const surging = (page) =>
   page.evaluate(() => {
@@ -173,6 +175,65 @@ describe('la tarjeta final', { concurrency: 3 }, () => {
       ['replay', 'to-2100', 'ura', 'share'],
     );
     await checkFit(page);
+    await context.close();
+  });
+
+  /** Lo que dice la tarjeta en cada idioma. */
+  const said = async (page) => {
+    const cards = {};
+    for (const lang of ['eu', 'es']) {
+      await page.evaluate((lang) => document.querySelector(`[data-lang="${lang}"]`).click(), lang);
+      cards[lang] = await page.evaluate(() => {
+        const text = (id) => (document.querySelector(id).checkVisibility() ? document.querySelector(id).textContent : null);
+        return { headline: text('#headline'), comparison: text('#comparison'), feedback: text('#feedback') };
+      });
+      await checkFit(page);
+    }
+    return cards;
+  };
+
+  for (const [name, options, plan] of [['PC, con piezas', LAPTOP, SOFT], ['móvil, sin piezas', PHONE, []]]) {
+    test(`en ${name}, un pueblo que nunca se moja queda seco y propone otro`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await played(options, 'elgeta&cifras=0,0', plan);
+      const cards = await said(page);
+      for (const lang of ['eu', 'es']) {
+        const { titulua, testua } = TEXTS[lang].jokoa.emaitza.lehorDago;
+        assert.deepEqual(cards[lang], { headline: titulua, comparison: testua, feedback: null });
+      }
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+
+    test(`en ${name}, un valle cerrado explica por qué se acumula el agua, en la caja de siempre`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await played(options, 'bidania-goiatz&cifras=70,77.4', plan);
+      const cards = await said(page);
+      for (const lang of ['eu', 'es']) assert.equal(cards[lang].feedback, TEXTS[lang].jokoa.emaitza.haranItxia);
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
+
+  test('con un poco de agua por encima de 0 sigue «casi seco»; y si las piezas mojan un pueblo seco, se dice', async (t) => {
+    if (missing) return t.skip(missing);
+    const almost = await played(PHONE, 'elgeta&cifras=0,0.04', []);
+    const cards = await said(almost.page);
+    for (const lang of ['eu', 'es']) {
+      const { lehor, probatu } = TEXTS[lang].jokoa.emaitza;
+      assert.deepEqual(cards[lang], { headline: lehor, comparison: probatu, feedback: null });
+    }
+    await almost.context.close();
+    const worse = await played(LAPTOP, 'elgeta&cifras=0.5,0', WALL);
+    assert.notEqual(await worse.page.textContent('#headline'), TEXTS.eu.jokoa.emaitza.lehorDago.titulua);
+    assert.match(await worse.page.textContent('#comparison'), /okertu/);
+    await worse.context.close();
+  });
+
+  test('un valle abierto muy inundado no lleva el aviso de valle cerrado', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page } = await played(PHONE, 'tolosa&cifras=70,77.4', SOFT);
+    assert.notEqual(await page.textContent('#feedback'), TEXTS.eu.jokoa.emaitza.haranItxia);
     await context.close();
   });
 
