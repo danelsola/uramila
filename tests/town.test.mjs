@@ -245,3 +245,32 @@ test('textos: reglas de estilo en la interfaz, mismas claves y atribución ofici
     assert.equal(html.split(ura.estekak[0].url).length, 3);
   }
 });
+
+test('catálogo: sin mar ni ría en el encuadre no hay costa, y Eltziego lleva el Ebro', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+  const { items } = read('../public/data/municipios-euskadi.json');
+  const town = (id) => items.find((item) => item.id === id);
+  for (const id of ['aia', 'zestoa', 'amoroto', 'gatika', 'berriatua']) assert.equal(town(id).isCoastal, false, id);
+  assert.equal(items.filter(({ isCoastal }) => isCoastal).length, 50);
+  assert.equal(town('eltziego').river, 'Ebro');
+  // El rótulo va sobre el Ebro, en la esquina sureste, y no sobre el Riomayor, que cruza el casco.
+  for (const [x, y] of read('../src/data/ibai-bideak.json').eltziego) assert.ok(x > 0.7 && y > 0.8, `${x}, ${y}`);
+});
+
+test('textos: capas, clima, límites del modelo y aviso de URA', () => {
+  const { eu, es } = JSON.parse(readFileSync(new URL('../src/i18n/UI-TEXTOS-EU-ES.json', import.meta.url), 'utf8'));
+  const expected = [
+    [eu, 'itsasoaren batez besteko maila', 'Ez ditu simulatzen estolderia, urtegiak, lurperatutako ibaiak, karsta ezta mareak edo olatuak ere.', 'ez tokiko euri-pilaketak).'],
+    [es, 'nivel medio del mar', 'No modela alcantarillado, embalses, ríos soterrados, karst ni mareas u oleaje.', 'no encharcamientos por lluvia local).'],
+  ];
+  for (const [{ iturriak, jokoa, uraGeruza }, sea, limits, blank] of expected) {
+    assert.match(iturriak.zerrenda[0].geruzak, /\beema_costeras\b/);
+    const owners = iturriak.zerrenda.map(({ nork }) => nork);
+    assert.ok(owners.some((nork) => nork.includes('Ihobe / AZTI (Urban Klima 2050)')));
+    assert.ok(owners.some((nork) => nork.includes('Ihobe (INPLU')));
+    assert.ok(jokoa.klima.kostaldea.e2050.endsWith(`${sea} +26 cm`));
+    assert.ok(jokoa.klima.kostaldea.e2100.endsWith(`${sea} +75 cm`));
+    assert.equal(iturriak.kredituak.filter(({ testua }) => testua.includes(limits)).length, 1);
+    assert.ok(uraGeruza.eremurikEz.endsWith(blank));
+  }
+});

@@ -55,6 +55,9 @@ const NAMES = {
   ORDOÑANA: ['Erdoñana', 'Ordoñana'],
 };
 
+/** Elegidos a mano. Por Eltziego pasa el Riomayor, pero la crecida de la maqueta entra por el Ebro. */
+const CHOSEN = { eltziego: 'EBRO' };
+
 const files = fs.readdirSync(dir, { recursive: true }).map(String);
 const find = (name) => {
   const file = files.find((f) => f.endsWith(name));
@@ -366,7 +369,7 @@ const paths = {};
 const report = [];
 for (const t of items) {
   const rivers = riversOf(t);
-  const river = mainRiver(rivers);
+  const river = rivers.find(({ name }) => name === CHOSEN[t.id]) ?? mainRiver(rivers);
   const [name, nameEs] = river ? properName(river.name) : [];
   const was = [t.river, t.riverEs].filter(Boolean).join(' / ');
   delete t.river;

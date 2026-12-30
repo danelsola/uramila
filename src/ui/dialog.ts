@@ -81,7 +81,7 @@ function creditsBlock(): HTMLElement {
 
 /** Créditos y, debajo, los datos abiertos: qué es cada conjunto, de quién, para qué se usa, su ficha y su licencia. */
 export function sourcesContent(): Node[] {
-  const { datuak, sarrera, zerrenda, geruzak, lizentzia, laguntza, balioHandia, simulazioa, oharra, klima } = sources();
+  const { datuak, sarrera, zerrenda, geruzak, lizentzia, laguntza, balioHandia, simulazioa, oharra } = sources();
   const list = document.createElement('ol');
   list.className = 'sources-list';
   for (const source of zerrenda) {
@@ -94,7 +94,8 @@ export function sourcesContent(): Node[] {
       code.textContent = source.geruzak;
       item.append(labelled(geruzak, code));
     }
-    item.append(links(source.estekak), labelled(lizentzia, sourceLink(source.lizentzia)));
+    item.append(links(source.estekak));
+    if (source.lizentzia) item.append(labelled(lizentzia, sourceLink(source.lizentzia)));
     list.append(item);
   }
   const value = document.createElement('div');
@@ -114,7 +115,7 @@ export function sourcesContent(): Node[] {
     links(laguntza.estekak),
     value,
     paragraph('disclaimer', simulazioa),
-    paragraph('credit', `${oharra} ${klima}`),
+    paragraph('credit', oharra),
   ];
 }
 

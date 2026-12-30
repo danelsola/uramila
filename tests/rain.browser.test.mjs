@@ -169,13 +169,13 @@ describe('la cápsula de la lluvia', { concurrency: 3 }, () => {
     await context.close();
   });
 
-  test('en la costa, el aviso de 2050 y 2100 dice también cuánto sube el mar', async (t) => {
+  for (const lang of ['eu', 'es']) test(`en la costa, el aviso de 2050 y 2100 dice también cuánto sube el mar (${lang})`, async (t) => {
     if (missing) return t.skip(missing);
-    const { context, page, errors } = await toPieces(NARROW, 'es', 'ondarroa');
+    const { context, page, errors } = await toPieces(NARROW, lang, 'ondarroa');
     await page.tap('#start');
     for (const [epoch, sea] of [['e2050', 26], ['e2100', 75]]) {
       await page.tap(`#rain-sheet [data-epoch="${epoch}"]`);
-      assert.equal(await page.textContent('#rain-note'), `Escenario simplificado: lluvia más intensa y mar +${sea} cm`);
+      assert.equal(await page.textContent('#rain-note'), lang === 'eu' ? `Agertoki sinplifikatua: euri biziagoa eta itsasoaren batez besteko maila +${sea} cm` : `Escenario simplificado: lluvia más intensa y nivel medio del mar +${sea} cm`);
       const { inside, scrolls } = await layout(page);
       assert.deepEqual({ inside, scrolls }, { inside: true, scrolls: false });
     }

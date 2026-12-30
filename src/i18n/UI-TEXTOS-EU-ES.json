@@ -84,7 +84,7 @@
       "iturria": "URAren uholde-eremuak",
       "erakutsi": "Mapa ofizialarekin alderatu (URA)",
       "ezkutatu": "Mapa ofiziala ezkutatu (URA)",
-      "eremurikEz": "URAren mapa ofizialak ez du uholde-eremurik adierazten herrigunean (ibai nagusien gainezkatzeak soilik biltzen ditu).",
+      "eremurikEz": "URAren mapa ofizialak ez du uholde-eremurik adierazten herrigunean (ibai nagusien gainezkatzeak soilik biltzen ditu, ez tokiko euri-pilaketak).",
       "fitxa": "Kartografia ofizial osoa (Open Data Euskadi)",
       "oharra": "URAren kartografia ofiziala da; ez da jokoaren simulazioaren emaitza. Uholde-eremurik ez agertzeak ez du arriskurik eza bermatzen."
     },
@@ -107,7 +107,7 @@
         },
         {
           "titulua": "Eredu dibulgatiboa",
-          "testua": "Simulazioaren eskala dibulgatiboa da: piezen eragina argi eta azkar ikusteko diseinatuta dago, kausa fisikoak 60 segundotan ulertzeko. Ehunekoak adierazten du hirigunearen zer zati geratzen den urpean maketan (15 cm edo gehiago). Kartografia ofiziala ikusteko, erabili URAren uholde-eremuen geruza."
+          "testua": "Simulazioaren eskala dibulgatiboa da: piezen eragina argi eta azkar ikusteko diseinatuta dago, kausa fisikoak 60 segundotan ulertzeko. Ez ditu simulatzen estolderia, urtegiak, lurperatutako ibaiak, karsta ezta mareak edo olatuak ere. Ehunekoak adierazten du hirigunearen zer zati geratzen den urpean maketan (15 cm edo gehiago). Kartografia ofiziala ikusteko, erabili URAren uholde-eremuen geruza."
         },
         {
           "titulua": "Inspirazio bisuala",
@@ -123,8 +123,8 @@
         {
           "izena": "Uholde-eremuak, ibaiak eta trantsizioko ur-masak",
           "nork": "URA, Uraren Euskal Agentzia · geoEuskadi (WMS_URA) · Eusko Jaurlaritza / Gobierno Vasco",
-          "zertarako": "Uholde-eremuen mapa ofiziala (T=10, T=100 eta T=500), ibaien ibilguak eta itsasadarrak.",
-          "geruzak": "has_rios, inundabilidad_inundabilidad_CAPV_500, has_masas_agua_transicion_CAPV",
+          "zertarako": "Uholde-eremuen mapa ofiziala (T=10, T=100 eta T=500), ibaien ibilguak, itsasadarrak eta itsasoa.",
+          "geruzak": "has_rios, inundabilidad_inundabilidad_CAPV_500, has_masas_agua_transicion_CAPV, eema_costeras",
           "estekak": [
             {
               "testua": "Open Data Euskadiko fitxa",
@@ -200,6 +200,32 @@
             "testua": "CC BY 4.0",
             "url": "https://creativecommons.org/licenses/by/4.0/"
           }
+        },
+        {
+          "izena": "Itsasoaren batez besteko mailaren igoera (2050 eta 2100)",
+          "nork": "Ihobe / AZTI (Urban Klima 2050)",
+          "zertarako": "Itsasoaren batez besteko mailaren agertokiak: +26 cm 2050ean eta +75 cm 2100ean.",
+          "estekak": [
+            {
+              "testua": "Urban Klima 2050: euskal itsasertza (gaztelaniaz)",
+              "url": "https://urbanklima2050.eu/es/ihobe-reune-a-los-principales-agentes-implicados-en-la-adaptacion-al-cambio-climatico-del-litoral-vasco/noticia/231/"
+            }
+          ]
+        },
+        {
+          "izena": "Muturreko euriteen gehikuntza (2050 eta 2100)",
+          "nork": "Ihobe (INPLU, euri-uholdeen azterketa) · Eusko Jaurlaritza / Gobierno Vasco",
+          "zertarako": "2050eko eta 2100eko euri biziagoaren oinarria, jokorako sinplifikatuta.",
+          "estekak": [
+            {
+              "testua": "Euskadi.eus-eko fitxa",
+              "url": "https://www.euskadi.eus/web01-a2kulond/eu/contenidos/ds_geograficos/md_ideeu_inund_pluv_camb_clim/eu_def/index.shtml"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 3.0",
+            "url": "https://creativecommons.org/licenses/by/3.0/"
+          }
         }
       ],
       "laguntza": {
@@ -228,8 +254,7 @@
         "testua": "Erabilitako Open Data Euskadiko datuak Europar Batasuneko balio handiko datuen hiru kategoriatan kokatzen dira: Lurraren behaketa eta ingurumena, geoespaziala eta meteorologia. Lege-esparrua: (EB) 2019/1024 Zuzentaraua eta (EB) 2023/138 Betearazpen Erregelamendua."
       },
       "simulazioa": "Uramila hezkuntzarako simulazio bat da. Ez da uholdeen iragarpen ofiziala, eta ez du URAren mapa ofiziala ordezkatzen.",
-      "oharra": "Eraikinen bolumenak irudikapen eskematikoak dira: geoEuskadiren hirigune-aztarnaren edo eraikin ofizialen gainean jarri ditut, jokoa errazteko.",
-      "klima": "2050eko eta 2100eko klima-informazioa: Ihobe eta AZTI."
+      "oharra": "Eraikinen bolumenak irudikapen eskematikoak dira: geoEuskadiren hirigune-aztarnaren edo eraikin ofizialen gainean jarri ditut, jokoa errazteko."
     },
     "jokoa": {
       "sarrera": {
@@ -434,8 +459,8 @@
       "klima": {
         "_oharra": "// Berrikusita (2026-12-24)",
         "kostaldea": {
-          "e2050": "Euri biziagoa eta itsasoa +26 cm",
-          "e2100": "Euri biziagoa eta itsasoa +75 cm"
+          "e2050": "Euri biziagoa eta itsasoaren batez besteko maila +26 cm",
+          "e2100": "Euri biziagoa eta itsasoaren batez besteko maila +75 cm"
         },
         "barnealdea": {
           "e2050": "Euri biziagoa",
@@ -675,7 +700,7 @@
       "iturria": "Zonas inundables de URA",
       "erakutsi": "Comparar con el mapa oficial (URA)",
       "ezkutatu": "Ocultar el mapa oficial (URA)",
-      "eremurikEz": "El mapa oficial de URA no señala zonas inundables en el casco urbano (solo recoge desbordamientos de ríos principales).",
+      "eremurikEz": "El mapa oficial de URA no señala zonas inundables en el casco urbano (solo recoge desbordamientos de ríos principales, no encharcamientos por lluvia local).",
       "fitxa": "Cartografía oficial completa (Open Data Euskadi)",
       "oharra": "Cartografía oficial de URA; no es el resultado de la simulación del juego. Que no aparezcan zonas inundables no garantiza ausencia de peligro."
     },
@@ -697,7 +722,7 @@
         },
         {
           "titulua": "Modelo divulgativo",
-          "testua": "La simulación tiene escala divulgativa: amplifica el efecto de las piezas para que las causas físicas se perciban en 60 segundos. El porcentaje indica qué parte del casco urbano queda bajo el agua en la maqueta (15 cm o más). Para consultar la cartografía oficial, usa la capa de zonas inundables de URA."
+          "testua": "La simulación tiene escala divulgativa: amplifica el efecto de las piezas para que las causas físicas se perciban en 60 segundos. No modela alcantarillado, embalses, ríos soterrados, karst ni mareas u oleaje. El porcentaje indica qué parte del casco urbano queda bajo el agua en la maqueta (15 cm o más). Para consultar la cartografía oficial, usa la capa de zonas inundables de URA."
         },
         {
           "titulua": "Inspiración visual",
@@ -713,8 +738,8 @@
         {
           "izena": "Zonas inundables, ríos y masas de agua de transición",
           "nork": "URA, Agencia Vasca del Agua · geoEuskadi (WMS_URA) · Eusko Jaurlaritza / Gobierno Vasco",
-          "zertarako": "Mapa oficial de zonas inundables (T=10, T=100 y T=500), cauces de los ríos y rías.",
-          "geruzak": "has_rios, inundabilidad_inundabilidad_CAPV_500, has_masas_agua_transicion_CAPV",
+          "zertarako": "Mapa oficial de zonas inundables (T=10, T=100 y T=500), cauces de los ríos, rías y mar.",
+          "geruzak": "has_rios, inundabilidad_inundabilidad_CAPV_500, has_masas_agua_transicion_CAPV, eema_costeras",
           "estekak": [
             {
               "testua": "Ficha en Open Data Euskadi",
@@ -790,6 +815,32 @@
             "testua": "CC BY 4.0",
             "url": "https://creativecommons.org/licenses/by/4.0/"
           }
+        },
+        {
+          "izena": "Subida del nivel medio del mar (2050 y 2100)",
+          "nork": "Ihobe / AZTI (Urban Klima 2050)",
+          "zertarako": "Escenarios del nivel medio del mar: +26 cm en 2050 y +75 cm en 2100.",
+          "estekak": [
+            {
+              "testua": "Urban Klima 2050: litoral vasco",
+              "url": "https://urbanklima2050.eu/es/ihobe-reune-a-los-principales-agentes-implicados-en-la-adaptacion-al-cambio-climatico-del-litoral-vasco/noticia/231/"
+            }
+          ]
+        },
+        {
+          "izena": "Incremento de lluvias extremas (2050 y 2100)",
+          "nork": "Ihobe (INPLU, estudio de inundación pluvial) · Eusko Jaurlaritza / Gobierno Vasco",
+          "zertarako": "Base de la lluvia más intensa de 2050 y 2100, simplificada para el juego.",
+          "estekak": [
+            {
+              "testua": "Ficha en Euskadi.eus",
+              "url": "https://www.euskadi.eus/web01-a2kulond/es/contenidos/ds_geograficos/md_ideeu_inund_pluv_camb_clim/es_def/index.shtml"
+            }
+          ],
+          "lizentzia": {
+            "testua": "CC BY 3.0",
+            "url": "https://creativecommons.org/licenses/by/3.0/"
+          }
         }
       ],
       "laguntza": {
@@ -818,8 +869,7 @@
         "testua": "Los datos de Open Data Euskadi utilizados encajan en tres categorías de datos de alto valor de la Unión Europea: observación de la Tierra y medio ambiente, geoespacial y meteorología. Marco legal: Directiva (UE) 2019/1024 y Reglamento de Ejecución (UE) 2023/138."
       },
       "simulazioa": "Uramila es una simulación educativa. No es una predicción oficial de inundación ni sustituye al mapa oficial de URA.",
-      "oharra": "Los volúmenes de los edificios son una representación esquemática: los he colocado sobre la huella urbana o los edificios oficiales de geoEuskadi para facilitar el juego.",
-      "klima": "Información climática de 2050 y 2100: Ihobe y AZTI."
+      "oharra": "Los volúmenes de los edificios son una representación esquemática: los he colocado sobre la huella urbana o los edificios oficiales de geoEuskadi para facilitar el juego."
     },
     "jokoa": {
       "sarrera": {
@@ -1010,8 +1060,8 @@
       },
       "klima": {
         "kostaldea": {
-          "e2050": "Lluvia más intensa y mar +26 cm",
-          "e2100": "Lluvia más intensa y mar +75 cm"
+          "e2050": "Lluvia más intensa y nivel medio del mar +26 cm",
+          "e2100": "Lluvia más intensa y nivel medio del mar +75 cm"
         },
         "barnealdea": {
           "e2050": "Lluvia más intensa",
