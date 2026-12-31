@@ -59,6 +59,10 @@ const apart = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
 const framed = async (page) => {
   await page.keyboard.press('r');
   await page.waitForTimeout(150);
+  // La tecla se atiende en el fotograma siguiente, que con el equipo cargado puede tardar más.
+  await page.evaluate(async () => {
+    for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame);
+  });
   return look(page);
 };
 /** Espera a mitad del vuelo, cuando más corre. */
@@ -148,6 +152,33 @@ describe('vuelo de bienvenida', { concurrency: 5 }, () => {
       await context.close();
     });
   }
+
+  test('si cambia el tamaño de la ventana mientras espera, la cámara no se mueve y aterriza en el encuadre nuevo', async (t) => {
+    if (missing) return t.skip(missing);
+    const { context, page, errors } = await chrome.visit(PC, '?herria=tolosa', true, count, { layer: 'RED_TRANS', ms: 2500 });
+    await flying(page);
+    await page.evaluate(async () => {
+      const { camera, rig } = window.ibaiari;
+      const canvas = document.querySelector('#maketa');
+      for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame);
+      const before = camera.position.clone();
+      const { clientWidth } = canvas;
+      // Se avisa después que al juego, en la misma vuelta: antes de que otro fotograma pueda corregir la cámara.
+      new ResizeObserver(() => {
+        if (canvas.clientWidth !== clientWidth) window.resized ??= { flying: rig.isFlying(), moved: camera.position.distanceTo(before) };
+      }).observe(canvas);
+    });
+    await page.setViewportSize({ width: 1100, height: 900 });
+    const resized = await (await page.waitForFunction(() => window.resized)).jsonValue();
+    assert.equal(resized.flying, true);
+    assert.ok(resized.moved < 1e-6, `la cámara salta ${resized.moved}`);
+    await landed(page);
+    await page.waitForTimeout(100);
+    const end = (await look(page)).at;
+    assert.ok(apart(end, (await framed(page)).at) < 1e-6, 'aterriza en el encuadre de la ventana nueva');
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
 
   test('con la portada encima espera, y al cerrarla sale una sola vez, con el pueblo entero a la vista', async (t) => {
     if (missing) return t.skip(missing);

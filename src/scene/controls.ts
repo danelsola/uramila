@@ -308,8 +308,12 @@ export function createCameraRig(
       stopInertia();
     }
     controls.maxDistance = fitDistance() * 1.25;
-    if (!touched && !drifting && !story) reset();
-    if (flight) flight.path = planFlight(flight.route, landingSpot());
+    if (flight) {
+      // En vuelo solo cambia dónde se aterriza: la cámara no se mueve de donde va. El primer aviso de tamaño puede llegar
+      // con el vuelo ya empezado.
+      home = homeDistance();
+      flight.path = planFlight(flight.route, landingSpot());
+    } else if (!touched && !drifting && !story) reset();
     if (!keeps) return;
     // Al girar el móvil se conservan el ángulo, el centro y el zoom que había elegido el jugador.
     const moved = left?.offset ?? camera.position.clone().sub(controls.target);
