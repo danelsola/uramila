@@ -24,9 +24,7 @@ const textKey = (step: TourStep): string => `gida.${touchScreen.matches ? 'ukime
 
 export interface Tour {
   isActive: () => boolean;
-  /** Empieza desde el paso 1. */
-  start: () => void;
-  /** Lo mismo, si en este navegador aún no se ha completado ni saltado. */
+  /** Empieza desde el paso 1, si en este navegador aún no se ha completado ni saltado. */
   startIfNew: () => void;
   /** La da por completada y deja el juego libre. */
   finish: () => void;
@@ -175,7 +173,6 @@ export function createTour(): Tour {
 
   return {
     isActive: () => active,
-    start,
     startIfNew: () => {
       if (!seen()) start();
     },

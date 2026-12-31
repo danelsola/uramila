@@ -734,8 +734,6 @@ dialog .credit {
 
 .sources-more {
   display: flex;
-  flex-wrap: wrap;
-  column-gap: 24px;
 }
 
 .sources-more .link-button {
@@ -838,7 +836,7 @@ dialog .credit {
 
 #sources .disclaimer {
   margin-bottom: 8px;
-  font-size: 0.9375rem;
+  font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.45;
 }

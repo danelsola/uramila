@@ -99,7 +99,6 @@ test('textos de la guía: los acordados, sin rayas ni emojis', () => {
   });
   assert.deepEqual([eu.gida.jarraitu, es.gida.jarraitu], ['Jarraitu', 'Seguir']);
   assert.deepEqual([eu.gida.saltatu, es.gida.saltatu], ['Saltatu', 'Saltar']);
-  assert.deepEqual([eu.gida.berriro, es.gida.berriro], ['Gida berriro ikusi', 'Volver a ver la guía']);
   for (const { gida } of [eu, es]) {
     assert.doesNotMatch(JSON.stringify(gida), /[—–]|\p{Extended_Pictographic}|\bIA\b|\bUPV\b|m³/u);
   }

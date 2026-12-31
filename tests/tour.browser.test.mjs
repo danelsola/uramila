@@ -163,10 +163,6 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await step(page, 5, null);
     await tapModel(page);
     await step(page, 6, 'choices');
-    // Al repetir la guía ahí mismo, el paso 1 tampoco toca el año y la lluvia.
-    await page.click('#info');
-    await page.click('#tour-again');
-    await step(page, 1, 'town-pill');
     await context.close();
   });
 
@@ -230,7 +226,7 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await context.close();
   });
 
-  test('saltar deja el juego libre, no vuelve a salir y se puede repetir desde la «i»', async (t) => {
+  test('saltar deja el juego libre, no vuelve a salir ni se ofrece repetirlo en la «i»', async (t) => {
     if (missing) return t.skip(missing);
     const { context, page, loaded } = await visit();
     await page.click('#play');
@@ -252,10 +248,11 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
     await tapModel(page);
     await page.waitForFunction(() => document.querySelector('#counter').textContent === '1/6');
     await page.click('#info');
-    assert.equal(await page.textContent('#tour-again'), 'Gida berriro ikusi');
-    await page.click('#tour-again');
-    await step(page, 1, 'town-pill');
-    assert.equal(await page.textContent('#counter'), '0/6');
+    // En la ventana solo queda el enlace a «Gehiago jakin», y al cerrarla la partida sigue igual.
+    assert.deepEqual(await page.locator('.sources-more button').evaluateAll((all) => all.map(({ id }) => id)), ['more']);
+    await page.click('#sources-close');
+    assert.equal(await page.isVisible('#tour'), false);
+    assert.equal(await page.textContent('#counter'), '1/6');
     await context.close();
   });
 
@@ -305,9 +302,13 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
       [3, MAPS, (page) => page.click('#see-risk')],
       [4, 'basoa', (page) => page.click('#straight')],
     ];
-    const { context, page } = await visit();
-    await page.click('#play');
+    const { context, page, loaded } = await visit();
+    const home = page.url();
     for (const [next, halo, go] of ways) {
+      // Sin terminarla ni saltarla, la guía empieza de nuevo en cada visita.
+      await page.goto(home);
+      await loaded();
+      await page.click('#play');
       await step(page, 1, 'town-pill');
       await page.click('#town-pill');
       await page.locator('#towns').press('Escape');
@@ -320,8 +321,6 @@ describe('primera partida guiada', { concurrency: 7 }, () => {
         await page.waitForSelector('#see-risk', { state: 'visible' });
         await step(page, 3, 'straight');
       }
-      await page.click('#info');
-      await page.click('#tour-again');
     }
     await context.close();
   });

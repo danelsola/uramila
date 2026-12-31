@@ -193,21 +193,6 @@ function start(stage: Stage, catalog: Catalog, ahead?: Ahead): void {
   };
   titleScreen.onToggle(guideFirstGame);
   guideFirstGame();
-  const sources = document.querySelector<HTMLDialogElement>('#sources')!;
-  document.querySelector('#tour-again')!.addEventListener('click', () => {
-    // Al cerrarse, la ventana devuelve el foco a su botón; después pasa al primer control de la guía.
-    sources.addEventListener(
-      'close',
-      () => {
-        titleScreen.close();
-        game.restart();
-        tour.start();
-        document.querySelector<HTMLElement>('#town-pill')!.focus({ preventScroll: true });
-      },
-      { once: true },
-    );
-    sources.close();
-  });
   /** La localidad que se ve o, si otra está en camino, esa. */
   let wanted: string | null = null;
   /** Vuelve a la localidad que sigue montada. */
