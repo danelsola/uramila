@@ -1,12 +1,12 @@
 # Saber más · Uramila · El camino del agua (versión en castellano)
 
-> **Borrador (2026-12-24, 10:42 hora de Madrid).** Versión en castellano equivalente a `GEHIAGO-JAKIN-EU.md`, para sustituir en la app el aviso actual «De momento, este contenido está en euskera.» del bloque `es.fitxak`.
-> Todas las URL se han comprobado en directo el 2026-12-24: todas responden HTTP 200.
+> **Publicado en la app.** Notas de trabajo de la versión en castellano de «Gehiago jakin». Los textos que valen, en los dos idiomas, son los del bloque `fitxak` de `src/i18n/UI-TEXTOS-EU-ES.json`.
+> Los nueve enlaces de la app se comprobaron en directo el 31/12/2026: todos responden HTTP 200.
 > Estilo: sin rayas largas, sin emojis.
 
-## Dónde aparecerá
+## Dónde aparece
 
-Al terminar la partida, en la ventana que se abre al pulsar «¿Por qué ocurre? (Saber más)», cuando el idioma es ES. Igual que en euskera, cada tarjeta explica antes de hacer clic qué aporta ese recurso y en qué se diferencia de los demás.
+En la ventana «Saber más», que se abre desde la portada y desde la «i». La tarjeta final enseña un solo enlace, elegido según la partida. Cada recurso explica antes de hacer clic qué aporta y en qué se diferencia de los demás.
 
 ## Entradilla
 

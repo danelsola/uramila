@@ -1,5 +1,5 @@
 import { CONTACT_EMAIL, REPO_URL } from '../config';
-import { articles, sources } from './i18n';
+import { articles, currentLang, sources } from './i18n';
 
 interface Link {
   testua: string;
@@ -25,6 +25,8 @@ function sourceLink({ testua, url }: Link): HTMLAnchorElement {
   const link = externalLink(url, testua);
   const hint = document.createElement('span');
   hint.className = 'sr-only';
+  // El título de un artículo va en euskera, pero el aviso sigue en el idioma de la página.
+  hint.lang = currentLang();
   hint.textContent = ` (${sources().leihoBerria})`;
   link.append(hint);
   return link;
@@ -181,7 +183,7 @@ export function learnContent(): Node[] {
   note.append(heading('h3', bereizketa.titulua), paragraph('', bereizketa.testua));
   list.append(note);
   for (const { izena, gida, url, iturria, ...rest } of estekak) {
-    const link = externalLink(url, izena);
+    const link = sourceLink({ testua: izena, url });
     link.lang = 'eu';
     const title = document.createElement('h3');
     // La pieza del juego a la que se refiere va delante, en el idioma de la página.

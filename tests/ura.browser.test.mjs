@@ -111,4 +111,44 @@ describe('selector de URA', { concurrency: 3 }, () => {
     check(await look(page, '#explorer'), 'eu', 0);
     await context.close();
   });
+
+  // Tarjeta final abierta: en pantallas estrechas el botón de arriba no está, y el foco se perdía.
+  for (const [name, options] of [['PC', PC], ['360×740', { ...PHONE, viewport: { width: 360, height: 740 } }], ['ventana estrecha', { viewport: { width: 360, height: 740 } }]]) {
+    test(`en ${name}, al cerrar el mapa de la tarjeta final el foco vuelve al botón que lo abrió`, async (t) => {
+      if (missing) return t.skip(missing);
+      const { context, page, errors } = await chrome.visit(options, '?herria=tolosa');
+      const focused = () => page.evaluate(() => document.activeElement.id);
+      const explorer = (state) => page.waitForSelector('#explorer', { state });
+      await page.waitForFunction(() => !document.querySelector('#start').disabled);
+      await page.evaluate(() => document.querySelector('#straight').click());
+      await page.waitForTimeout(700); // Recién cambiado de paso, el botón de la lluvia aún no responde.
+      await page.evaluate(() => {
+        document.querySelector('#start').click();
+        document.querySelector('#rain-sheet[open] #rain-go')?.click(); // En el móvil, la cápsula.
+      });
+      await page.waitForSelector('#app[data-phase="rain"]', { state: 'attached' });
+      await page.evaluate(() => document.querySelector('#skip').click());
+      await page.waitForSelector('#app[data-phase="result"]', { state: 'attached', timeout: 60000 });
+      for (const close of ['Escape', 'botón']) {
+        await page.focus('#ura');
+        await page.keyboard.press('Enter');
+        await explorer('visible');
+        await page.focus(close === 'Escape' ? '#explorer [data-ura="10"]' : '#explorer-close');
+        await page.keyboard.press(close === 'Escape' ? 'Escape' : 'Enter');
+        await explorer('hidden');
+        assert.equal(await focused(), 'ura', close);
+      }
+      // Con la tarjeta plegada se abre desde arriba, y ahí vuelve.
+      await page.click('#fold');
+      await page.focus('#ura-top');
+      await page.keyboard.press('Enter');
+      await explorer('visible');
+      await page.focus('#explorer-close');
+      await page.keyboard.press('Enter');
+      await explorer('hidden');
+      assert.equal(await focused(), 'ura-top');
+      assert.deepEqual(errors, []);
+      await context.close();
+    });
+  }
 });

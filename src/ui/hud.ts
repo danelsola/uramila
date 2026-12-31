@@ -705,8 +705,15 @@ export function createHud(tour: Tour): Hud {
         connectHold(button, createHoldView(peek, fix));
       }
       // Arriba se empieza por el riesgo más alto; desde la tarjeta se compara con el mapa entero.
-      uraTop.addEventListener('click', () => handlers.onUra(uraSteps > 0 ? 0 : 1));
-      uraButton.addEventListener('click', () => handlers.onUra(uraSteps > 0 ? 0 : URA_YEARS.length));
+      let uraOpener = uraTop;
+      uraTop.addEventListener('click', () => {
+        uraOpener = uraTop;
+        handlers.onUra(uraSteps > 0 ? 0 : 1);
+      });
+      uraButton.addEventListener('click', () => {
+        uraOpener = uraButton;
+        handlers.onUra(uraSteps > 0 ? 0 : URA_YEARS.length);
+      });
       for (const buttons of [stepButtons, guidedButtons]) {
         buttons.forEach((button, k) => button.addEventListener('click', () => handlers.onUra(k + 1)));
       }
@@ -723,7 +730,8 @@ export function createHud(tour: Tour): Hud {
       });
       const close = (): void => {
         handlers.onUra(0);
-        uraTop.focus();
+        // El foco vuelve al botón que abrió el mapa; si ya no está a la vista, al otro.
+        [uraOpener, uraTop, uraButton].find((button) => button.offsetParent !== null)?.focus();
       };
       byId('explorer-close').addEventListener('click', close);
       explorer.addEventListener('keydown', (event) => {

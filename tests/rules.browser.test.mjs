@@ -269,7 +269,9 @@ describe('presa de madera', { concurrency: 2 }, () => {
       await page.evaluate(() => document.querySelector('#more').click());
       const item = page.locator('#learn[open] .articles li', { has: page.locator('a[href$="/egur-hila-erreka-bizia/"]') });
       const { gida, iturria } = TEXTS[lang].fitxak.estekak.find(({ id }) => id === 'egurra');
-      assert.equal(await item.locator('h3').textContent(), `${lang === 'eu' ? 'Egurrezko presa' : 'Presa de madera'}: Egur hila, erreka bizia`);
+      const { leihoBerria } = TEXTS[lang].iturriak; // Solo para el lector de pantalla, y en el idioma de la página.
+      assert.equal(await item.locator('h3').textContent(), `${lang === 'eu' ? 'Egurrezko presa' : 'Presa de madera'}: Egur hila, erreka bizia (${leihoBerria})`);
+      assert.equal(await item.locator('h3 a .sr-only').getAttribute('lang'), lang);
       assert.equal(await item.locator('.guide-line').textContent(), gida);
       assert.equal(await item.locator('.reference').textContent(), iturria);
       assert.equal(await page.locator('#learn[open] .articles a[href$="/ibaietako-oztopoak-eraisten/"]').count(), 1);
